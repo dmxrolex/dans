@@ -2,7 +2,7 @@
 
 // After the first `npx tgcloud push`, paste the Mini App address it prints
 // (https://app<id>.tgcloud.ai/) here so /start can show an "Enter the club" button.
-export const MINI_APP_URL = '';
+export const MINI_APP_URL = 'https://app8371071817.tgcloud.ai/'; // test bot @ClanWarrior_bot; change for production
 
 export const ROOM_DEFAULT = 'main';
 
