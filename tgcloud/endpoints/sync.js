@@ -1,0 +1,93 @@
+// POST /api/sync: the club's heartbeat, called by every client about every 1.5 s.
+// Telegram Serverless has no websockets/push, so one compact request does it all:
+//   in:  { room, x, y, move, since, msg?, look? }
+//   out: { t, p: [[id, name, look, x, y, move], ...], c: [[id, uid, name, text, ts], ...], slow? }
+// `t` (server time) lets every client run the same DJ timeline in sync.
+
+import { db, EndpointError } from 'sdk';
+import { sql } from 'sdk/db';
+import {
+  ACTIVE_WINDOW_MS, MAX_PLAYERS_RETURNED, CHAT_MIN_INTERVAL_MS,
+  CHAT_HISTORY, CHAT_BATCH, CHAT_KEEP_MS,
+} from '../lib/config.js';
+import {
+  cleanRoom, cleanLook, cleanNumber, cleanMove, cleanText, round4,
+} from '../lib/room.js';
+
+export default async function (input, ctx) {
+  const user = ctx.initData && ctx.initData.user;
+  if (!user || !user.id) {
+    throw new EndpointError('Open the club from Telegram', { code: 'NO_USER' });
+  }
+
+  const now = Date.now();
+  const room = cleanRoom(input.room);
+  const x = round4(cleanNumber(input.x, 0, 1, 0.5));
+  const y = round4(cleanNumber(input.y, 0, 1, 0.7));
+  const move = cleanMove(input.move);
+
+  const me = await db.get(sql`SELECT name, look, last_chat FROM players WHERE tg_id = ${user.id}`);
+  if (!me) throw new EndpointError('Join the club first', { code: 'NOT_JOINED' });
+
+  const look = (input.look !== undefined && cleanLook(input.look)) || me.look;
+
+  // Chat: one message per sync, rate-limited per player.
+  let lastChat = me.last_chat || 0;
+  let slow = false;
+  const text = cleanText(input.msg);
+  if (text) {
+    if (now - lastChat < CHAT_MIN_INTERVAL_MS) {
+      slow = true;
+    } else {
+      await db.run(sql`
+        INSERT INTO chat (room, tg_id, name, text, ts)
+        VALUES (${room}, ${user.id}, ${me.name}, ${text}, ${now})
+      `);
+      lastChat = now;
+    }
+  }
+
+  await db.run(sql`
+    UPDATE players
+    SET room = ${room}, x = ${x}, y = ${y}, move = ${move}, look = ${look},
+        last_seen = ${now}, last_chat = ${lastChat}
+    WHERE tg_id = ${user.id}
+  `);
+
+  const players = await db.all(sql`
+    SELECT tg_id, name, look, x, y, move FROM players
+    WHERE room = ${room} AND last_seen > ${now - ACTIVE_WINDOW_MS}
+    ORDER BY last_seen DESC
+    LIMIT ${MAX_PLAYERS_RETURNED}
+  `);
+
+  const since = Number.isInteger(input.since) ? input.since : -1;
+  let messages;
+  if (since < 0) {
+    // First sync: recent history, oldest first.
+    messages = (await db.all(sql`
+      SELECT id, tg_id, name, text, ts FROM chat
+      WHERE room = ${room}
+      ORDER BY id DESC LIMIT ${CHAT_HISTORY}
+    `)).reverse();
+  } else {
+    messages = await db.all(sql`
+      SELECT id, tg_id, name, text, ts FROM chat
+      WHERE room = ${room} AND id > ${since}
+      ORDER BY id ASC LIMIT ${CHAT_BATCH}
+    `);
+  }
+
+  // Occasional housekeeping instead of a cron job (Serverless docs list none).
+  if (Math.random() < 0.02) {
+    await db.run(sql`DELETE FROM chat WHERE ts < ${now - CHAT_KEEP_MS}`);
+  }
+
+  const result = {
+    t: Date.now(),
+    p: players.map((r) => [r.tg_id, r.name, r.look, r.x, r.y, r.move]),
+    c: messages.map((m) => [m.id, m.tg_id, m.name, m.text, m.ts]),
+  };
+  if (slow) result.slow = true;
+  return result;
+}

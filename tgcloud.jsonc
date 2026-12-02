@@ -1,0 +1,8 @@
+{
+  // The Mini App front-end. It is plain HTML/JS with no build step,
+  // so the "web" folder is uploaded exactly as it is.
+  "static": {
+    "source": "web"
+  },
+  "$schema": "./node_modules/@tgcloud/cli/schema/tgcloud.json"
+}

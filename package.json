@@ -1,0 +1,15 @@
+{
+  "name": "club-neon",
+  "private": true,
+  "type": "module",
+  "description": "Club Neon: a multiplayer virtual disco Telegram Mini App on Telegram Serverless",
+  "devDependencies": {
+    "@tgcloud/cli": "^0.2.0"
+  },
+  "scripts": {
+    "dev": "node dev/server.mjs",
+    "deploy": "tgcloud push",
+    "migrate": "tgcloud migrate",
+    "status": "tgcloud status"
+  }
+}
