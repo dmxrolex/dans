@@ -99,6 +99,13 @@ checkOrientation();
 window.addEventListener('resize', checkOrientation);
 if (tg) {
   for (const ev of ['viewportChanged', 'fullscreenChanged']) tg.onEvent(ev, checkOrientation);
+  tg.onEvent('fullscreenFailed', (e) => console.warn('fullscreen failed', e && e.error));
+}
+
+// Go Telegram-fullscreen as soon as the app opens on a phone (Bot API 8.0+).
+// The Enter tap asks again in case a client only allows it after a gesture.
+if (isPhone && tgAtLeast('8.0') && !tg.isFullscreen) {
+  try { tg.requestFullscreen(); } catch { /* not supported */ }
 }
 
 function haptic(kind) {
