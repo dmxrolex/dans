@@ -13,13 +13,19 @@ const errors = [];
 const browser = await chromium.launch();
 const phone = (w, h) => browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
 
-// A moment mid-drop, to screenshot the drop visuals.
-const { timeline } = await import('../web/js/music.js');
-let shift = 0;
-for (let s = Date.now(); s < Date.now() + 30 * 60000; s += 1000) {
-  const tl = timeline(s);
-  if (tl.isDrop && tl.sectionProgress > 0.2 && tl.sectionProgress < 0.5) { shift = s - Date.now(); break; }
-}
+// A moment mid-drop (computed in a browser so it uses the real playlist).
+const probe = await (await browser.newContext()).newPage();
+await probe.goto(URL + '?dev=Probe');
+const shift = await probe.evaluate(async () => {
+  const m = await import('/js/music.js');
+  await m.loadPlaylist();
+  for (let s = Date.now(); s < Date.now() + 60 * 60000; s += 1000) {
+    const tl = m.timeline(s);
+    if (tl.isDrop && tl.sectionProgress > 0.2 && tl.sectionProgress < 0.5) return s - Date.now();
+  }
+  return 0;
+});
+const dropTrack = await probe.evaluate(async (sh) => (await import('/js/music.js')).timeline(Date.now() + sh).track.title, shift);
 
 // Portrait phone: rotate screen must cover the app.
 const pc = await phone(390, 844);
@@ -87,5 +93,10 @@ await wp.evaluate(() => document.getElementById('wardrobeClose').click());
 await wp.waitForTimeout(2500);
 await wp.screenshot({ path: `${OUT}/L7-desktop.png` });
 
-console.log(JSON.stringify({ rotateShown, slots, spotText, shopCards, errors }, null, 2));
+const audio = await players[0].evaluate(() => {
+  const c = window.__club;
+  const spec = c && c.dj.spectrum();
+  return { running: !!(c && c.dj.running), loudness: spec ? Math.round(spec.reduce((a, b) => a + b, 0) / spec.length) : null, track: c && c.track() };
+});
+console.log(JSON.stringify({ rotateShown, dropTrack, audio, slots, spotText, shopCards, errors }, null, 2));
 await browser.close();

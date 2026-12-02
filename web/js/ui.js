@@ -7,6 +7,7 @@ import {
 
 const $ = (id) => document.getElementById(id);
 const CAM_MODES = [
+  { id: 'auto', icon: '🎬', name: 'Auto camera (follows the music)' },
   { id: 'stage', icon: '🎥', name: 'Stage view' },
   { id: 'close', icon: '🔍', name: 'Close-up' },
   { id: 'top', icon: '🛰️', name: 'View from above' },
@@ -64,6 +65,14 @@ export class UI {
     });
 
     // ---- moves
+    this.autoDance = loadJson('club.autoDance', false) === true;
+    $('autoDanceBtn').addEventListener('click', () => {
+      this.autoDance = !this.autoDance;
+      saveJson('club.autoDance', this.autoDance);
+      this.h.onAutoDance(this.autoDance);
+      this.renderDock();
+      this.toast(this.autoDance ? 'Auto-dance on: moves follow the music 🎵' : 'Auto-dance off', 1600);
+    });
     this.renderDock();
     const grid = $('moveGrid');
     MOVES.forEach((m, i) => {
@@ -162,13 +171,15 @@ export class UI {
     this.slots.forEach((mi, slot) => {
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = 'dock-move' + (mi === this.move ? ' on' : '');
+      b.className = 'dock-move' + (mi === this.move && !this.autoDance ? ' on' : '');
       b.innerHTML = `${MOVES[mi].icon}<small></small>`;
       b.querySelector('small').textContent = MOVES[mi].name;
       b.setAttribute('aria-label', MOVES[mi].name);
       b.addEventListener('click', () => { this.slotUsed[slot] = performance.now(); this.pickMove(mi); });
       dock.append(b);
     });
+    $('autoDanceBtn').classList.toggle('on', this.autoDance);
+    $('autoDanceBtn').textContent = this.autoDance ? '🎵 Auto-dance: ON' : '🎵 Auto-dance: OFF';
     const more = document.createElement('button');
     more.type = 'button';
     more.className = 'dock-more' + ($('moves').classList.contains('hidden') ? '' : ' open');
@@ -184,6 +195,7 @@ export class UI {
   }
 
   pickMove(i) {
+    if (this.autoDance) { this.autoDance = false; saveJson('club.autoDance', false); this.h.onAutoDance(false); }
     const slot = this.slots.indexOf(i);
     if (slot >= 0) this.slotUsed[slot] = performance.now();
     this.h.onMove(i);

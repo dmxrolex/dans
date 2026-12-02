@@ -5,7 +5,7 @@ import { DJEngine, timeline, DJ_NAME, loadPlaylist } from './music.js';
 import { Stage3D } from './stage3d.js';
 import { UI } from './ui.js';
 import { lookToString, randomLook, loadPacks, parseLook } from './sprites.js';
-import { makeBots, botMove, botChatAt, BOT_CHAT_SLOT_MS } from './bots.js';
+import { makeBots, botMove, autoMove, botChatAt, BOT_CHAT_SLOT_MS } from './bots.js';
 
 const SYNC_MS = 1500;
 // Dev only: ?shift=<ms> moves the visuals along the set timeline (for testing drops).
@@ -37,7 +37,9 @@ const state = {
   spotlight: null,
   spotQueue: [],
   autoCamera: true,
-  camMode: 'stage',
+  camMode: 'auto',
+  autoDance: (() => { try { return JSON.parse(localStorage.getItem('club.autoDance') || 'false') === true; } catch { return false; } })(),
+  bass: { avg: 0, hit: 0 },
   zoom: 1,
   shop: { items: [], owned: [] },
   lastTrackId: null,
@@ -303,6 +305,7 @@ const ui = new UI({
     return dj.muted;
   },
   onCamera(mode) { state.camMode = mode; state.zoom = 1; },
+  onAutoDance(on) { state.autoDance = on; },
   getShop: () => state.shop,
   getLook: () => (state.me ? state.me.look : lookToString(randomLook())),
   getMove: () => state.move,
@@ -396,7 +399,10 @@ function frame() {
 
   if (tl.track.id !== state.lastTrackId) {
     state.lastTrackId = tl.track.id;
-    ui.setTrack(`♫ ${tl.track.title} · ${DJ_NAME}`);
+    if (state.me && tl.track.credit) ui.addSystem(`Now playing: ${tl.track.credit}`);
+    ui.setTrack(tl.track.kind === 'file'
+      ? `♫ ${tl.track.title}${tl.track.artist ? ' · ' + tl.track.artist : ''}`
+      : `♫ ${tl.track.title} · ${DJ_NAME}`);
   }
   const secKey = tl.track.id + tl.section.start;
   if (secKey !== state.lastSection) {
@@ -409,7 +415,23 @@ function frame() {
   }
 
   // Bots: move changes every 8 bars; a line every few seconds (same on every phone).
-  for (const b of state.bots) b.move = botMove(b, tl.bar);
+  for (const b of state.bots) b.move = botMove(b, tl);
+  // Auto-dance: my move follows the music (sent to the server so others see it).
+  if (state.autoDance && state.me) {
+    const m = autoMove(state.me.id % 100000, tl);
+    if (m !== state.move) { state.move = m; state.me.move = m; ui.setMove(m); syncSoon(); }
+  }
+
+  // Live bass detection from the audio: real kick hits drive the shake + flashes.
+  const spec = dj.spectrum();
+  if (spec) {
+    const low = (spec[1] + spec[2] + spec[3]) / 3;
+    const b = state.bass;
+    if (low > b.avg * 1.18 + 12 && low > 120) b.hit = 1;
+    b.avg += (low - b.avg) * 0.08;
+    b.hit = Math.max(0, b.hit - dt * 6);
+    tl.kick = Math.max(tl.kick * 0.6, b.hit);
+  }
   const slot = Math.floor(serverNow / BOT_CHAT_SLOT_MS);
   if (slot !== state.lastBotSlot) {
     if (state.lastBotSlot !== null && state.me) {
@@ -459,11 +481,14 @@ function frame() {
     camMode: state.camMode,
     zoom: state.zoom,
     shake: !REDUCED_MOTION,
-    spectrum: dj.spectrum(),
+    spectrum: spec,
     count: state.count,
   });
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 
-if (!inTelegram) console.info('Club Neon dev mode: using local /api endpoints');
+if (!inTelegram) {
+  console.info('Club Neon dev mode: using local /api endpoints');
+  window.__club = { dj, state, track: () => timeline(clock.now()).track.title }; // dev/test hook
+}

@@ -124,3 +124,19 @@ which is why the endpoints use `db.run/all/get` with the `sql` tag.
 
 Daily check-in and streaks, side games, Stars purchases (spotlight boosts,
 effects, cosmetics), Telegram Gifts on the dance floor, crews/rooms per group chat.
+
+## Music credits
+
+The test playlist uses tracks by Kevin MacLeod (incompetech.com), licensed under
+Creative Commons: By Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/):
+Raving Energy, Electro Cabello, Hackbeat, Exit the Premises, Pixelland, Funky Chunk.
+The app shows the credit when each track starts.
+
+## Beat analysis (auto camera, shakes, auto-dance)
+
+`node dev/analyze-tracks.mjs` (needs ffmpeg) reads every `web/music/*.mp3` and
+writes its BPM, beat offset, per-bar energy and sections (intro / groove / build /
+drop / break / outro) into `web/music/tracks.json`. Every phone uses that same
+data, so camera cuts (🎬 Auto), drop flashes, shakes and auto-dance switches
+happen at the same moment for everyone. While audio plays, live bass hits from
+the analyser also drive the shake.

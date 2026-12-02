@@ -601,7 +601,7 @@ export class Stage3D {
   updateCamera(S, tl, t, dt) {
     const portrait = this.aspect < 0.85;
     const wide = this.aspect > 1.6; // phones held sideways
-    const mode = S.camMode || 'stage';
+    const mode = (S.camMode || 'auto') === 'auto' ? this.autoShot(tl) : S.camMode;
     const fov = portrait ? 64 : wide ? 46 : 50;
     if (this.camera.fov !== fov) { this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
     const drift = Math.sin(t * 0.08) * (portrait ? 1.2 : 2.2);
@@ -613,6 +613,23 @@ export class Stage3D {
       const d = portrait ? 3.6 : wide ? 3.4 : 3.2;
       goalPos = new THREE.Vector3(wx * 0.9, 1.9, wz + d);
       goalLook = new THREE.Vector3(wx, 1.75, wz);
+    } else if (mode === 'wide') {
+      goalPos = new THREE.Vector3(drift * 0.5, 9.5, 19);
+      goalLook = new THREE.Vector3(0, 2.6, -3);
+    } else if (mode === 'orbit') {
+      const a = t * 0.16;
+      goalPos = new THREE.Vector3(Math.sin(a) * 11, 5.2, 3 + Math.cos(a) * 11);
+      goalLook = new THREE.Vector3(0, 1.8, 0.5);
+    } else if (mode === 'low') {
+      goalPos = new THREE.Vector3(drift * 0.6, 1.1, 10.5);
+      goalLook = new THREE.Vector3(0, 3.6, -4);
+    } else if (mode === 'dj') {
+      goalPos = new THREE.Vector3(drift * 0.3, 3.7, 3);
+      goalLook = new THREE.Vector3(0, 3.1, -4.1);
+    } else if (mode === 'push') {
+      const p = clamp(tl.sectionProgress, 0, 1);
+      goalPos = new THREE.Vector3(drift * 0.4, lerp(7.5, 3.8, p), lerp(16, 10, p));
+      goalLook = new THREE.Vector3(0, lerp(2.6, 2.2, p), lerp(-3, 1, p));
     } else if (mode === 'top') {
       goalPos = new THREE.Vector3(drift * 0.3, 21, 10.5);
       goalLook = new THREE.Vector3(0, 0, 2.2);
@@ -641,6 +658,27 @@ export class Stage3D {
     this.camera.position.x += (Math.sin(t * 91) * 0.5) * sh;
     this.camera.position.y += (Math.sin(t * 77 + 1) * 0.5 + 0.4) * sh;
     this.camera.lookAt(this.camLook);
+  }
+
+  // Auto camera director: picks a shot from the music structure. Shots change at
+  // every section change and every 4 bars, deterministic per track, so all
+  // phones cut at the same moment. Drops always open on the wide impact shot.
+  autoShot(tl) {
+    const pools = {
+      drop: ['wide', 'orbit', 'low', 'stage', 'top', 'close'],
+      build: ['push'],
+      break: ['dj', 'top', 'orbit'],
+      groove: ['stage', 'orbit', 'close', 'dj'],
+      intro: ['wide', 'dj'],
+      outro: ['top', 'wide'],
+    };
+    const name = tl.section.name;
+    if (name === 'drop' && tl.bar - tl.section.start < 2) return 'wide';
+    const pool = pools[name] || pools.groove;
+    const phrase = Math.floor(tl.bar / 4);
+    let h = (phrase * 2654435761 + (tl.track.index || 0) * 97 + tl.section.start * 13) >>> 0;
+    h ^= h >>> 15;
+    return pool[h % pool.length];
   }
 
   paintBackdrop(hue, e, kick, brk) {

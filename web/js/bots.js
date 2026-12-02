@@ -49,10 +49,25 @@ export function makeBots() {
   return bots;
 }
 
-// Bots change move every 8 bars.
-export function botMove(bot, bar) {
-  return Math.floor(rng(bot.seed * 131 + Math.floor(bar / 8))() * 8);
+// Moves that fit each part of the song.
+const MOVES_FOR = {
+  drop: [1, 3, 4, 5, 6],      // hands up, jump, pump, spin, shuffle
+  build: [4, 0, 1],           // pump, bounce, hands up
+  break: [2, 7, 0],           // sway, wave, bounce
+  groove: [0, 2, 6, 7, 4],
+  intro: [0, 2, 7],
+  outro: [2, 7, 0],
+};
+
+// Auto-dance: switch move at every section change and every 4 bars, picking a
+// move that fits the music. Same result on every phone for the same seed.
+export function autoMove(seed, tl) {
+  const pool = MOVES_FOR[tl.section.name] || MOVES_FOR.groove;
+  const phrase = Math.floor(tl.bar / 4);
+  return pool[Math.floor(rng(seed * 131 + phrase * 7 + tl.section.start)() * pool.length)];
 }
+
+export function botMove(bot, tl) { return autoMove(bot.seed + 1, tl); }
 
 // About one bot line every ~7 s, the same on every phone.
 export const BOT_CHAT_SLOT_MS = 7000;

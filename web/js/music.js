@@ -137,9 +137,13 @@ export async function loadPlaylist() {
       const beatMs = 60000 / t.bpm;
       return {
         kind: 'file', index, id: 'file-' + index, title: String(t.title || t.file), file: t.file,
+        artist: String(t.artist || ''), credit: String(t.credit || ''),
         bpm: t.bpm, beatMs, barMs: beatMs * 4, stepMs: beatMs / 4,
         dur: t.duration * 1000, offset: (t.offset || 0) * 1000,
         drops: Array.isArray(t.drops) ? t.drops.map(([a, b]) => [a * 1000, b * 1000]) : [],
+        // From dev/analyze-tracks.mjs: per-bar energy and [name, startBar, endBar) sections.
+        energyBars: Array.isArray(t.energy) ? t.energy : null,
+        sections: Array.isArray(t.sections) ? t.sections : null,
         hue: [150, 300, 190, 35, 265, 100][index % 6],
       };
     });
@@ -206,16 +210,31 @@ export function timeline(serverMs) {
 function fileTimeline(T, pos, trackStart) {
   const beatF = Math.max(0, (pos - T.offset) / T.beatMs);
   const bar = Math.floor(beatF / 4);
-  const drop = T.drops.find(([a, b]) => pos >= a && pos < b);
-  const section = drop
-    ? { name: 'drop', start: Math.floor((drop[0] - T.offset) / T.barMs), end: Math.floor((drop[1] - T.offset) / T.barMs) }
-    : { name: 'groove', start: 0, end: Math.ceil(T.dur / T.barMs) };
+  let section;
+  let energy;
+  if (T.sections) {
+    const sec = T.sections.find((x) => bar >= x[1] && bar < x[2]) || T.sections[T.sections.length - 1];
+    section = { name: sec[0], start: sec[1], end: sec[2] };
+    const eb = T.energyBars;
+    const e0 = eb[Math.min(bar, eb.length - 1)] || 0, e1 = eb[Math.min(bar + 1, eb.length - 1)] || e0;
+    const f = beatF / 4 - bar;
+    energy = 0.3 + 0.7 * (e0 + (e1 - e0) * f);
+    if (section.name === 'drop') energy = Math.max(energy, 0.9);
+  } else {
+    const drop = T.drops.find(([a, b]) => pos >= a && pos < b);
+    section = drop
+      ? { name: 'drop', start: Math.floor((drop[0] - T.offset) / T.barMs), end: Math.floor((drop[1] - T.offset) / T.barMs) }
+      : { name: 'groove', start: 0, end: Math.ceil(T.dur / T.barMs) };
+    energy = drop ? 1 : 0.7;
+  }
   const beatPhase = beatF - Math.floor(beatF);
+  const kickOn = section.name !== 'break';
   return {
     track: T, pos, trackStart, timeLeft: T.dur - pos, beatF, barF: beatF / 4, bar,
     beatInBar: beatF - bar * 4, beatPhase, section,
     sectionProgress: (beatF / 4 - section.start) / Math.max(1, section.end - section.start),
-    energy: drop ? 1 : 0.7, kickOn: true, kick: Math.exp(-beatPhase * 5), isDrop: !!drop,
+    energy, kickOn, kick: kickOn ? Math.exp(-beatPhase * 5) : 0.3 * Math.exp(-beatPhase * 5),
+    isDrop: section.name === 'drop',
   };
 }
 
