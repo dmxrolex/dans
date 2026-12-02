@@ -1,4 +1,5 @@
-// DEV ONLY: phone orientation test. Run `npm run dev` first, then: node dev/e2e-landscape.mjs [outDir]
+// DEV ONLY: multiplayer + phone test. Run `npm run dev` first, then:
+//   node dev/e2e-landscape.mjs [outDir]
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 const require = createRequire(import.meta.url);
@@ -12,44 +13,79 @@ const errors = [];
 const browser = await chromium.launch();
 const phone = (w, h) => browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
 
+// A moment mid-drop, to screenshot the drop visuals.
+const { timeline } = await import('../web/js/music.js');
+let shift = 0;
+for (let s = Date.now(); s < Date.now() + 30 * 60000; s += 1000) {
+  const tl = timeline(s);
+  if (tl.isDrop && tl.sectionProgress > 0.2 && tl.sectionProgress < 0.5) { shift = s - Date.now(); break; }
+}
+
 // Portrait phone: rotate screen must cover the app.
 const pc = await phone(390, 844);
 const pp = await pc.newPage();
 pp.on('pageerror', (e) => errors.push('portrait: ' + e.message));
 await pp.goto(URL + '?dev=Upright');
-await pp.waitForTimeout(800);
+await pp.waitForTimeout(600);
 const rotateShown = await pp.evaluate(() => getComputedStyle(document.getElementById('rotate')).display !== 'none');
-await pp.screenshot({ path: `${OUT}/L0-portrait-rotate.png` });
 
 // Landscape phones.
 const players = [];
-for (const name of ['Mila', 'Kai', 'Noor', 'Leo']) {
+for (const name of ['Mila', 'Kai', 'Noor']) {
   const ctx = await phone(844, 390);
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(name + ': ' + e.message));
-  await page.goto(URL + '?dev=' + name);
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(name + ' console: ' + m.text()); });
+  await page.goto(URL + '?dev=' + name + '&shift=' + shift);
   players.push(page);
 }
-await players[0].waitForTimeout(600);
-await players[0].screenshot({ path: `${OUT}/L1-enter.png` });
 for (const p of players) { await p.click('#enterBtn'); await p.waitForTimeout(300); }
 await players[0].waitForTimeout(1300);
-await players[0].screenshot({ path: `${OUT}/L2-wardrobe.png` });
 for (const p of players) await p.evaluate(() => document.getElementById('wardrobeClose').click());
-for (let i = 0; i < players.length; i++) {
-  await players[i].evaluate(() => document.getElementById('movesBtn').click());
-  await players[i].waitForTimeout(200);
-  await players[i].locator('.move').nth(i * 2).click();
-}
-await players[0].waitForTimeout(3000);
-await players[0].screenshot({ path: `${OUT}/L3-floor.png` });
-await players[2].fill('#chatInput', 'рейв!! 🔥');
-await players[2].press('#chatInput', 'Enter');
-await players[0].waitForTimeout(2400);
-await players[0].screenshot({ path: `${OUT}/L4-spotlight.png` });
-await players[1].evaluate(() => document.getElementById('movesBtn').click());
+await players[0].waitForTimeout(2500);
+await players[0].screenshot({ path: `${OUT}/L1-drop.png` });
+
+// Quick move dock + expand
+await players[1].locator('.dock-move').nth(1).click();
+await players[1].click('.dock-more');
 await players[1].waitForTimeout(400);
-await players[1].screenshot({ path: `${OUT}/L5-moves.png` });
-const landscapeRotate = await players[0].evaluate(() => getComputedStyle(document.getElementById('rotate')).display !== 'none');
-console.log(JSON.stringify({ rotateShownInPortrait: rotateShown, rotateShownInLandscape: landscapeRotate, errors }, null, 2));
+await players[1].screenshot({ path: `${OUT}/L2-moves.png` });
+await players[1].locator('#moveGrid .move').nth(6).click();
+const slots = await players[1].$$eval('.dock-move small', (els) => els.map((e) => e.textContent));
+
+// Chat via the bubble + keyboard Enter
+await players[2].click('#chatBtn');
+await players[2].keyboard.type('рейв!! это огонь 🔥');
+await players[2].keyboard.press('Enter');
+await players[0].waitForTimeout(2600);
+await players[0].screenshot({ path: `${OUT}/L3-spotlight.png` });
+const spotText = await players[0].textContent('#spotCard');
+
+// Camera views
+await players[0].waitForTimeout(3500);
+await players[0].click('#camBtn');
+await players[0].waitForTimeout(2200);
+await players[0].screenshot({ path: `${OUT}/L4-close.png` });
+await players[0].click('#camBtn');
+await players[0].waitForTimeout(2500);
+await players[0].screenshot({ path: `${OUT}/L5-top.png` });
+
+// Shop
+await players[0].click('#shopBtn');
+await players[0].waitForTimeout(800);
+await players[0].screenshot({ path: `${OUT}/L6-shop.png` });
+const shopCards = await players[0].$$eval('.card .name', (els) => els.map((e) => e.textContent));
+
+// Desktop
+const wide = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+const wp = await wide.newPage();
+wp.on('pageerror', (e) => errors.push('desktop: ' + e.message));
+await wp.goto(URL + '?dev=Desk&shift=' + shift);
+await wp.click('#enterBtn');
+await wp.waitForTimeout(1200);
+await wp.evaluate(() => document.getElementById('wardrobeClose').click());
+await wp.waitForTimeout(2500);
+await wp.screenshot({ path: `${OUT}/L7-desktop.png` });
+
+console.log(JSON.stringify({ rotateShown, slots, spotText, shopCards, errors }, null, 2));
 await browser.close();

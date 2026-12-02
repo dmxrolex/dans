@@ -12,24 +12,39 @@
 </head>
 <body>
   <canvas id="stage"></canvas>
+  <div id="flash"></div>
 
   <header id="hud">
-    <div class="pill live"><span class="dot"></span>LIVE <span id="count">0</span></div>
-    <div class="pill track" id="nowPlaying">♫ Club Neon</div>
-    <button class="pill icon" id="muteBtn" aria-label="Mute">🔊</button>
+    <div class="pill track">
+      <span id="nowPlaying">♫ Club Neon</span>
+      <button class="pill-btn" id="muteBtn" aria-label="Sound">🔊</button>
+    </div>
   </header>
+
+  <div id="leftBar">
+    <button class="round" id="shopBtn" aria-label="Shop">🛍️</button>
+    <button class="round" id="wardrobeBtn" aria-label="Your look">👕</button>
+  </div>
+  <div id="rightTop">
+    <button class="round" id="camBtn" aria-label="Camera view">🎥</button>
+  </div>
+
+  <div id="moveDock" aria-label="Dance moves"></div>
+
+  <div id="spotCard" class="hidden" aria-live="polite">
+    <b id="spotName"></b>
+    <span id="spotText"></span>
+  </div>
 
   <div id="feed" aria-live="polite"></div>
 
-  <form id="chatbar" autocomplete="off">
-    <button type="button" class="round" id="movesBtn" aria-label="Dance moves">🕺</button>
+  <button id="chatBtn" aria-label="Chat">💬</button>
+  <form id="chatbar" class="hidden" autocomplete="off">
     <input id="chatInput" maxlength="140" placeholder="Say something…" enterkeyhint="send">
-    <button type="submit" class="round send" aria-label="Send">➤</button>
-    <button type="button" class="round" id="wardrobeBtn" aria-label="Wardrobe">👕</button>
   </form>
 
-  <div id="moves" class="sheet hidden" role="dialog" aria-label="Dance moves">
-    <div class="sheet-title">Pick your move</div>
+  <div id="moves" class="sheet hidden" role="dialog" aria-label="All dance moves">
+    <div class="sheet-title">All moves <span class="muted">· tap to swap into your quick bar</span></div>
     <div id="moveGrid" class="move-grid"></div>
   </div>
 
@@ -45,6 +60,16 @@
       <button class="ghost wide" id="randomBtn">🎲 Random</button>
       <button class="primary wide" id="saveLookBtn">Save look</button>
     </div>
+  </div>
+
+  <div id="shop" class="sheet tall hidden" role="dialog" aria-label="Shop">
+    <div class="sheet-head">
+      <div class="sheet-title">Shop</div>
+      <button class="ghost" id="shopClose" aria-label="Close">✕</button>
+    </div>
+    <div id="shopTabs" class="tabs"></div>
+    <div id="shopGrid" class="shop-grid"></div>
+    <p class="shop-note">Paid with Telegram Stars ⭐</p>
   </div>
 
   <div id="enter">

@@ -1,20 +1,24 @@
 // Club Neon: boot, game state, sync loop and render loop.
 
-import { tg, inTelegram, Clock, timedCall } from './net.js';
+import { tg, inTelegram, Clock, timedCall, call } from './net.js';
 import { DJEngine, timeline, DJ_NAME, loadPlaylist } from './music.js';
 import { Stage3D } from './stage3d.js';
 import { UI } from './ui.js';
-import { lookToString, randomLook, loadPacks } from './sprites.js';
+import { lookToString, randomLook, loadPacks, parseLook } from './sprites.js';
+import { makeBots, botMove, botChatAt, BOT_CHAT_SLOT_MS } from './bots.js';
 
 const SYNC_MS = 1500;
 // Dev only: ?shift=<ms> moves the visuals along the set timeline (for testing drops).
 const DEV_SHIFT = inTelegram ? 0 : Number(new URLSearchParams(location.search).get('shift')) || 0;
-const WALK_SPEED = 0.3; // floor units per second
-const SPOT_MS = 2800;
+const GLIDE_SPEED = 0.3; // how fast avatars slide into their spot (floor units per second)
+const SPOT_MS = 3200;
+const REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const clock = new Clock();
 const dj = new DJEngine(clock);
-const scene = new Stage3D(document.getElementById('stage'));
+const stageEl = document.getElementById('stage');
+const flashEl = document.getElementById('flash');
+const scene = new Stage3D(stageEl);
 loadPacks();
 loadPlaylist();
 const fontsReady = document.fonts ? document.fonts.load('700 40px "Pixelify Sans"').catch(() => {}) : Promise.resolve();
@@ -23,6 +27,7 @@ const state = {
   room: 'main',
   me: null, // avatar object for this player
   avatars: new Map(),
+  bots: [],
   move: 0,
   chatSince: -1,
   firstSync: true,
@@ -32,21 +37,17 @@ const state = {
   spotlight: null,
   spotQueue: [],
   autoCamera: true,
+  camMode: 'stage',
+  zoom: 1,
+  shop: { items: [], owned: [] },
   lastTrackId: null,
   lastSection: null,
+  lastBotSlot: null,
+  flash: 0,
 };
 
 // ---------- Telegram setup ----------
-function applySafeArea() {
-  let top = 0;
-  if (tg) {
-    const sa = tg.safeAreaInset || {};
-    const csa = tg.contentSafeAreaInset || {};
-    top = (sa.top || 0) + (csa.top || 0);
-  }
-  document.documentElement.style.setProperty('--tg-top', top + 'px');
-  scene.resize();
-}
+function applySafeArea() { scene.resize(); }
 
 if (tg) {
   try {
@@ -66,7 +67,7 @@ if (tg) {
 applySafeArea();
 window.addEventListener('resize', applySafeArea);
 
-// ---------- landscape only on phones ----------
+// ---------- landscape + fullscreen on phones ----------
 // Telegram's lockOrientation() locks the *current* orientation (Bot API 8.0+),
 // so we ask the player to turn the phone sideways and lock once it is landscape.
 const isPhone = (tg && ['android', 'ios'].includes(tg.platform))
@@ -83,7 +84,6 @@ function checkOrientation() {
   }
 }
 
-// Must run inside a tap (fullscreen needs a user gesture).
 function goImmersive() {
   if (!isPhone) return;
   if (tgAtLeast('8.0')) {
@@ -101,9 +101,7 @@ if (tg) {
   for (const ev of ['viewportChanged', 'fullscreenChanged']) tg.onEvent(ev, checkOrientation);
   tg.onEvent('fullscreenFailed', (e) => console.warn('fullscreen failed', e && e.error));
 }
-
 // Go Telegram-fullscreen as soon as the app opens on a phone (Bot API 8.0+).
-// The Enter tap asks again in case a client only allows it after a gesture.
 if (isPhone && tgAtLeast('8.0') && !tg.isFullscreen) {
   try { tg.requestFullscreen(); } catch { /* not supported */ }
 }
@@ -113,27 +111,29 @@ function haptic(kind) {
 }
 
 // ---------- avatars ----------
-function makeAvatar(id, name, look, x, y, move, isMe = false) {
+function makeAvatar(id, name, look, x, y, move, extra = {}) {
   return {
-    id, name, look, x, y, tx: x, ty: y, move, isMe,
-    walking: false, walkPhase: 0, facing: 1, alpha: 0, gone: false, bubble: null,
+    id, name, look, x, y, tx: x, ty: y, move,
+    walking: false, walkPhase: 0, facing: 1, alpha: 0, gone: false, bubble: null, ...extra,
   };
 }
 
 function updateAvatar(a, dt) {
+  // Players don't walk; avatars only glide into the spot the server gives them.
   const dx = a.tx - a.x, dy = a.ty - a.y;
   const d = Math.hypot(dx, dy);
   if (d > 0.004) {
-    const step = Math.min(d, WALK_SPEED * dt);
+    const step = Math.min(d, GLIDE_SPEED * dt);
     a.x += (dx / d) * step;
     a.y += (dy / d) * step;
-    a.walking = true;
-    a.walkPhase += dt * 11;
-    if (Math.abs(dx) > 0.002) a.facing = dx < 0 ? -1 : 1;
-  } else {
-    a.walking = false;
   }
   a.alpha = a.gone ? Math.max(0, a.alpha - dt * 2) : Math.min(1, a.alpha + dt * 2.5);
+}
+
+function say(a, text) {
+  a.bubble = { text, until: performance.now() + 6500 };
+  state.spotQueue.push({ avatar: a, text });
+  if (state.spotQueue.length > 4) state.spotQueue.shift();
 }
 
 // ---------- sync ----------
@@ -176,6 +176,7 @@ async function doSync() {
     const r = await timedCall(clock, 'sync', input);
     applySync(r);
     if (r.slow) ui.toast('Easy there, one message every 1.5 seconds 🙂');
+    if (r.lookRejected) ui.toast('Unlock that item in the shop first 🛍️');
     failures = 0;
   } catch (e) {
     failures++;
@@ -206,26 +207,22 @@ function applySync(r) {
     if (id !== state.me.id) {
       a.look = look;
       a.tx = x; a.ty = y; a.move = move;
+    } else if (r.lookRejected) {
+      a.look = look; // the server kept the old look
     }
   }
   for (const a of state.avatars.values()) {
-    if (a !== state.me && !seen.has(a.id)) a.gone = true;
+    if (a !== state.me && !a.isBot && !seen.has(a.id)) a.gone = true;
   }
   state.count = r.p.length;
-  ui.setCount(state.count);
 
-  const now = performance.now();
   for (const [cid, uid, name, text] of r.c) {
     if (cid <= state.chatSince) continue;
     state.chatSince = cid;
-    ui.addChat(name, text, uid === state.me.id);
+    ui.addChat(name, text, uid === state.me.id ? 'me' : '');
     if (state.firstSync) continue; // history: show in the feed only
     const a = state.avatars.get(uid);
-    if (a) {
-      a.bubble = { text, until: now + 6500 };
-      state.spotQueue.push(a);
-      if (state.spotQueue.length > 4) state.spotQueue.shift();
-    }
+    if (a) say(a, text);
   }
   state.firstSync = false;
 }
@@ -235,6 +232,15 @@ async function rejoin() {
     const r = await timedCall(clock, 'join', { room: state.room });
     state.me.tx = r.me.x; state.me.ty = r.me.y;
   } catch { /* the next sync will retry */ }
+}
+
+async function refreshShop() {
+  try {
+    const s = await call('shop', {});
+    state.shop = s;
+    ui.renderShop();
+    return s;
+  } catch { return state.shop; }
 }
 
 // ---------- actions ----------
@@ -259,30 +265,89 @@ const ui = new UI({
     syncSoon();
     ui.toast('Looking good ✨');
   },
+  onEquip(item) {
+    if (!state.me) return;
+    const L = parseLook(state.me.look);
+    L[item.part] = item.value;
+    this.onSaveLook(lookToString(L));
+  },
+  async onBuy(item) {
+    if (!inTelegram || !tg.openInvoice) { ui.toast('Payments open inside Telegram ⭐'); return; }
+    try {
+      const { link } = await call('buy', { item: item.id });
+      tg.openInvoice(link, async (status) => {
+        if (status !== 'paid') { if (status === 'failed') ui.toast('Payment failed'); return; }
+        haptic('heavy');
+        ui.toast(`Unlocking ${item.name}…`);
+        // Telegram confirms the payment to the bot; wait until the server has it.
+        for (let i = 0; i < 10; i++) {
+          const s = await refreshShop();
+          if (s.owned && s.owned.includes(item.id)) {
+            this.onEquip(item);
+            ui.renderShop();
+            ui.toast(`${item.name} unlocked! 🎉`);
+            scene.burst(120);
+            return;
+          }
+          await new Promise((r) => setTimeout(r, 1500));
+        }
+        ui.toast('Paid. It will appear in a moment.');
+      });
+    } catch (e) {
+      ui.toast((e && e.message) || 'Could not open the payment');
+    }
+  },
+  onShopOpen() { refreshShop(); },
   onToggleMute() {
     dj.setMuted(!dj.muted);
     return dj.muted;
   },
+  onCamera(mode) { state.camMode = mode; state.zoom = 1; },
+  getShop: () => state.shop,
   getLook: () => (state.me ? state.me.look : lookToString(randomLook())),
   getMove: () => state.move,
   getTimeline: () => timeline(clock.now()),
 });
 
-// Tap the floor to walk there.
-const stage = document.getElementById('stage');
-stage.addEventListener('pointerdown', (e) => {
-  if (!state.me) return;
-  const f = scene.toFloor(e.clientX, e.clientY);
-  if (!f) return;
-  state.me.tx = f.x;
-  state.me.ty = f.y;
-  syncSoon();
+// Pinch / wheel to zoom a little in or out.
+stageEl.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  state.zoom = Math.min(1.35, Math.max(0.7, state.zoom * (e.deltaY > 0 ? 1.06 : 0.94)));
+}, { passive: false });
+const pointers = new Map();
+let pinchStart = 0, zoomStart = 1;
+stageEl.addEventListener('pointerdown', (e) => {
+  pointers.set(e.pointerId, e);
+  if (pointers.size === 2) {
+    const [a, b] = [...pointers.values()];
+    pinchStart = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+    zoomStart = state.zoom;
+  }
 });
+stageEl.addEventListener('pointermove', (e) => {
+  if (!pointers.has(e.pointerId)) return;
+  pointers.set(e.pointerId, e);
+  if (pointers.size === 2 && pinchStart) {
+    const [a, b] = [...pointers.values()];
+    const d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+    state.zoom = Math.min(1.35, Math.max(0.7, zoomStart * (pinchStart / d)));
+  }
+});
+for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) {
+  stageEl.addEventListener(ev, (e) => { pointers.delete(e.pointerId); if (pointers.size < 2) pinchStart = 0; });
+}
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) dj.suspend();
   else { dj.resume(); syncSoon(); }
 });
+
+// ---------- bots (test crowd) ----------
+for (const b of makeBots()) {
+  const a = makeAvatar(b.id, b.name, b.look, b.x, b.y, 0, { isBot: true, seed: b.seed });
+  state.bots.push(a);
+  state.avatars.set(a.id, a);
+}
 
 // ---------- enter ----------
 ui.onEnter(async () => {
@@ -297,17 +362,18 @@ ui.onEnter(async () => {
   try {
     const r = await timedCall(clock, 'join', { room: state.room, look: lookToString(randomLook()) });
     const m = r.me;
+    if (r.shop) state.shop = r.shop;
     let move = m.move;
     try {
       const saved = localStorage.getItem('club.move');
       if (saved !== null && /^[0-7]$/.test(saved)) move = Number(saved);
     } catch { /* storage blocked */ }
     state.move = move;
-    state.me = makeAvatar(m.id, m.name, m.look, m.x, m.y, move, true);
+    state.me = makeAvatar(m.id, m.name, m.look, m.x, m.y, move, { isMe: true });
     state.avatars.set(m.id, state.me);
     ui.setMove(move);
     ui.hideEnter();
-    ui.addSystem(`Welcome, ${m.name}! Tap the floor to move.`);
+    ui.addSystem(`Welcome, ${m.name}! Pick a move on the right →`);
     if (m.isNew) setTimeout(() => ui.openWardrobe(), 900);
     doSync();
   } catch (e) {
@@ -325,7 +391,8 @@ function frame() {
   const now = performance.now();
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
-  const tl = timeline(clock.now() + DEV_SHIFT);
+  const serverNow = clock.now() + DEV_SHIFT;
+  const tl = timeline(serverNow);
 
   if (tl.track.id !== state.lastTrackId) {
     state.lastTrackId = tl.track.id;
@@ -333,11 +400,28 @@ function frame() {
   }
   const secKey = tl.track.id + tl.section.start;
   if (secKey !== state.lastSection) {
-    if (state.lastSection !== null && tl.isDrop && state.me) {
+    if (state.lastSection !== null && tl.isDrop) {
       scene.burst(160);
-      haptic('medium');
+      state.flash = 0.65;
+      if (state.me) haptic('medium');
     }
     state.lastSection = secKey;
+  }
+
+  // Bots: move changes every 8 bars; a line every few seconds (same on every phone).
+  for (const b of state.bots) b.move = botMove(b, tl.bar);
+  const slot = Math.floor(serverNow / BOT_CHAT_SLOT_MS);
+  if (slot !== state.lastBotSlot) {
+    if (state.lastBotSlot !== null && state.me) {
+      const c = botChatAt(slot);
+      const bot = c && state.bots[c.index];
+      if (bot) {
+        ui.addChat(bot.name + ' 🤖', c.text, 'bot');
+        if (state.spotQueue.length < 2) say(bot, c.text);
+        else bot.bubble = { text: c.text, until: now + 5000 };
+      }
+    }
+    state.lastBotSlot = slot;
   }
 
   for (const a of state.avatars.values()) {
@@ -345,11 +429,23 @@ function frame() {
     if (a.gone && a.alpha <= 0.01) state.avatars.delete(a.id);
   }
 
-  // Spotlight: whoever just chatted gets zoomed in for a few seconds.
-  if (state.spotlight && now > state.spotlight.until) state.spotlight = null;
+  // Spotlight: whoever just commented gets the camera + a big readable card.
+  if (state.spotlight && now > state.spotlight.until) { state.spotlight = null; ui.hideSpot(); }
   if (!state.spotlight && state.spotQueue.length) {
-    const a = state.spotQueue.shift();
-    if (state.avatars.get(a.id) === a && !a.gone) state.spotlight = { avatar: a, until: now + SPOT_MS };
+    const s = state.spotQueue.shift();
+    if (state.avatars.get(s.avatar.id) === s.avatar && !s.avatar.gone) {
+      state.spotlight = { avatar: s.avatar, until: now + SPOT_MS };
+    }
+  }
+
+  // Beat flashes + whole-screen shake on drops.
+  if (tl.isDrop && tl.beatPhase < 0.05 && Math.floor(tl.beatF) % 4 === 0) state.flash = Math.max(state.flash, 0.22);
+  state.flash = Math.max(0, state.flash - dt * 2.2);
+  if (!REDUCED_MOTION) {
+    flashEl.style.opacity = state.flash.toFixed(3);
+    const k = tl.kick * tl.energy * (tl.isDrop ? 1 : 0.35);
+    const sx = (Math.sin(now * 0.091) * 4) * k, sy = (Math.cos(now * 0.077) * 3) * k;
+    stageEl.style.transform = `translate(${sx.toFixed(2)}px, ${sy.toFixed(2)}px) scale(${(1 + 0.014 * k).toFixed(4)})`;
   }
 
   scene.draw({
@@ -360,6 +456,9 @@ function frame() {
     meId: state.me ? state.me.id : null,
     spotlight: state.spotlight,
     autoCamera: state.autoCamera,
+    camMode: state.camMode,
+    zoom: state.zoom,
+    shake: !REDUCED_MOTION,
     spectrum: dj.spectrum(),
     count: state.count,
   });

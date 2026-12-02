@@ -9,7 +9,7 @@
 // Look = species . tone . hair . hairColor . top . topColor . pants . extra
 // Keep LOOK_SIZES / MOVES in sync with tgcloud/lib/config.js.
 
-export const LOOK_SIZES = [16, 8, 6, 8, 4, 10, 8, 6];
+export const LOOK_SIZES = [16, 8, 6, 8, 4, 10, 8, 8];
 export const GENERATED_SPECIES = 8;
 
 export const FW = 34;   // frame width (px)
@@ -37,7 +37,7 @@ export const LOOK_PARTS = [
   { key: 'top', label: 'Top', names: ['Tee', 'Hoodie', 'Tank', 'Jacket'] },
   { key: 'topColor', label: 'Top colour', colors: TOP_COLORS },
   { key: 'pants', label: 'Pants', colors: PANTS_COLORS },
-  { key: 'acc', label: 'Extra', names: ['None', 'Shades', 'Cap', 'Headphones', 'Star shades', 'Flower'] },
+  { key: 'acc', label: 'Extra', names: ['None', 'Shades', 'Cap', 'Headphones', 'Star shades', 'Flower', 'Crown', 'Halo'] },
 ];
 
 export function toneColors(species) {
@@ -328,6 +328,18 @@ function drawCharacter(g, L, pose) {
       for (const cx of [12, 18]) { R2(cx - 1, 9, 4, 2, '#ff4fd8'); R2(cx, 8, 2, 4, '#ff4fd8'); R2(cx, 9, 2, 2, EYE); }
     } break;
     case 5: R2(20, 2, 3, 3, '#ff86bf'); P2(21, 3, '#ffe066'); P2(19, 3, '#ff86bf'); P2(23, 3, '#ff86bf'); break;
+    case 6: { // crown
+      R2(10, 0, 12, 3, '#ffcf3f'); R2(10, 3, 12, 1, '#d99a1e');
+      for (const x of [10, 13, 16, 19, 21]) { P2(x, -1, '#ffcf3f'); }
+      P2(10, -2, '#ffcf3f'); P2(15, -2, '#ffcf3f'); P2(16, -2, '#ffcf3f'); P2(21, -2, '#ffcf3f');
+      P2(12, 1, '#ff3d7f'); P2(15, 1, '#3df5ff'); P2(16, 1, '#3df5ff'); P2(19, 1, '#7dff8a');
+      P2(11, 0, '#fff4b0');
+      break;
+    }
+    case 7: // halo
+      R2(11, -3, 10, 1, '#fff7a8'); R2(10, -2, 1, 1, '#fff7a8'); R2(21, -2, 1, 1, '#fff7a8');
+      R2(11, -1, 10, 1, '#fff7a8'); R2(12, -2, 8, 1, '#ffe14d');
+      break;
     default: break;
   }
 }

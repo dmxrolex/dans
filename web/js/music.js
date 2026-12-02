@@ -23,16 +23,19 @@ const PROGRESSIONS = {
   phrygian: [[0, 1, 0, 6], [0, 1, 5, 1]],
 };
 
-// 96-bar song form shared by every track.
+// 96-bar song form shared by every track: short intro, three drops, no long quiet parts.
 const FORM = [
-  { name: 'intro', start: 0, end: 8 },
-  { name: 'groove', start: 8, end: 24 },
-  { name: 'build', start: 24, end: 32 },
-  { name: 'drop', start: 32, end: 48 },
-  { name: 'break', start: 48, end: 56 },
-  { name: 'build', start: 56, end: 64 },
-  { name: 'drop', start: 64, end: 88 },
-  { name: 'outro', start: 88, end: 96 },
+  { name: 'intro', start: 0, end: 4 },
+  { name: 'groove', start: 4, end: 12 },
+  { name: 'build', start: 12, end: 16 },
+  { name: 'drop', start: 16, end: 32 },
+  { name: 'break', start: 32, end: 36 },
+  { name: 'build', start: 36, end: 40 },
+  { name: 'drop', start: 40, end: 60 },
+  { name: 'groove', start: 60, end: 68 },
+  { name: 'build', start: 68, end: 72 },
+  { name: 'drop', start: 72, end: 92 },
+  { name: 'outro', start: 92, end: 96 },
 ];
 const BARS = 96;
 
@@ -153,12 +156,12 @@ export function sectionAt(bar) {
 function sectionEnergy(sec, barF) {
   const p = Math.min(1, Math.max(0, (barF - sec.start) / (sec.end - sec.start)));
   switch (sec.name) {
-    case 'intro': return 0.35 + 0.1 * p;
-    case 'groove': return 0.6;
-    case 'build': return 0.55 + 0.4 * p;
+    case 'intro': return 0.5 + 0.1 * p;
+    case 'groove': return 0.72;
+    case 'build': return 0.65 + 0.33 * p;
     case 'drop': return 1;
-    case 'break': return 0.28;
-    default: return 0.5 - 0.25 * p; // outro
+    case 'break': return 0.4;
+    default: return 0.6 - 0.2 * p; // outro
   }
 }
 
@@ -230,7 +233,7 @@ export class DJEngine {
     this.clock = clock;
     this.ctx = null;
     this.muted = false;
-    this.volume = 0.85;
+    this.volume = 1;
     this.cursor = null;
     this.buffers = new Map();   // file -> Promise<AudioBuffer>
     this.decoded = new Map();   // file -> AudioBuffer
@@ -248,16 +251,22 @@ export class DJEngine {
 
     this.master = ctx.createGain();
     this.master.gain.value = this.muted ? 0 : this.volume;
+    // Loud, punchy master: glue compressor -> makeup gain -> limiter.
+    const glue = ctx.createDynamicsCompressor();
+    glue.threshold.value = -20; glue.knee.value = 6; glue.ratio.value = 5;
+    glue.attack.value = 0.004; glue.release.value = 0.15;
+    const makeup = ctx.createGain(); makeup.gain.value = 1.9;
     const comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -14; comp.knee.value = 10; comp.ratio.value = 4;
-    comp.attack.value = 0.003; comp.release.value = 0.2;
+    comp.threshold.value = -3; comp.knee.value = 0; comp.ratio.value = 20;
+    comp.attack.value = 0.001; comp.release.value = 0.08;
+    glue.connect(makeup); makeup.connect(comp);
     this.analyser = ctx.createAnalyser();
     this.analyser.fftSize = 256;
     this.analyser.smoothingTimeConstant = 0.72;
     this.spec = new Uint8Array(this.analyser.frequencyBinCount);
 
     this.bus = ctx.createGain();
-    this.bus.connect(comp); comp.connect(this.master);
+    this.bus.connect(glue); comp.connect(this.master);
     this.master.connect(this.analyser); this.analyser.connect(ctx.destination);
 
     // "Pump" bus: ducks on every kick (sidechain feel) for bass/pads/stabs.
@@ -410,8 +419,17 @@ export class DJEngine {
     // Kick: four on the floor, out for the break and the last bar of a build.
     if (drums && !(name === 'build' && barsLeft <= 1) && s16 % 4 === 0) this.kick(t);
 
-    // Crash on the first beat of a drop.
-    if (name === 'drop' && bar === sec.start && s16 === 0) this.crash(t);
+    // Crash on the first beat of a drop, and every 8 bars inside it.
+    if (name === 'drop' && (bar - sec.start) % 8 === 0 && s16 === 0) this.crash(t);
+    if (name === 'groove' && bar === sec.start && s16 === 0) this.crash(t);
+
+    // Snare fill at the end of every 4-bar phrase (keeps every few seconds interesting).
+    if ((name === 'drop' || name === 'groove') && bar % 4 === 3 && s16 >= 12) {
+      this.clap(t, 0.12 + 0.05 * (s16 - 12), true);
+    }
+
+    // Big off-beat supersaw chords in drops.
+    if (name === 'drop' && s16 % 4 === 2) this.supersaw(t, chord, stepSec * 2.2);
 
     // Clap on 2 and 4.
     if ((name === 'groove' || name === 'drop' || name === 'outro' || (name === 'build' && !lastBarsOfBuild))
@@ -459,13 +477,13 @@ export class DJEngine {
       this.stab(t, chord, T.style === 'techno' ? 0.6 : 1);
     }
 
-    // Lead / arpeggio on drops (and softly in the break).
-    if (name === 'drop' || name === 'break') {
+    // Lead / arpeggio on drops, softer in grooves and the break.
+    if (name === 'drop' || name === 'break' || name === 'groove') {
       const a = S.arp[(s16 + (T.seed % 4) * 2) % 16];
       if (a !== null) {
         const up = name === 'drop' && bar >= sec.start + 8 ? 12 : 0;
         const midi = chord[a % 3] + 12 * Math.floor(a / 3) + 12 + up;
-        this.lead(t, midi, stepSec * (T.style === 'trance' ? 0.9 : 1.6), name === 'break' ? 0.45 : 1);
+        this.lead(t, midi, stepSec * (T.style === 'trance' ? 0.9 : 1.6), name === 'drop' ? 1 : 0.5);
       }
     }
   }
@@ -493,9 +511,13 @@ export class DJEngine {
     o.type = 'sine';
     o.frequency.setValueAtTime(155, t);
     o.frequency.exponentialRampToValueAtTime(46, t + 0.11);
-    this.env(g, t, 0.95, 0.003, 0.4);
+    this.env(g, t, 1, 0.002, 0.38);
     o.connect(g); g.connect(this.bus);
     o.start(t); o.stop(t + 0.45);
+    const click = this.noiseSrc(t, 0.02);
+    const cf = c.createBiquadFilter(); cf.type = 'highpass'; cf.frequency.value = 3000;
+    const cg = c.createGain(); this.env(cg, t, 0.35, 0.0005, 0.012);
+    click.connect(cf); cf.connect(cg); cg.connect(this.bus);
     // Duck the pump bus.
     const p = this.pump.gain;
     p.cancelScheduledValues(t);
@@ -588,6 +610,24 @@ export class DJEngine {
       for (const det of [-9, 9]) {
         const o = c.createOscillator();
         o.type = det < 0 ? 'square' : 'triangle'; o.frequency.value = mtof(n + 12); o.detune.value = det;
+        o.connect(f); o.start(t); o.stop(t + dur + 0.05);
+      }
+    }
+  }
+
+  supersaw(t, notes, dur) {
+    const c = this.ctx;
+    const f = c.createBiquadFilter();
+    f.type = 'lowpass'; f.Q.value = 1;
+    f.frequency.setValueAtTime(5200, t);
+    f.frequency.exponentialRampToValueAtTime(1400, t + dur);
+    const g = c.createGain();
+    this.env(g, t, 0.05, 0.004, dur);
+    f.connect(g); g.connect(this.pump); g.connect(this.delaySend);
+    for (const n of notes) {
+      for (const det of [-14, 0, 14]) {
+        const o = c.createOscillator();
+        o.type = 'sawtooth'; o.frequency.value = mtof(n + 12); o.detune.value = det;
         o.connect(f); o.start(t); o.stop(t + dur + 0.05);
       }
     }

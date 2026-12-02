@@ -109,24 +109,46 @@ export class Stage3D {
     S.add(back);
 
     // Floor + tiles
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(80, 60), new THREE.MeshLambertMaterial({ color: '#b9c6d8' }));
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(80, 60), new THREE.MeshLambertMaterial({ color: '#141a28' }));
     ground.rotation.x = -Math.PI / 2;
     ground.position.z = 10;
     S.add(ground);
-    this.tileCols = 13; this.tileRows = 10;
+    this.tileCols = 15; this.tileRows = 11;
+    const N = this.tileCols * this.tileRows;
     const tileGeo = new THREE.BoxGeometry(1.14, 0.06, 1.14);
-    this.tiles = new THREE.InstancedMesh(tileGeo, new THREE.MeshLambertMaterial({ color: '#ffffff' }), this.tileCols * this.tileRows);
+    this.tiles = new THREE.InstancedMesh(tileGeo, new THREE.MeshLambertMaterial({ color: '#ffffff' }), N);
+    // Glow layer: additive light panels on top of each tile.
+    const glowGeo = new THREE.PlaneGeometry(1.02, 1.02);
+    glowGeo.rotateX(-Math.PI / 2);
+    this.tileGlow = new THREE.InstancedMesh(glowGeo, new THREE.MeshBasicMaterial({
+      color: '#ffffff', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
+    }), N);
     const m = new THREE.Matrix4();
+    const m2 = new THREE.Matrix4();
     let k = 0;
     for (let j = 0; j < this.tileRows; j++) {
       for (let i = 0; i < this.tileCols; i++) {
-        m.makeTranslation((i - (this.tileCols - 1) / 2) * 1.2, 0.03, -0.6 + j * 1.2 + 0.6);
+        const x = (i - (this.tileCols - 1) / 2) * 1.2, z = -0.6 + j * 1.2 + 0.6;
+        m.makeTranslation(x, 0.03, z);
         this.tiles.setMatrixAt(k, m);
         this.tiles.setColorAt(k, new THREE.Color('#ffffff'));
+        m2.makeTranslation(x, 0.065, z);
+        this.tileGlow.setMatrixAt(k, m2);
+        this.tileGlow.setColorAt(k, new THREE.Color('#000000'));
         k++;
       }
     }
     S.add(this.tiles);
+    S.add(this.tileGlow);
+    // Neon grid lines between tiles.
+    const pts = [];
+    const x0 = -this.tileCols * 0.6, x1 = this.tileCols * 0.6, z0 = -0.6, z1 = -0.6 + this.tileRows * 1.2;
+    for (let i = 0; i <= this.tileCols; i++) { const x = x0 + i * 1.2; pts.push(x, 0.07, z0, x, 0.07, z1); }
+    for (let j = 0; j <= this.tileRows; j++) { const z = z0 + j * 1.2; pts.push(x0, 0.07, z, x1, 0.07, z); }
+    const gridGeo = new THREE.BufferGeometry();
+    gridGeo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    this.gridMat = new THREE.LineBasicMaterial({ color: '#7dffb0', transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+    S.add(new THREE.LineSegments(gridGeo, this.gridMat));
 
     // Stage platform
     const stageMat = new THREE.MeshLambertMaterial({ color: '#39424f' });
@@ -243,6 +265,61 @@ export class Stage3D {
     S.add(ringGlow);
     this.ringGlow = ringGlow;
 
+    // Disco ball + reflected light dots
+    this.ball = new THREE.Mesh(
+      new THREE.IcosahedronGeometry(1.0, 2),
+      new THREE.MeshLambertMaterial({ color: '#e8f0ff', flatShading: true, emissive: '#30384a' }),
+    );
+    this.ball.position.set(0, 10.2, 2.5);
+    S.add(this.ball);
+    const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 4), new THREE.MeshBasicMaterial({ color: '#222831' }));
+    cable.position.set(0, 13.1, 2.5);
+    S.add(cable);
+    this.ballGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: '#ffffff', transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    this.ballGlow.position.copy(this.ball.position);
+    this.ballGlow.scale.set(5, 5, 1);
+    S.add(this.ballGlow);
+    const dotTex = radialTexture();
+    this.dots = [];
+    for (let i = 0; i < 46; i++) {
+      const d = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex, color: '#ffffff', transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+      const r = 2 + Math.random() * 8;
+      d.userData = { r, a: Math.random() * Math.PI * 2, y: Math.random() < 0.7 ? 0.09 : 1 + Math.random() * 8, s: 0.18 + Math.random() * 0.22 };
+      d.scale.set(d.userData.s, d.userData.s, 1);
+      S.add(d);
+      this.dots.push(d);
+    }
+
+    // LED pillars at the sides of the stage
+    this.pillarCanvas = document.createElement('canvas');
+    this.pillarCanvas.width = 8; this.pillarCanvas.height = 64;
+    this.pillarTex = new THREE.CanvasTexture(this.pillarCanvas);
+    this.pillarTex.magFilter = THREE.NearestFilter;
+    this.pillarTex.colorSpace = THREE.SRGBColorSpace;
+    for (const x of [-10.5, 10.5, -13.5, 13.5]) {
+      const p = new THREE.Mesh(new THREE.BoxGeometry(1.1, 12, 1.1), new THREE.MeshBasicMaterial({ map: this.pillarTex, fog: false }));
+      p.position.set(x, 6.4, Math.abs(x) > 12 ? -2 : -7);
+      S.add(p);
+    }
+
+    // Sharp narrow beams from the back truss (fast sweeps on drops)
+    const narrowGeo = new THREE.ConeGeometry(0.45, 26, 16, 1, true);
+    narrowGeo.translate(0, -13, 0);
+    this.sharp = [];
+    for (let i = 0; i < 8; i++) {
+      const mat = this.beams[0].mat.clone();
+      mat.uniforms = THREE.UniformsUtils.clone(this.beams[0].mat.uniforms);
+      const mesh = new THREE.Mesh(narrowGeo, mat);
+      const g = new THREE.Group();
+      g.position.set((i - 3.5) * 2.6, 12.5, -9);
+      g.add(mesh);
+      S.add(g);
+      this.sharp.push({ group: g, mat });
+    }
+    const backTruss = new THREE.Mesh(new THREE.BoxGeometry(24, 0.3, 0.3), new THREE.MeshLambertMaterial({ color: '#2a2f3a' }));
+    backTruss.position.set(0, 12.6, -9);
+    S.add(backTruss);
+
     // Track title banner
     this.titleCanvas = document.createElement('canvas');
     this.titleCanvas.width = 1024; this.titleCanvas.height = 96;
@@ -273,20 +350,30 @@ export class Stage3D {
     return t;
   }
 
-  makeLabel(text, color = '#ffffff') {
+  makeLabel(text, color = '#ffffff', tag = null) {
     const c = document.createElement('canvas');
     const x = c.getContext('2d');
     const fs = 56;
     x.font = `700 ${fs}px ${FONT}`;
-    const w = Math.ceil(x.measureText(text).width) + 28;
-    c.width = Math.max(32, w); c.height = 78;
+    const tw = Math.ceil(x.measureText(text).width);
+    x.font = `700 26px ${FONT}`;
+    const tagW = tag ? Math.ceil(x.measureText(tag).width) + 20 : 0;
+    c.width = Math.max(32, tw + 28 + (tag ? tagW + 10 : 0)); c.height = 78;
     x.font = `700 ${fs}px ${FONT}`;
-    x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.textAlign = 'left'; x.textBaseline = 'middle';
     x.lineJoin = 'round';
     x.lineWidth = 12; x.strokeStyle = 'rgba(10,8,18,0.95)';
-    x.strokeText(text, c.width / 2, c.height / 2 + 2);
+    x.strokeText(text, 14, c.height / 2 + 2);
     x.fillStyle = color;
-    x.fillText(text, c.width / 2, c.height / 2 + 2);
+    x.fillText(text, 14, c.height / 2 + 2);
+    if (tag) {
+      const tx = 14 + tw + 10;
+      x.fillStyle = 'rgba(10,8,18,0.9)';
+      x.fillRect(tx, 22, tagW, 34);
+      x.fillStyle = '#7df9ff';
+      x.font = `700 26px ${FONT}`;
+      x.fillText(tag, tx + 10, c.height / 2 + 1);
+    }
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.minFilter = THREE.LinearFilter;
@@ -337,6 +424,7 @@ export class Stage3D {
     const h = (c.height / 100) * 0.55;
     s.scale.set((h * c.width) / c.height, h, 1);
     s.renderOrder = 11;
+    s.userData.base = { x: s.scale.x, y: s.scale.y };
     return s;
   }
 
@@ -367,7 +455,7 @@ export class Stage3D {
     }
     if (v.name !== a.name) {
       if (v.label) { v.group.remove(v.label); v.label.material.map.dispose(); v.label.material.dispose(); }
-      v.label = this.makeLabel(a.name, a.isMe ? '#7df9ff' : '#ffffff');
+      v.label = this.makeLabel(a.name, a.isMe ? '#7df9ff' : a.isBot ? '#d9d4ee' : '#ffffff', a.isBot ? 'BOT' : null);
       v.group.add(v.label);
       v.name = a.name;
     }
@@ -456,6 +544,7 @@ export class Stage3D {
     this.ringGlow.material.opacity = 0.25 + 0.4 * kick * e;
 
     this.updateTiles(tl, hue);
+    this.updateScenery(tl, hue, t, S.spectrum);
     this.updateEq(tl, hue, S.spectrum, t);
     this.updateBeams(tl, hue, t);
     this.updateLasers(tl, hue, t);
@@ -478,8 +567,18 @@ export class Stage3D {
       v.sprite.position.y = pf.dy * CHAR_H;
       const top = CHAR_H * scale + pf.dy * CHAR_H;
       v.label.position.y = top + 0.04;
-      v.label.material.opacity = a.alpha;
-      if (v.bubble) v.bubble.position.y = top + 0.72;
+      // During a comment zoom only the speaker keeps their name, so nothing covers them.
+      const focus = S.spotlight && S.spotlight.avatar && S.autoCamera;
+      const isSpot = focus && S.spotlight.avatar.id === a.id;
+      v.label.material.opacity = a.alpha * (focus && !isSpot ? 0 : 1);
+      if (v.bubble) v.bubble.visible = !focus || isSpot;
+      if (v.bubble) {
+        const spot = S.spotlight && S.spotlight.avatar && S.spotlight.avatar.id === a.id;
+        const base = v.bubble.userData.base;
+        const k2 = spot ? 1.25 : 1;
+        v.bubble.scale.set(base.x * k2, base.y * k2, 1);
+        v.bubble.position.y = spot ? top - 0.55 : top + 0.72; // on the forehead in the close-up
+      }
       v.shadow.scale.setScalar(1 - Math.min(0.5, pf.dy));
     }
     for (const id of [...this.views.keys()]) if (!seen.has(id)) this.removeView(id);
@@ -502,17 +601,25 @@ export class Stage3D {
   updateCamera(S, tl, t, dt) {
     const portrait = this.aspect < 0.85;
     const wide = this.aspect > 1.6; // phones held sideways
+    const mode = S.camMode || 'stage';
     const fov = portrait ? 64 : wide ? 46 : 50;
     if (this.camera.fov !== fov) { this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
+    const drift = Math.sin(t * 0.08) * (portrait ? 1.2 : 2.2);
     let goalPos, goalLook;
     if (S.spotlight && S.spotlight.avatar && S.autoCamera) {
+      // Close-up that keeps the head and the comment on it in frame.
       const a = S.spotlight.avatar;
       const [wx, wz] = floorToWorld(a.x, a.y);
-      const d = portrait ? 3.1 : 2.8;
-      goalPos = new THREE.Vector3(wx * 0.9, 1.5, wz + d);
-      goalLook = new THREE.Vector3(wx, 1.25, wz);
+      const d = portrait ? 3.6 : wide ? 3.4 : 3.2;
+      goalPos = new THREE.Vector3(wx * 0.9, 1.9, wz + d);
+      goalLook = new THREE.Vector3(wx, 1.75, wz);
+    } else if (mode === 'top') {
+      goalPos = new THREE.Vector3(drift * 0.3, 21, 10.5);
+      goalLook = new THREE.Vector3(0, 0, 2.2);
+    } else if (mode === 'close') {
+      goalPos = new THREE.Vector3(drift * 0.6, wide ? 4.2 : 3.6, 10.5);
+      goalLook = new THREE.Vector3(drift * 0.2, wide ? 1.2 : 1.8, 1.5);
     } else {
-      const drift = Math.sin(t * 0.08) * (portrait ? 1.2 : 2.2);
       const push = tl.isDrop ? -1.0 : 0;
       goalPos = portrait
         ? new THREE.Vector3(drift, 6.2, 15.6 + push)
@@ -521,11 +628,18 @@ export class Stage3D {
           : new THREE.Vector3(drift, 5.6, 14.6 + push);
       goalLook = new THREE.Vector3(drift * 0.25, portrait ? 3.0 : wide ? 1.6 : 3.4, -3);
     }
+    if (!(S.spotlight && S.spotlight.avatar && S.autoCamera)) {
+      // Pinch / wheel zoom: scale the distance to the look point.
+      goalPos.sub(goalLook).multiplyScalar(S.zoom || 1).add(goalLook);
+    }
     const k = 1 - Math.exp(-dt * 2.6);
     this.camPos.lerp(goalPos, k);
     this.camLook.lerp(goalLook, k);
     this.camera.position.copy(this.camPos);
-    this.camera.position.y += tl.kick * tl.energy * 0.04;
+    // Beat shake: punchy on drops, light otherwise.
+    const sh = (S.shake === false ? 0 : 1) * tl.kick * tl.energy * (tl.isDrop ? 0.16 : 0.05);
+    this.camera.position.x += (Math.sin(t * 91) * 0.5) * sh;
+    this.camera.position.y += (Math.sin(t * 77 + 1) * 0.5 + 0.4) * sh;
     this.camera.lookAt(this.camLook);
   }
 
@@ -545,6 +659,42 @@ export class Stage3D {
     this.bgTex.needsUpdate = true;
   }
 
+  updateScenery(tl, hue, t, spec) {
+    const e = tl.energy, kick = tl.kick;
+    this.ball.rotation.y = t * 0.6;
+    this.ballGlow.material.opacity = 0.25 + 0.35 * kick * e;
+    const spin = t * 0.35;
+    for (const d of this.dots) {
+      const u = d.userData;
+      const a = u.a + spin;
+      d.position.set(Math.cos(a) * u.r, u.y, 2.5 + Math.sin(a) * u.r * 0.7);
+      d.material.opacity = (0.35 + 0.5 * e) * (0.7 + 0.3 * Math.sin(t * 7 + u.r));
+      d.material.color.copy(hsl(hue + u.r * 20, 0.6, 0.85));
+    }
+    // pillars: stacked LED segments that climb with the music
+    this.pillarFrame = (this.pillarFrame || 0) + 1;
+    if (this.pillarFrame % 3 === 0) {
+      const x = this.pillarCanvas.getContext('2d');
+      const lvl = spec ? spec[6] / 255 : kick * e;
+      const n = Math.round((0.25 + 0.75 * lvl) * 16);
+      x.fillStyle = '#07060d'; x.fillRect(0, 0, 8, 64);
+      for (let i = 0; i < 16; i++) {
+        x.fillStyle = i < n ? `hsl(${hue + i * 8}, 100%, ${55 + i * 2}%)` : 'rgba(255,255,255,0.06)';
+        x.fillRect(1, 64 - (i + 1) * 4 + 1, 6, 3);
+      }
+      this.pillarTex.needsUpdate = true;
+    }
+    // sharp beams
+    const fast = tl.isDrop ? 2.6 : tl.section.name === 'build' ? 1.6 : 0.6;
+    const strobe = tl.isDrop && tl.beatPhase < 0.12;
+    this.sharp.forEach((b, i) => {
+      b.group.rotation.x = -0.75 + Math.sin(t * fast + i * 0.8) * 0.35;
+      b.group.rotation.z = Math.sin(t * fast * 0.8 + i * 1.7) * 0.6;
+      b.mat.uniforms.uColor.value.copy(strobe ? new THREE.Color('#ffffff') : hsl(hue + 120 + (i % 2) * 60, 0.9, 0.7));
+      b.mat.uniforms.uOpacity.value = tl.isDrop ? 0.55 + 0.45 * kick : tl.section.name === 'build' ? 0.35 : 0.12;
+    });
+  }
+
   updateTiles(tl, hue) {
     const beat = Math.floor(tl.beatF);
     const bar = Math.floor(tl.beatF / 4);
@@ -560,14 +710,22 @@ export class Stage3D {
         else if (mode === 1) on = (i + j) % 4 === beat % 4;
         else if (mode === 2) { const d = Math.abs(i - (this.tileCols - 1) / 2) + j * 0.6; on = Math.floor(d / 1.6) === beat % 5; }
         else on = (i * 7 + j * 3 + beat) % 9 === 0;
-        const checker = (i + j) % 2 === 0 ? '#eef3fb' : '#9cb1cf';
+        // Glossy dark checker base; lit tiles glow in the palette colour.
+        c.set((i + j) % 2 === 0 ? '#3b4766' : '#232b40');
+        this.tiles.setColorAt(k, c);
         if (on) {
-          c.copy((i + j) % 2 ? lit : lit2).lerp(new THREE.Color(checker), 1 - (0.45 + 0.5 * tl.energy) * (0.6 + 0.4 * tl.kick));
-        } else c.set(checker);
-        this.tiles.setColorAt(k++, c);
+          const amt = (0.35 + 0.65 * tl.energy) * (0.55 + 0.45 * tl.kick);
+          c.copy((i + j) % 2 ? lit : lit2).multiplyScalar(amt);
+        } else {
+          c.copy(lit).multiplyScalar(0.05);
+        }
+        this.tileGlow.setColorAt(k++, c);
       }
     }
     this.tiles.instanceColor.needsUpdate = true;
+    this.tileGlow.instanceColor.needsUpdate = true;
+    this.gridMat.color.copy(hsl(hue + 60, 1, 0.6));
+    this.gridMat.opacity = 0.25 + 0.45 * tl.kick * tl.energy;
   }
 
   updateEq(tl, hue, spec, t) {

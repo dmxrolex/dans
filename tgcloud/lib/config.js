@@ -22,7 +22,27 @@ export const CHAT_KEEP_MS = 6 * 60 * 60 * 1000;
 // Species 0-7 are generated pixel characters; 8-15 are reserved for sprite
 // packs listed in web/avatars/packs.json.
 // Keep in sync with LOOK_SIZES in web/js/sprites.js.
-export const LOOK_SIZES = [16, 8, 6, 8, 4, 10, 8, 6];
+export const LOOK_SIZES = [16, 8, 6, 8, 4, 10, 8, 8];
 
 // Number of dance moves (keep in sync with MOVES in web/js/sprites.js).
 export const MOVES = 8;
+
+// ---------------- Shop (Telegram Stars) ----------------
+// part: index in the look (0 = character, 7 = extra), value: the option number.
+// Anything listed here is locked until bought; everything else is free.
+export const SHOP_ITEMS = [
+  { id: 'char_robot',    part: 0, value: 4, name: 'Robot',    price: 25 },
+  { id: 'char_skeleton', part: 0, value: 5, name: 'Skeleton', price: 25 },
+  { id: 'char_ninja',    part: 0, value: 6, name: 'Ninja',    price: 50 },
+  { id: 'char_alien',    part: 0, value: 7, name: 'Alien',    price: 50 },
+  { id: 'acc_crown',     part: 7, value: 6, name: 'Crown',    price: 100 },
+  { id: 'acc_halo',      part: 7, value: 7, name: 'Halo',     price: 75 },
+];
+
+// TEST BOT ONLY: charge this many Stars for every item instead of its price,
+// so purchases can be tested cheaply. Set to null for production.
+export const TEST_PRICE_STARS = 1;
+
+export function itemPrice(item) {
+  return TEST_PRICE_STARS == null ? item.price : TEST_PRICE_STARS;
+}

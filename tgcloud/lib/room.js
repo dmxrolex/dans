@@ -3,7 +3,7 @@
 // control / direction-override characters, looks are checked against LOOK_SIZES.
 
 import {
-  ROOM_DEFAULT, LOOK_SIZES, MOVES, CHAT_MAX_LEN,
+  ROOM_DEFAULT, LOOK_SIZES, MOVES, CHAT_MAX_LEN, SHOP_ITEMS,
 } from './config.js';
 
 // Control chars, zero-width chars and bidi overrides (used for spoofing names/messages).
@@ -26,9 +26,24 @@ export function cleanLook(look) {
   return parts.map(Number).join('.');
 }
 
+// Shop item needed for a look part/value, or null if it's free.
+export function lockedItem(part, value) {
+  return SHOP_ITEMS.find((it) => it.part === part && it.value === value) || null;
+}
+
+// Items a look needs that the player does not own.
+export function missingItems(look, ownedSet) {
+  return look.split('.').map(Number)
+    .map((v, part) => lockedItem(part, v))
+    .filter((it) => it && !ownedSet.has(it.id));
+}
+
 export function randomLook() {
-  // Species: only the 8 generated characters (packs are opt-in).
-  return LOOK_SIZES.map((n, i) => Math.floor(Math.random() * (i === 0 ? 8 : n))).join('.');
+  // Free options only: generated characters that aren't sold, extras that aren't sold.
+  for (;;) {
+    const look = LOOK_SIZES.map((n, i) => Math.floor(Math.random() * (i === 0 ? 8 : n))).join('.');
+    if (missingItems(look, new Set()).length === 0) return look;
+  }
 }
 
 export function cleanNumber(value, min, max, fallback) {

@@ -28,3 +28,15 @@ export const chat = table('chat', {
   roomIdIdx: index('idx_chat_room_id').on(t.room, t.id),
   tsIdx:     index('idx_chat_ts').on(t.ts),
 }));
+
+// Shop purchases (Telegram Stars). key = "<tg_id>:<item>".
+export const owned = table('owned', {
+  key:      text('key').primaryKey(),
+  tgId:     integer('tg_id').notNull(),
+  item:     text('item').notNull(),
+  stars:    integer('stars').notNull().default(0),
+  chargeId: text('charge_id').notNull().default(''),
+  ts:       integer('ts').notNull(),
+}, (t) => ({
+  ownerIdx: index('idx_owned_tg').on(t.tgId),
+}));

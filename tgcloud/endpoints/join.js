@@ -4,7 +4,8 @@
 
 import { db, EndpointError } from 'sdk';
 import { sql } from 'sdk/db';
-import { cleanRoom, cleanLook, randomLook, displayName, round4 } from '../lib/room.js';
+import { cleanRoom, cleanLook, randomLook, displayName, round4, missingItems } from '../lib/room.js';
+import { catalog, ownedSet } from '../lib/shop.js';
 
 export default async function (input, ctx) {
   const user = ctx.initData && ctx.initData.user;
@@ -17,7 +18,9 @@ export default async function (input, ctx) {
   const name = displayName(user);
 
   const existing = await db.get(sql`SELECT look, move FROM players WHERE tg_id = ${user.id}`);
-  const look = (existing && existing.look) || cleanLook(input.look) || randomLook();
+  const owned = await ownedSet(user.id);
+  let look = (existing && existing.look) || cleanLook(input.look) || randomLook();
+  if (missingItems(look, owned).length) look = randomLook();
   const move = existing ? existing.move : 0;
   const x = round4(0.2 + Math.random() * 0.6);
   const y = round4(0.12 + Math.random() * 0.55); // near the stage, above the chat bar
@@ -34,5 +37,6 @@ export default async function (input, ctx) {
     t: Date.now(),
     room,
     me: { id: user.id, name, look, x, y, move, isNew: !existing },
+    shop: { items: catalog(), owned: [...owned] },
   };
 }

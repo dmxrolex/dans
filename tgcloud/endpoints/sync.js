@@ -11,8 +11,9 @@ import {
   CHAT_HISTORY, CHAT_BATCH, CHAT_KEEP_MS,
 } from '../lib/config.js';
 import {
-  cleanRoom, cleanLook, cleanNumber, cleanMove, cleanText, round4,
+  cleanRoom, cleanLook, cleanNumber, cleanMove, cleanText, round4, missingItems,
 } from '../lib/room.js';
+import { ownedSet } from '../lib/shop.js';
 
 export default async function (input, ctx) {
   const user = ctx.initData && ctx.initData.user;
@@ -29,7 +30,14 @@ export default async function (input, ctx) {
   const me = await db.get(sql`SELECT name, look, last_chat FROM players WHERE tg_id = ${user.id}`);
   if (!me) throw new EndpointError('Join the club first', { code: 'NOT_JOINED' });
 
-  const look = (input.look !== undefined && cleanLook(input.look)) || me.look;
+  let look = me.look;
+  let lookRejected = false;
+  const wanted = input.look !== undefined ? cleanLook(input.look) : null;
+  if (wanted && wanted !== me.look) {
+    // Locked shop items need to be owned.
+    if (missingItems(wanted, await ownedSet(user.id)).length) lookRejected = true;
+    else look = wanted;
+  }
 
   // Chat: one message per sync, rate-limited per player.
   let lastChat = me.last_chat || 0;
@@ -89,5 +97,6 @@ export default async function (input, ctx) {
     c: messages.map((m) => [m.id, m.tg_id, m.name, m.text, m.ts]),
   };
   if (slow) result.slow = true;
+  if (lookRejected) result.lookRejected = true;
   return result;
 }

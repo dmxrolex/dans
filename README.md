@@ -81,7 +81,7 @@ npm run dev            # http://localhost:8787
 ```
 
 Open several browser windows (or `?dev=Name`) to see multiple players.
-Multiplayer smoke tests (need Playwright): `node dev/e2e.mjs` and `node dev/e2e-landscape.mjs` (phone orientation).
+Multiplayer smoke test (needs Playwright): `node dev/e2e-landscape.mjs`.
 
 The dev server runs the real `tgcloud/endpoints/*.js` against a local SQLite
 mock of the platform SDK (`dev/sdk/`). Only the raw-SQL part of `db` is mocked,

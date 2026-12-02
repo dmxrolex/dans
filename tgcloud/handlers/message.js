@@ -3,9 +3,21 @@
 
 import { api } from 'sdk';
 import { MINI_APP_URL } from '../lib/config.js';
+import { parsePayload, grant } from '../lib/shop.js';
 
 export default async function (message) {
   if (!message.chat || message.chat.type !== 'private') return;
+
+  // Stars payment completed: unlock the item.
+  const pay = message.successful_payment;
+  if (pay) {
+    const p = parsePayload(pay.invoice_payload);
+    if (p && p.tgId === message.from.id && pay.currency === 'XTR') {
+      await grant(p.tgId, p.item, pay.total_amount, pay.telegram_payment_charge_id);
+      await api.sendMessage({ chat_id: message.chat.id, text: `✅ ${p.item.name} unlocked! Open the club and equip it in your look.` });
+    }
+    return;
+  }
 
   if (!MINI_APP_URL) {
     await api.sendMessage({
