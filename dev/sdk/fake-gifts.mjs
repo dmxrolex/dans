@@ -55,6 +55,16 @@ export function fakeUserGifts() {
         is_saved: true,
       },
       { type: 'regular', gift: { id: '333', sticker: sticker('DEVFILE_blue_box_0002', '💎'), star_count: 100 }, is_saved: true },
+      {
+        type: 'unique',
+        gift: {
+          gift_id: '444', base_name: 'Ice Cube', name: 'IceCube-42', number: 42,
+          model: { name: 'Frost', sticker: sticker('DEVFILE_blue_box_0002', '🧊'), rarity_per_mille: 40 },
+          symbol: { name: 'Snow', sticker: sticker('DEVFILE_blue_box_0002', '❄️'), rarity_per_mille: 30 },
+          backdrop: { name: 'Ocean', colors: { center_color: 0x2a8ad8, edge_color: 0x0b2a55, symbol_color: 0xffffff, text_color: 0xffffff }, rarity_per_mille: 20 },
+        },
+        is_saved: true,
+      },
     ],
   };
 }

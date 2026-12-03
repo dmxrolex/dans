@@ -17,7 +17,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const FONT = '"Pixelify Sans", Rubik, system-ui, sans-serif';
 
 // Dance-floor area in world units (fx/fy 0..1 map onto this).
-export const FLOOR = { x0: -3.9, x1: 3.9, z0: 0.6, z1: 7.6 };
+export const FLOOR = { x0: -7.4, x1: 7.4, z0: 0.5, z1: 9.4 };
 const CHAR_H = 2.0;            // crowd sprite height (world units)
 const EQ_COLS = 22, EQ_ROWS = 15;
 
@@ -562,11 +562,11 @@ export class Stage3D {
     const seen = new Set();
     // During a close-up, hide anyone standing between the camera and the speaker.
     let blockX = null, blockZ = null;
-    if (S.spotlight && S.spotlight.avatar && S.autoCamera) [blockX, blockZ] = floorToWorld(S.spotlight.avatar.x, S.spotlight.avatar.y);
+    if (S.spotlight && S.spotlight.avatar && S.autoCamera) [blockX, blockZ] = floorToWorld(S.spotlight.avatar.x + (S.spotlight.avatar.ox || 0), S.spotlight.avatar.y + (S.spotlight.avatar.oy || 0));
     for (const a of S.avatars) {
       seen.add(a.id);
       const v = this.viewFor(a);
-      const [wx, wz] = floorToWorld(a.x, a.y);
+      const [wx, wz] = floorToWorld(a.x + (a.ox || 0), a.y + (a.oy || 0));
       const pf = poseFrame(a.move, tl.beatF + (a.id % 3) * 0.0, e, a.walking, a.walkPhase);
       const scale = clamp(a.alpha, 0.01, 1);
       if (v.isGift) {
@@ -628,7 +628,7 @@ export class Stage3D {
     if (S.spotlight && S.spotlight.avatar && S.autoCamera) {
       // Close-up that keeps the head and the comment on it in frame.
       const a = S.spotlight.avatar;
-      const [wx, wz] = floorToWorld(a.x, a.y);
+      const [wx, wz] = floorToWorld(a.x + (a.ox || 0), a.y + (a.oy || 0));
       const d = (portrait ? 3.6 : wide ? 3.4 : 3.2) + (a.gift ? 0.9 : 0);
       goalPos = new THREE.Vector3(wx * 0.9, a.gift ? 2.3 : 1.9, wz + d);
       goalLook = new THREE.Vector3(wx, a.gift ? 2.05 : 1.75, wz);

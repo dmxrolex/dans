@@ -2,7 +2,7 @@
 
 import { tg, inTelegram, Clock, timedCall, call } from './net.js';
 import { DJEngine, timeline, DJ_NAME, loadPlaylist } from './music.js';
-import { Stage3D } from './stage3d.js';
+import { Stage3D, FLOOR } from './stage3d.js';
 import { UI } from './ui.js';
 import { lookToString, randomLook, loadPacks, parseLook } from './sprites.js';
 import { makeBots, botMove, autoMove, botChatAt, BOT_CHAT_SLOT_MS } from './bots.js';
@@ -118,7 +118,7 @@ function haptic(kind) {
 // ---------- avatars ----------
 function makeAvatar(id, name, look, x, y, move, extra = {}) {
   return {
-    id, name, look, x, y, tx: x, ty: y, move,
+    id, name, look, x, y, tx: x, ty: y, move, ox: 0, oy: 0,
     walking: false, walkPhase: 0, facing: 1, alpha: 0, gone: false, bubble: null, ...extra,
   };
 }
@@ -133,6 +133,36 @@ function updateAvatar(a, dt) {
     a.y += (dy / d) * step;
   }
   a.alpha = a.gone ? Math.max(0, a.alpha - dt * 2) : Math.min(1, a.alpha + dt * 2.5);
+}
+
+// Personal space: dancers push apart to keep a gap (in metres on the floor).
+// With few people they stand about a body-width apart; as the floor fills up
+// the gap shrinks so a big crowd can still pack in. Same result on every phone.
+const SX = FLOOR.x1 - FLOOR.x0, SY = FLOOR.z1 - FLOOR.z0;
+function keepSpacing(list, dt) {
+  const n = list.length;
+  if (n < 2) return;
+  const minW = Math.min(2.0, Math.max(0.75, Math.sqrt((SX * SY) / n) * 0.9));
+  const k = Math.min(1, dt * 6);
+  list.sort((a, b) => a.id - b.id);
+  for (let i = 0; i < n; i++) {
+    const a = list[i];
+    for (let j = i + 1; j < n; j++) {
+      const b = list[j];
+      let dx = ((a.x + a.ox) - (b.x + b.ox)) * SX, dy = ((a.y + a.oy) - (b.y + b.oy)) * SY;
+      let d = Math.hypot(dx, dy);
+      if (d >= minW) continue;
+      if (d < 1e-3) { dx = a.id > b.id ? 0.1 : -0.1; dy = 0.05; d = Math.hypot(dx, dy); }
+      const push = ((minW - d) / d) * 0.5 * k;
+      a.ox += (dx * push) / SX; a.oy += (dy * push) / SY;
+      b.ox -= (dx * push) / SX; b.oy -= (dy * push) / SY;
+    }
+  }
+  for (const a of list) {
+    a.ox *= 1 - dt * 0.3; a.oy *= 1 - dt * 0.3; // drift back slowly when there's room
+    a.ox = Math.max(-a.x, Math.min(1 - a.x, a.ox));
+    a.oy = Math.max(-a.y, Math.min(1 - a.y, a.oy));
+  }
 }
 
 function say(a, text) {
@@ -484,6 +514,7 @@ function frame() {
     updateAvatar(a, dt);
     if (a.gone && a.alpha <= 0.01) state.avatars.delete(a.id);
   }
+  keepSpacing([...state.avatars.values()].filter((a) => !a.gone), dt);
 
   // Spotlight: whoever just commented gets the camera + a big readable card.
   if (state.spotlight && now > state.spotlight.until) { state.spotlight = null; ui.hideSpot(); }

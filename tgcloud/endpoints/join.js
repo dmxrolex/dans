@@ -22,8 +22,19 @@ export default async function (input, ctx) {
   let look = (existing && existing.look) || cleanLook(input.look) || randomLook();
   if (missingItems(look, owned).length) look = randomLook();
   const move = existing ? existing.move : 0;
-  const x = round4(0.2 + Math.random() * 0.6);
-  const y = round4(0.12 + Math.random() * 0.55); // near the stage, above the chat bar
+  // Spawn in the emptiest spot: try a few random places, keep the one farthest
+  // from everyone already in the room.
+  const others = await db.all(sql`
+    SELECT x, y FROM players WHERE room = ${room} AND tg_id != ${user.id} AND last_seen > ${now - 20000} LIMIT 150
+  `);
+  let x = 0.5, y = 0.4, best = -1;
+  for (let i = 0; i < 16; i++) {
+    const cx = 0.08 + Math.random() * 0.84, cy = 0.08 + Math.random() * 0.62; // near the stage, above the chat bar
+    let d = 9;
+    for (const o of others) d = Math.min(d, Math.hypot(o.x - cx, o.y - cy));
+    if (d > best) { best = d; x = cx; y = cy; }
+  }
+  x = round4(x); y = round4(y);
 
   await db.run(sql`
     INSERT INTO players (tg_id, name, look, room, x, y, move, last_seen, last_chat, created)

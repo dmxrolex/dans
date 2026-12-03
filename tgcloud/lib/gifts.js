@@ -59,13 +59,17 @@ function normalize(og) {
 
 const RANK = { legendary: 0, epic: 1, limited: 2, rare: 3, uncommon: 4, common: 5 };
 
-// All of a user's profile gifts (up to 200), duplicates grouped with a count.
+// The user's upgraded collectible gifts only (Plush Pepe #123 etc.); regular,
+// un-upgraded gifts like the Teddy Bear are skipped. Up to 200.
 export async function userGifts(userId) {
   const list = [];
   let offset = '';
   for (let page = 0; page < 2; page++) {
-    const r = await api.getUserGifts({ user_id: userId, limit: 100, offset });
-    for (const og of r.gifts || []) { const n = normalize(og); if (n && n.fileId) list.push(n); }
+    const r = await api.getUserGifts({
+      user_id: userId, limit: 100, offset,
+      exclude_unlimited: true, exclude_limited_upgradable: true, exclude_limited_non_upgradable: true,
+    });
+    for (const og of r.gifts || []) { const n = normalize(og); if (n && n.kind === 'unique' && n.fileId) list.push(n); }
     if (!r.next_offset) break;
     offset = r.next_offset;
   }

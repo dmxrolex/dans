@@ -43,6 +43,7 @@ export default async function (input, ctx) {
   // Wear a Telegram gift (input.gift = gift key, '' = take it off). Ownership is
   // checked against the player's real profile gifts.
   let gift = me.gift || '';
+  if (gift.includes('"k":"r:')) gift = ''; // regular gifts can no longer be worn
   let giftRejected = false;
   if (typeof input.gift === 'string' && input.gift.length <= 200) {
     if (input.gift === '') gift = '';
