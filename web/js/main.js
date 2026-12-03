@@ -7,6 +7,13 @@ import { UI } from './ui.js';
 import { lookToString, randomLook, loadPacks, parseLook } from './sprites.js';
 import { makeBots, botMove, autoMove, botChatAt, BOT_CHAT_SLOT_MS } from './bots.js';
 import { parseWorn, fetchMyGifts, giftTitle } from './giftanim.js';
+import { loadIcons } from './icons.js';
+import { installUiJuice, play } from './sfx.js';
+import { loadSettings } from './settings.js';
+
+loadIcons();
+installUiJuice();
+const settings = loadSettings();
 
 const SYNC_MS = 1500;
 // Dev only: ?shift=<ms> moves the visuals along the set timeline (for testing drops).
@@ -20,6 +27,8 @@ const dj = new DJEngine(clock);
 const stageEl = document.getElementById('stage');
 const flashEl = document.getElementById('flash');
 const scene = new Stage3D(stageEl);
+dj.volume = settings.music;
+if (!settings.hq) { scene.renderer.setPixelRatio(1); scene.resize(); }
 loadPacks();
 loadPlaylist();
 const fontsReady = document.fonts ? document.fonts.load('700 40px "Pixelify Sans"').catch(() => {}) : Promise.resolve();
@@ -336,14 +345,23 @@ const ui = new UI({
     try {
       const r = await call('spend', { item: item.id });
       state.shop = { ...state.shop, owned: r.owned, gold: r.gold, snow: r.snow };
+      ui.setWallet(r.gold || 0, r.snow || 0);
       haptic('heavy');
       scene.burst(120);
       ui.toast(`${item.name} unlocked! 🎉`);
       if (item.part != null) this.onEquip(item);
-      ui.renderShop();
+      return true;
     } catch (e) {
+      play('error');
       ui.toast((e && e.message) || 'Could not buy that');
+      return false;
     }
+  },
+  getName: () => (state.me ? state.me.name : 'You'),
+  onSetting(k, v) {
+    if (k === 'music') { dj.volume = v; dj.setMuted(dj.muted); }
+    if (k === 'hq') { scene.renderer.setPixelRatio(v ? Math.min(window.devicePixelRatio || 1, 2) : 1); scene.resize(); }
+    settings[k] = v;
   },
   async onBuyGold(pack) {
     if (!inTelegram || !tg.openInvoice) { ui.toast('Gold is bought with Stars inside Telegram ⭐'); return; }
@@ -351,13 +369,14 @@ const ui = new UI({
       const before = state.shop.gold || 0;
       const { link } = await call('buy', { pack: pack.id });
       tg.openInvoice(link, async (status) => {
-        if (status !== 'paid') { if (status === 'failed') ui.toast('Payment failed'); return; }
+        if (status !== 'paid') { if (status === 'failed') { play('error'); ui.toast('Payment failed'); } return; }
+        play('buy');
         haptic('heavy');
         ui.toast(`Adding ${pack.gold} gold…`);
         // Telegram confirms the payment to the bot; wait until the server credits it.
         for (let i = 0; i < 10; i++) {
           const s2 = await refreshShop();
-          if ((s2.gold || 0) >= before + pack.gold) { ui.toast(`+${pack.gold} gold! 🪙`); scene.burst(160); return; }
+          if ((s2.gold || 0) >= before + pack.gold) { play('coin'); ui.toast(`+${pack.gold} gold! 🪙`); scene.burst(160); return; }
           await new Promise((r) => setTimeout(r, 1500));
         }
         ui.toast('Paid. Your gold will appear in a moment.');
@@ -521,7 +540,7 @@ function frame() {
   const slot = Math.floor(serverNow / BOT_CHAT_SLOT_MS);
   if (slot !== state.lastBotSlot) {
     if (state.lastBotSlot !== null && state.me) {
-      const c = botChatAt(slot);
+      const c = settings.bots ? botChatAt(slot) : null;
       const bot = c && state.bots[c.index];
       if (bot) {
         ui.addChat(bot.name + ' 🤖', c.text, 'bot', bot.look);
@@ -550,24 +569,28 @@ function frame() {
   // Beat flashes + whole-screen shake on drops.
   if (tl.isDrop && tl.beatPhase < 0.05 && Math.floor(tl.beatF) % 4 === 0) state.flash = Math.max(state.flash, 0.22);
   state.flash = Math.max(0, state.flash - dt * 2.2);
-  if (!REDUCED_MOTION) {
+  if (!REDUCED_MOTION && settings.shake) {
     flashEl.style.opacity = state.flash.toFixed(3);
     const k = tl.kick * tl.energy * (tl.isDrop ? 1 : 0.35);
     const sx = (Math.sin(now * 0.091) * 4) * k, sy = (Math.cos(now * 0.077) * 3) * k;
     stageEl.style.transform = `translate(${sx.toFixed(2)}px, ${sy.toFixed(2)}px) scale(${(1 + 0.014 * k).toFixed(4)})`;
+  } else if (stageEl.style.transform) {
+    stageEl.style.transform = '';
+    flashEl.style.opacity = '0';
   }
 
   scene.draw({
     tl,
     now,
     dt,
-    avatars: [...state.avatars.values()],
+    avatars: settings.bots ? [...state.avatars.values()] : [...state.avatars.values()].filter((a) => !a.isBot),
+    names: settings.names,
     meId: state.me ? state.me.id : null,
     spotlight: state.spotlight,
     autoCamera: state.autoCamera,
     camMode: state.camMode,
     zoom: state.zoom,
-    shake: !REDUCED_MOTION,
+    shake: !REDUCED_MOTION && settings.shake,
     spectrum: spec,
     count: state.count,
   });

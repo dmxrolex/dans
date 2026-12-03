@@ -22,11 +22,12 @@
   </header>
 
   <div id="leftBar">
-    <button class="round" id="shopBtn" aria-label="Shop"><img src="assets/shop.svg" alt=""></button>
-    <button class="round" id="wardrobeBtn" aria-label="Your look">👕</button>
+    <button class="round hud-btn" id="shopBtn" data-sfx="shop" aria-label="Shop"><img src="assets/shop.svg" alt=""></button>
+    <button class="round hud-btn inv-hud" id="wardrobeBtn" data-sfx="inventory" aria-label="Inventory"><svg class="ic"><use href="#i-top"/></svg></button>
   </div>
   <div id="rightTop">
-    <button class="round" id="camBtn" aria-label="Camera view">🎬</button>
+    <button class="round hud-btn gear" id="settingsBtn" data-sfx="settings" aria-label="Settings"><svg class="ic"><use href="#i-gear"/></svg></button>
+    <button class="round hud-btn cam" id="camBtn" data-sfx="camera" aria-label="Camera view"><svg class="ic"><use href="#i-camera"/></svg><span id="camTag">AUTO</span></button>
   </div>
 
   <div id="moveDock" aria-label="Dance moves"></div>
@@ -55,38 +56,9 @@
     <div class="emote-row" id="emoteRow"></div>
   </div>
 
-  <div id="wardrobe" class="sheet tall hidden" role="dialog" aria-label="Wardrobe">
-    <div class="sheet-head">
-      <div class="sheet-title">Your look</div>
-      <button class="ghost" id="wardrobeClose" aria-label="Close">✕</button>
-    </div>
-    <canvas id="preview" width="200" height="200"></canvas>
-    <div id="tabs" class="tabs"></div>
-    <div id="options" class="options"></div>
-    <div class="sheet-actions">
-      <button class="ghost wide" id="randomBtn">🎲 Random</button>
-      <button class="primary wide" id="saveLookBtn">Save look</button>
-    </div>
-  </div>
-
-  <div id="shop" class="shop hidden" role="dialog" aria-label="Shop">
-    <div class="shop-panel">
-      <div class="shop-fx" aria-hidden="true"></div>
-      <header class="shop-head">
-        <div class="shop-title">SHOP<small>ショップ</small></div>
-        <div class="wallet">
-          <div class="cur gold"><img src="assets/gold.svg" alt="Gold"><b id="goldAmt">0</b><button class="cur-plus" id="goldPlus" aria-label="Get gold">+</button></div>
-          <div class="cur snow"><img src="assets/snow.svg" alt="Snow"><b id="snowAmt">0</b></div>
-        </div>
-        <button class="shop-close" id="shopClose" aria-label="Close">✕</button>
-      </header>
-      <nav class="shop-tabs" id="shopTabs"></nav>
-      <section class="shop-body">
-        <div class="shop-banner" id="shopBanner"></div>
-        <main class="shop-grid" id="shopGrid"></main>
-      </section>
-    </div>
-  </div>
+  <div id="inv" class="inv hidden" role="dialog" aria-label="Inventory"></div>
+  <div id="shop" class="shop hidden" role="dialog" aria-label="Shop"></div>
+  <div id="settings" class="settings hidden" role="dialog" aria-label="Settings"></div>
 
   <div id="enter">
     <div class="enter-inner">

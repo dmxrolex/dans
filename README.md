@@ -128,6 +128,10 @@ which is why the endpoints use `db.run/all/get` with the `sql` tag.
 Daily check-in and streaks, side games, Stars purchases (spotlight boosts,
 effects, cosmetics), Telegram Gifts on the dance floor, crews/rooms per group chat.
 
+## Fonts
+
+Pixelify Sans and Lilita One (Juan Montoreano), both SIL Open Font License; licences in `web/fonts/`.
+
 ## Music credits
 
 The test playlist uses tracks by Kevin MacLeod (incompetech.com), licensed under

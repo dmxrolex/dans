@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 420">
+  <!-- "Captain Mira": original chibi pirate shopkeeper mascot for Club Neon -->
+  <defs>
+    <linearGradient id="hair" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb3dc"/><stop offset="1" stop-color="#ff4fa0"/></linearGradient>
+    <linearGradient id="coat" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b2d8f"/><stop offset="1" stop-color="#1f1452"/></linearGradient>
+    <linearGradient id="hat" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a1d63"/><stop offset="1" stop-color="#140b38"/></linearGradient>
+    <radialGradient id="iris" cx="50%" cy="65%" r="60%"><stop offset="0" stop-color="#ffd27a"/><stop offset="0.45" stop-color="#ff5fa8"/><stop offset="1" stop-color="#5b1e8f"/></radialGradient>
+    <radialGradient id="skin" cx="45%" cy="40%" r="70%"><stop offset="0" stop-color="#fff0e4"/><stop offset="1" stop-color="#ffd2b6"/></radialGradient>
+    <radialGradient id="coin" cx="38%" cy="32%" r="75%"><stop offset="0" stop-color="#fff6b8"/><stop offset="0.4" stop-color="#ffd23f"/><stop offset="1" stop-color="#c47208"/></radialGradient>
+  </defs>
+  <g stroke="#1a0f2e" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <!-- twin tails (behind) -->
+    <path d="M62 150C18 190 20 290 52 330c-4-40 6-70 26-96 8-28 4-56-16-84z" fill="url(#hair)"/>
+    <path d="M238 150c44 40 42 140 10 180 4-40-6-70-26-96-8-28-4-56 16-84z" fill="url(#hair)"/>
+    <path d="M60 120c-30 0-36 26-20 40 14 12 30 2 30-14" fill="#ff86c8"/>
+    <path d="M240 120c30 0 36 26 20 40-14 12-30 2-30-14" fill="#ff86c8"/>
+    <!-- body / coat -->
+    <path d="M96 268c-20 20-30 70-30 140h168c0-70-10-120-30-140z" fill="url(#coat)"/>
+    <path d="M150 268l-22 60 22 80 22-80z" fill="#f4f1ff"/>
+    <path d="M118 270c10 20 22 26 32 26s22-6 32-26c-10-6-20-8-32-8s-22 2-32 8z" fill="#fff" />
+    <circle cx="128" cy="330" r="6" fill="url(#coin)"/><circle cx="172" cy="330" r="6" fill="url(#coin)"/>
+    <circle cx="124" cy="362" r="6" fill="url(#coin)"/><circle cx="176" cy="362" r="6" fill="url(#coin)"/>
+    <path d="M100 300c-30 6-48 28-52 56 10 6 22 4 28-4 4-20 14-32 30-38z" fill="url(#coat)"/>
+    <!-- raised arm holding a coin -->
+    <path d="M200 296c26-6 44-30 48-62 0-8-12-12-18-4-6 22-20 34-38 40z" fill="url(#coat)"/>
+    <circle cx="246" cy="214" r="13" fill="url(#skin)"/>
+    <circle cx="250" cy="186" r="24" fill="url(#coin)"/>
+    <circle cx="250" cy="186" r="16" fill="none" stroke="#a85f04" stroke-width="3"/>
+    <path d="M243 183h14v8h-14z" fill="#fff8dc" stroke-width="3"/>
+    <!-- head -->
+    <path d="M150 64c-62 0-96 40-96 98 0 52 40 102 96 102s96-50 96-102c0-58-34-98-96-98z" fill="url(#skin)"/>
+    <!-- bangs -->
+    <path d="M56 160c-6-60 30-100 94-100s100 40 94 100c-12-14-20-36-22-52-12 18-30 28-46 30 2-10 0-20-6-28-10 18-32 30-56 32 4-8 4-16 2-22-14 16-34 26-60 40z" fill="url(#hair)"/>
+    <path d="M100 92c20-14 52-18 76-8" fill="none" stroke="#ffe3f2" stroke-width="6" opacity="0.9"/>
+    <!-- eyes -->
+    <ellipse cx="112" cy="178" rx="22" ry="27" fill="#1a0f2e"/>
+    <ellipse cx="188" cy="178" rx="22" ry="27" fill="#1a0f2e"/>
+    <ellipse cx="112" cy="182" rx="17" ry="21" fill="url(#iris)" stroke="none"/>
+    <ellipse cx="188" cy="182" rx="17" ry="21" fill="url(#iris)" stroke="none"/>
+    <circle cx="104" cy="170" r="7" fill="#fff" stroke="none"/><circle cx="180" cy="170" r="7" fill="#fff" stroke="none"/>
+    <circle cx="120" cy="192" r="3.5" fill="#fff" stroke="none"/><circle cx="196" cy="192" r="3.5" fill="#fff" stroke="none"/>
+    <path d="M88 152l-8-6M212 152l8-6" stroke-width="4"/>
+    <!-- blush + mouth -->
+    <ellipse cx="88" cy="214" rx="14" ry="8" fill="#ff8fb3" stroke="none" opacity="0.75"/>
+    <ellipse cx="212" cy="214" rx="14" ry="8" fill="#ff8fb3" stroke="none" opacity="0.75"/>
+    <path d="M136 220q14 16 28 0" fill="#ff6b8f"/>
+    <path d="M141 221l4 7 4-6" fill="#fff" stroke-width="2.5"/>
+    <!-- tricorn hat with skull emblem -->
+    <path d="M40 92c40 14 180 14 220 0-10-40-60-74-110-74S50 52 40 92z" fill="url(#hat)"/>
+    <path d="M28 96c50 22 194 22 244 0l-8 18c-50 18-178 18-228 0z" fill="#ffcf3f"/>
+    <circle cx="150" cy="58" r="17" fill="#fff8dc" stroke-width="4"/>
+    <circle cx="144" cy="56" r="4" fill="#1a0f2e" stroke="none"/><circle cx="156" cy="56" r="4" fill="#1a0f2e" stroke="none"/>
+    <path d="M132 76l36 10M168 76l-36 10" stroke="#fff8dc" stroke-width="5"/>
+    <path d="M206 34c14-10 34-6 40 6-14-2-26 4-32 12z" fill="#ff3d7f"/>
+  </g>
+  <!-- sparkles -->
+  <g fill="#fff">
+    <path d="M30 40l4 10 10 4-10 4-4 10-4-10-10-4 10-4z"/>
+    <path d="M276 270l3 7 7 3-7 3-3 7-3-7-7-3 7-3z"/>
+    <path d="M22 230l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/>
+  </g>
+</svg>

@@ -613,6 +613,7 @@ export class Stage3D {
       const focus = S.spotlight && S.spotlight.avatar && S.autoCamera;
       const isSpot = focus && S.spotlight.avatar.id === a.id;
       v.label.material.opacity = a.alpha * (focus && !isSpot ? 0 : 1);
+      v.label.visible = S.names !== false || a.isMe || isSpot;
       if (v.bubble) v.bubble.visible = !focus || isSpot;
       if (v.bubble) {
         const spot = S.spotlight && S.spotlight.avatar && S.spotlight.avatar.id === a.id;

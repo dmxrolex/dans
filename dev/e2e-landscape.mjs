@@ -47,7 +47,7 @@ for (const name of ['Mila', 'Kai', 'Noor']) {
 }
 for (const p of players) { await p.click('#enterBtn'); await p.waitForTimeout(300); }
 await players[0].waitForTimeout(1300);
-for (const p of players) await p.evaluate(() => document.getElementById('wardrobeClose').click());
+for (const p of players) await p.evaluate(() => document.getElementById('invClose').click());
 await players[0].waitForTimeout(2500);
 await players[0].screenshot({ path: `${OUT}/L1-drop.png` });
 
@@ -80,7 +80,7 @@ await players[0].screenshot({ path: `${OUT}/L5-top.png` });
 await players[0].click('#shopBtn');
 await players[0].waitForTimeout(800);
 await players[0].screenshot({ path: `${OUT}/L6-shop.png` });
-const shopCards = await players[0].$$eval('.card .name', (els) => els.map((e) => e.textContent));
+const shopCards = await players[0].$$eval('.bc .bc-ribbon', (els) => els.map((e) => e.textContent));
 
 // Desktop
 const wide = await browser.newContext({ viewport: { width: 1280, height: 720 } });
@@ -89,7 +89,7 @@ wp.on('pageerror', (e) => errors.push('desktop: ' + e.message));
 await wp.goto(URL + '?dev=Desk&shift=' + shift);
 await wp.click('#enterBtn');
 await wp.waitForTimeout(1200);
-await wp.evaluate(() => document.getElementById('wardrobeClose').click());
+await wp.evaluate(() => document.getElementById('invClose').click());
 await wp.waitForTimeout(2500);
 await wp.screenshot({ path: `${OUT}/L7-desktop.png` });
 

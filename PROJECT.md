@@ -52,7 +52,12 @@ appears on their character, so every viewer becomes part of the show.
    button has its own unique anime-style look and an anime-type icon (manga halftone,
    speed lines, thick outlines, sticker tags, skewed panels). Assets must be lightweight /
    optimised (SVG, small canvases, shared textures). Button placement will be revisited
-   later; the current goal is the game's foundation. The shop (v0.6) is the reference style.
+   later; the current goal is the game's foundation. Reference style (v0.7): Brawl-Stars-like
+   juicy UI: **Lilita One** game font for numbers/titles, chunky cards with thick ink outlines
+   and hard shadows, spinning rays, staggered pop-in, jelly press on every tap, synthesized
+   UI sounds (`web/js/sfx.js`: one unified tap + unique sounds per button, set with
+   `data-sfx`), icon set `web/assets/icons.svg`, mascot **Captain Mira** (`web/assets/mascot.svg`,
+   original anime pirate girl, shop background only).
 
 ## 4. Current state (what exists now)
 
@@ -76,7 +81,9 @@ Production will be a different bot later.
 | Bots | 22 deterministic `BOT`-tagged dancers with synced moves and chat lines (`web/js/bots.js`, `BOTS_ENABLED`) |
 | Economy | Two currencies (`web/assets/gold.svg`, `snow.svg`): **Gold**, a gold doubloon with an *original* skull & crossbones (not the One Piece jolly roger, which is copyrighted), the premium coin bought with Telegram Stars (+ some activities later); **Snow**, a snow-crystal emblem, the free currency earned by dancing etc. (earning not wired yet). Tables `balances`, `payments` (charge_id makes crediting idempotent). Spending is atomic (`buyWithGold`) |
 | Coins pill | Gold + Snow balances in a pill at the bottom-right of the screen; tap opens the shop on Gold |
-| Shop | Full-screen anime overlay on phones; on PC a centered window with a side menu, per-tab banner and hover effects: wallet (gold + snow), tabs **Gold** (4 packs for Stars, stickers +10%/POPULAR/BEST VALUE), **Characters** (Robot, Skeleton, Ninja, Alien), **Accessories** (Crown, Halo, more later), **Emotes** (Love Burst, Fire Hype). Items cost gold; Stars only buy gold. **Test price 1 ⭐ per pack** (`TEST_PRICE_STARS`) |
+| Shop (`web/js/shop.js`) | v0.7 Brawl-style: one horizontal track of sections (Daily Pick with countdown, Gold, Characters, Accessories, Emotes), chips jump to sections, coloured cards per category with rays/ribbons/tags/OWNED stamps, purchase confirm pop-up, Captain Mira with speech lines. Earlier layout: wallet (gold + snow), tabs **Gold** (4 packs for Stars, stickers +10%/POPULAR/BEST VALUE), **Characters** (Robot, Skeleton, Ninja, Alien), **Accessories** (Crown, Halo, more later), **Emotes** (Love Burst, Fire Hype). Items cost gold; Stars only buy gold. **Test price 1 ⭐ per pack** (`TEST_PRICE_STARS`) |
+| Inventory (`web/js/inventory.js`) | v0.7: character dancing on a glowing pedestal (tap = new move) + a line of icon tabs (gifts, character, colour, hair, hair colour, top, top colour, pants, extras, emotes) with big tiles; locked items show price → shop confirm; dice = random; ✓ saves. Minimal text |
+| Settings (`web/js/settings.js`) | Gear top-right: music and sound-effect volume, screen shake, names, bot dancers, high quality. Saved on the phone |
 | Emotes | Owned emotes appear in the moves panel; using one bursts emojis above your dancer for everyone (sent via `sync`, `players.emote/emote_ts`) |
 | Phones | Telegram fullscreen on open; landscape lock; "turn your phone sideways" screen in portrait |
 | Rooms | `room` supported (via `startapp` param); one main room used today |
@@ -170,6 +177,7 @@ Telegram client ──Mini App (web/)──► Telegram.WebApp.Serverless.call('
 | 2026-12-02 | v0.3: bots (tagged), Stars shop, no player walking, move dock, chat bubble, camera views, punchier visuals/music. |
 | 2026-12-02 | Popular songs / NCS refused for licensing reasons → CC BY dance tracks (Kevin MacLeod) + beat analysis driving auto camera, shakes and auto-dance. |
 | 2026-12-03 | Added this PROJECT.md as the handover guide for future sessions. |
+| 2026-12-03 | v0.7: Brawl-style shop, new icon inventory, settings, Lilita One font, UI sounds + jelly taps, icon set, mascot Captain Mira. |
 | 2026-12-03 | v0.6.1: PC shop layout, coins pill bottom-right, anime shop icon; worn gifts shown without backdrop/frame; gift loading fixed for all phones (fflate + real thumbnail fallback + error reports). |
 | 2026-12-03 | v0.6: anime-styling rule for all UI; two currencies (Gold for Stars, Snow free); shop rebuilt (gold packs, characters, accessories, emotes); items now cost gold; emotes; DJ booth monitors on stands. |
 | 2026-12-03 | v0.5.1: only collectible (upgraded) gifts can be worn; crowd keeps gaps between players that shrink when crowded. |
