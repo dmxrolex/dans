@@ -9,6 +9,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { getSheet, poseFrame, frameRect, DJ_LOOK } from './sprites.js';
 import { DJ_NAME } from './music.js';
+import { Venue } from './venue.js';
 
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -90,7 +91,7 @@ export class Stage3D {
   build() {
     const S = this.scene;
     S.background = new THREE.Color('#0d1a22');
-    S.fog = new THREE.Fog('#7fd6c8', 26, 75);
+    S.fog = new THREE.Fog('#7fd6c8', 30, 95);
 
     this.hemi = new THREE.HemisphereLight('#ffffff', '#5a8a8a', 2.4);
     S.add(this.hemi);
@@ -104,15 +105,11 @@ export class Stage3D {
     this.bgCanvas = bgc;
     this.bgTex = new THREE.CanvasTexture(bgc);
     this.bgTex.colorSpace = THREE.SRGBColorSpace;
-    const back = new THREE.Mesh(new THREE.PlaneGeometry(120, 60), new THREE.MeshBasicMaterial({ map: this.bgTex, fog: false }));
-    back.position.set(0, 18, -16);
+    const back = new THREE.Mesh(new THREE.PlaneGeometry(34, 17), new THREE.MeshBasicMaterial({ map: this.bgTex, fog: false }));
+    back.position.set(0, 8.5, -13);
     S.add(back);
 
     // Floor + tiles
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(80, 60), new THREE.MeshLambertMaterial({ color: '#141a28' }));
-    ground.rotation.x = -Math.PI / 2;
-    ground.position.z = 10;
-    S.add(ground);
     this.tileCols = 15; this.tileRows = 11;
     const N = this.tileCols * this.tileRows;
     const tileGeo = new THREE.BoxGeometry(1.14, 0.06, 1.14);
@@ -150,46 +147,22 @@ export class Stage3D {
     this.gridMat = new THREE.LineBasicMaterial({ color: '#7dffb0', transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
     S.add(new THREE.LineSegments(gridGeo, this.gridMat));
 
-    // Stage platform
-    const stageMat = new THREE.MeshLambertMaterial({ color: '#39424f' });
-    const stage = new THREE.Mesh(new THREE.BoxGeometry(22, 1.2, 8), stageMat);
-    stage.position.set(0, 0.6, -5.6);
-    S.add(stage);
-    const top = new THREE.Mesh(new THREE.BoxGeometry(22, 0.04, 8), new THREE.MeshLambertMaterial({ color: '#5d6876' }));
-    top.position.set(0, 1.22, -5.6);
-    S.add(top);
-    this.neonMat = new THREE.MeshBasicMaterial({ color: '#7dffb0', fog: false });
-    for (const [y, z, w] of [[1.24, -1.58, 22], [0.08, -1.58, 22]]) {
-      const strip = new THREE.Mesh(new THREE.BoxGeometry(w, 0.1, 0.1), this.neonMat);
-      strip.position.set(0, y, z);
-      S.add(strip);
-    }
-    const step = new THREE.Mesh(new THREE.BoxGeometry(7, 0.6, 0.9), stageMat);
-    step.position.set(0, 0.3, -1.1);
-    S.add(step);
-
-    // DJ booth with an LED front panel
-    const booth = new THREE.Mesh(new THREE.BoxGeometry(5.2, 1.5, 1.4), new THREE.MeshLambertMaterial({ color: '#1f2633' }));
-    booth.position.set(0, 1.95, -3.3);
-    S.add(booth);
-    this.ledCanvas = document.createElement('canvas');
-    this.ledCanvas.width = 256; this.ledCanvas.height = 64;
-    this.ledTex = new THREE.CanvasTexture(this.ledCanvas);
-    this.ledTex.colorSpace = THREE.SRGBColorSpace;
-    const led = new THREE.Mesh(new THREE.PlaneGeometry(5, 1.3), new THREE.MeshBasicMaterial({ map: this.ledTex, fog: false }));
-    led.position.set(0, 1.95, -2.59);
-    S.add(led);
+    // Venue: room, stage, DJ booth + gear, speakers, truss, murals, bar
+    this.venue = new Venue(S);
+    this.neonMat = this.venue.neonMat;
 
     // DJ sprite
     const djSheet = getSheet(DJ_LOOK);
     this.djTex = this.makeSheetTexture(djSheet);
     this.dj = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.djTex, alphaTest: 0.5 }));
     this.dj.center.set(0.5, 0);
-    this.dj.position.set(0, 1.25, -4.1);
+    // DJ stands on the riser behind the desk; far enough back that the
+    // billboard sprite never cuts into the booth, even from side angles.
+    this.dj.position.set(0, this.venue.djFloorY, this.venue.djZ);
     this.djSheet = djSheet;
     S.add(this.dj);
     this.djLabel = this.makeLabel(DJ_NAME, '#7dffb0');
-    this.djLabel.position.set(0, 4.75, -4.1);
+    this.djLabel.position.set(0, this.venue.djFloorY + 3.2, this.venue.djZ);
     S.add(this.djLabel);
 
     // Voxel equalizer wall
@@ -200,9 +173,6 @@ export class Stage3D {
     S.add(this.eq);
 
     // Truss + moving-head beams
-    const truss = new THREE.Mesh(new THREE.BoxGeometry(30, 0.3, 0.3), new THREE.MeshLambertMaterial({ color: '#2a2f3a' }));
-    truss.position.set(0, 14, -3.5);
-    S.add(truss);
     const beamGeo = new THREE.ConeGeometry(2.6, 20, 32, 1, true);
     beamGeo.translate(0, -10, 0);
     this.beams = [];
@@ -296,9 +266,9 @@ export class Stage3D {
     this.pillarTex = new THREE.CanvasTexture(this.pillarCanvas);
     this.pillarTex.magFilter = THREE.NearestFilter;
     this.pillarTex.colorSpace = THREE.SRGBColorSpace;
-    for (const x of [-10.5, 10.5, -13.5, 13.5]) {
+    for (const x of [-10.8, 10.8]) {
       const p = new THREE.Mesh(new THREE.BoxGeometry(1.1, 12, 1.1), new THREE.MeshBasicMaterial({ map: this.pillarTex, fog: false }));
-      p.position.set(x, 6.4, Math.abs(x) > 12 ? -2 : -7);
+      p.position.set(x, 6.4, -7.5);
       S.add(p);
     }
 
@@ -316,9 +286,6 @@ export class Stage3D {
       S.add(g);
       this.sharp.push({ group: g, mat });
     }
-    const backTruss = new THREE.Mesh(new THREE.BoxGeometry(24, 0.3, 0.3), new THREE.MeshLambertMaterial({ color: '#2a2f3a' }));
-    backTruss.position.set(0, 12.6, -9);
-    S.add(backTruss);
 
     // Track title banner
     this.titleCanvas = document.createElement('canvas');
@@ -548,11 +515,12 @@ export class Stage3D {
     this.updateEq(tl, hue, S.spectrum, t);
     this.updateBeams(tl, hue, t);
     this.updateLasers(tl, hue, t);
-    this.updateLed(tl, hue, S.spectrum, t);
 
     // DJ
     const djMove = tl.isDrop ? 1 : tl.section.name === 'build' ? 4 : 0;
-    this.setFrame(this.dj, this.djSheet, poseFrame(djMove, tl.beatF, e, false, 0), false, 3.3);
+    this.setFrame(this.dj, this.djSheet, poseFrame(djMove, tl.beatF, e, false, 0), false, 2.9);
+    this.dj.position.y = this.venue.djFloorY;
+    this.venue.update(tl, hue, t, dt, S.spectrum, tl.track.title);
 
     // crowd
     const seen = new Set();
@@ -614,14 +582,14 @@ export class Stage3D {
       goalPos = new THREE.Vector3(wx * 0.9, 1.9, wz + d);
       goalLook = new THREE.Vector3(wx, 1.75, wz);
     } else if (mode === 'wide') {
-      goalPos = new THREE.Vector3(drift * 0.5, 9.5, 19);
+      goalPos = new THREE.Vector3(drift * 0.5, 9.5, 18.5);
       goalLook = new THREE.Vector3(0, 2.6, -3);
     } else if (mode === 'orbit') {
       const a = t * 0.16;
       goalPos = new THREE.Vector3(Math.sin(a) * 11, 5.2, 3 + Math.cos(a) * 11);
       goalLook = new THREE.Vector3(0, 1.8, 0.5);
     } else if (mode === 'low') {
-      goalPos = new THREE.Vector3(drift * 0.6, 1.1, 10.5);
+      goalPos = new THREE.Vector3(drift * 0.6, 1.5, 14.5);
       goalLook = new THREE.Vector3(0, 3.6, -4);
     } else if (mode === 'dj') {
       goalPos = new THREE.Vector3(drift * 0.3, 3.7, 3);
@@ -631,7 +599,7 @@ export class Stage3D {
       goalPos = new THREE.Vector3(drift * 0.4, lerp(7.5, 3.8, p), lerp(16, 10, p));
       goalLook = new THREE.Vector3(0, lerp(2.6, 2.2, p), lerp(-3, 1, p));
     } else if (mode === 'top') {
-      goalPos = new THREE.Vector3(drift * 0.3, 21, 10.5);
+      goalPos = new THREE.Vector3(drift * 0.3, 15.5, 12);
       goalLook = new THREE.Vector3(0, 0, 2.2);
     } else if (mode === 'close') {
       goalPos = new THREE.Vector3(drift * 0.6, wide ? 4.2 : 3.6, 10.5);
@@ -825,23 +793,6 @@ export class Stage3D {
       l.rotation.x = -0.12 - 0.1 * Math.sin(t * 2.3 + i * 0.5);
       l.material.color.copy(hsl(hue + (i % 2) * 120, 1, 0.6));
     });
-  }
-
-  updateLed(tl, hue, spec, t) {
-    this.ledFrame = (this.ledFrame || 0) + 1;
-    if (this.ledFrame % 2) return;
-    const x = this.ledCanvas.getContext('2d');
-    x.fillStyle = '#05060b';
-    x.fillRect(0, 0, 256, 64);
-    const n = 32;
-    for (let i = 0; i < n; i++) {
-      const m = Math.abs(i - (n - 1) / 2) / (n / 2);
-      const v = spec ? spec[Math.floor(3 + m * 40)] / 255 : clamp(tl.kick * (1 - m) * tl.energy + 0.15 + 0.1 * Math.sin(t * 3 + i), 0, 1);
-      const h = Math.round(v * 9) * 6;
-      x.fillStyle = `hsl(${hue + m * 90}, 100%, 60%)`;
-      for (let y = 0; y < h; y += 6) x.fillRect(i * 8 + 1, 60 - y - 5, 6, 5);
-    }
-    this.ledTex.needsUpdate = true;
   }
 
   updateTitle(text) {

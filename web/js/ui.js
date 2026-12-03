@@ -121,12 +121,28 @@ export class UI {
   // ---------- top pill / feed / toast ----------
   setTrack(text) { $('nowPlaying').textContent = text; }
 
-  addChat(name, text, kind) {
+  addChat(name, text, kind, look) {
     const div = document.createElement('div');
     div.className = 'msg' + (kind ? ' ' + kind : '');
+    if (look) {
+      // tiny pixel face of the sender
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const cv = document.createElement('canvas');
+      cv.className = 'face';
+      cv.width = 22 * dpr; cv.height = 22 * dpr;
+      drawPreview(cv.getContext('2d'), look, 'idle', 0, cv.width / 2, cv.height * 2.15, cv.height * 2.25);
+      div.append(cv);
+    }
     const b = document.createElement('b');
     b.textContent = name;
-    div.append(b, document.createTextNode(text));
+    if (kind !== 'me') {
+      let h = 0;
+      for (const ch of name) h = (h * 31 + ch.codePointAt(0)) >>> 0;
+      b.style.color = `hsl(${h % 360}, 90%, 72%)`;
+    }
+    const span = document.createElement('span');
+    span.textContent = text;
+    div.append(b, span);
     this.feed.append(div);
     while (this.feed.children.length > 5) this.feed.firstChild.remove();
   }

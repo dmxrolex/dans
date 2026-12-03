@@ -123,15 +123,19 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; }
 }
 .msg {
   align-self: flex-start; max-width: 100%;
-  padding: 4px 10px; border-radius: 12px;
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  padding: 4px 10px 4px 5px; border-radius: 14px; border: 1px solid rgba(255, 255, 255, 0.06);
   background: rgba(10, 6, 20, 0.5); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
   font-size: 12px; line-height: 1.3; overflow-wrap: anywhere;
   animation: pop 0.25s ease-out;
 }
-.msg b { color: var(--accent); margin-right: 6px; font-weight: 700; font-family: 'Pixelify Sans', Rubik, sans-serif; }
+.msg .face { width: 22px; height: 22px; border-radius: 7px; background: rgba(255, 255, 255, 0.1); image-rendering: pixelated; flex: none; }
+.msg b { color: var(--accent); margin-right: 0; font-weight: 700; font-family: 'Pixelify Sans', Rubik, sans-serif; }
+.msg.me { border-color: rgba(255, 216, 74, 0.35); }
 .msg.me b { color: #ffd84a; }
+.msg span { min-width: 0; }
 .msg.bot b { color: #b9b2d6; }
-.msg.sys { color: var(--muted); font-style: italic; }
+.msg.sys { color: var(--muted); font-style: italic; padding-left: 10px; }
 @keyframes pop { from { transform: translateY(8px); opacity: 0; } }
 
 /* ---------- chat bubble button + keyboard input ---------- */

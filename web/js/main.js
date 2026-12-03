@@ -221,7 +221,8 @@ function applySync(r) {
   for (const [cid, uid, name, text] of r.c) {
     if (cid <= state.chatSince) continue;
     state.chatSince = cid;
-    ui.addChat(name, text, uid === state.me.id ? 'me' : '');
+    const sender = state.avatars.get(uid);
+    ui.addChat(name, text, uid === state.me.id ? 'me' : '', sender ? sender.look : null);
     if (state.firstSync) continue; // history: show in the feed only
     const a = state.avatars.get(uid);
     if (a) say(a, text);
@@ -438,7 +439,7 @@ function frame() {
       const c = botChatAt(slot);
       const bot = c && state.bots[c.index];
       if (bot) {
-        ui.addChat(bot.name + ' 🤖', c.text, 'bot');
+        ui.addChat(bot.name + ' 🤖', c.text, 'bot', bot.look);
         if (state.spotQueue.length < 2) say(bot, c.text);
         else bot.bubble = { text: c.text, until: now + 5000 };
       }

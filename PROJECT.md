@@ -6,7 +6,7 @@
 > changes, **update this file in the same commit** and add a line to the
 > [Decision log](#9-decision-log).
 
-Last updated: 2026-12-03 · Working title: **Club Neon** (repo: `dmxrolex/dans`)
+Last updated: 2026-12-03 (v0.4 venue) · Working title: **Club Neon** (repo: `dmxrolex/dans`)
 
 ---
 
@@ -57,9 +57,11 @@ Production will be a different bot later.
 | Area | Status |
 |---|---|
 | Hosting | Telegram **Serverless** (backend endpoints + SQLite DB + static Mini App hosting) |
-| Stage (Three.js) | Voxel EQ wall, stage + neon strips, DJ booth with LED, DJ sprite, disco ball + light dots, LED pillars, wide + sharp sweeping beams, lasers on drops, neon rings, glowing checker floor with neon grid, confetti |
+| Venue (`web/js/venue.js`) | Closed club room (panelled walls, ceiling, polished floor, LED wall strips, columns with LED rings, bar with neon sign/bottles/stools at the back), neon **murals** of our own pixel characters on the side walls that glow with the music, lattice truss + towers + par cans, speaker stacks with pumping cones, hanging line arrays, stage with deck texture, scrolling LED skirt, stairs, crowd barricade, DJ riser. Bevelled geometry everywhere (no flat boxes) |
+| DJ setup | Desk with front screen (now playing, BPM, section, progress, live spectrum), two decks with spinning jog wheels + screens, mixer with knobs/moving faders, laptop (logo to crowd), booth monitors. DJ sprite stands on the riser far enough back to never clip into the desk |
+| Stage (Three.js) | Voxel EQ wall, DJ sprite, disco ball + light dots, LED pillars, wide + sharp sweeping beams, lasers on drops, neon rings, glowing checker floor with neon grid, confetti |
 | Crowd | Original **generated pixel-art sprites**: 8 character types (human, cat, bunny, frog, robot, skeleton, ninja, alien) × colours, hair, tops, extras (shades, cap, headphones, star shades, flower, crown, halo). Sheets use the Stream Avatars row layout so licensed packs can drop in (`web/avatars/packs.json`) |
-| Names / chat | Big pixel-font names; comment → pixel bubble on the speaker + camera zoom (other labels hide); TikTok-style feed bottom-left; chat bubble button opens keyboard, Enter sends |
+| Names / chat | Feed lines show the sender's pixel face + a colour per name; big pixel-font names; comment → pixel bubble on the speaker + camera zoom (other labels hide); TikTok-style feed bottom-left; chat bubble button opens keyboard, Enter sends |
 | Moves | 8 dance moves locked to the beat; right-side dock with 3 quick moves + arrow for all moves (LRU swap); **Auto-dance** toggle (moves follow song sections) |
 | Camera | 🎬 **Auto director** (default: cuts by section/phrase: wide on drops, push-in on builds, DJ/top on breaks), plus Stage / Close-up / From above; pinch & wheel zoom |
 | Music | Shared playlist synced by server time. Currently **6 CC BY 4.0 tracks by Kevin MacLeod** (credited in-app). `dev/analyze-tracks.mjs` detects BPM, beat offset, per-bar energy and sections → `web/music/tracks.json`. Fallback: built-in synthesized 8-bit/EDM tracks |
@@ -98,7 +100,14 @@ Telegram client ──Mini App (web/)──► Telegram.WebApp.Serverless.call('
    effects (fireworks, bass drop button), "the whale pays, the crowd wins" moments.
 3. **Telegram Gifts integration** (friend's priority: *"dancing gifts + chat"*):
    gifts as dancers/accessories on stage, show-off of collectible gifts, real
-   gifts as skill/activity prizes. ⚠️ Verify ownership-reading APIs first.
+   gifts as skill/activity prizes.
+   **Research (2026-12-03, Bot API 10.5):** bots *can* read a user's profile gifts with
+   `getUserGifts(user_id)` (Bot API 9.3+, no business connection needed) → `OwnedGifts`;
+   collectibles come as `UniqueGift` (name, number, `model.sticker`, `symbol.sticker`,
+   backdrop colours, rarity). Also `getChatGifts`, `getUniqueGift(name)` (10.5),
+   `sendGift`, `getAvailableGifts`. Unknown until tested live: whether hidden/unsaved
+   gifts are returned, privacy behaviour, and downloading the animated sticker via
+   `getFile`. TON: collectibles can be exported as NFTs; bots can't list a wallet's NFTs.
 4. **Retention:** daily check-in + streaks, scheduled prime-time sets, weekly
    leaderboards, seasons, crews/rooms per Telegram group, shareable clips.
 5. **Side games:** rhythm mini-game ("Drop Run", Geometry-Dash-style one-tap on the beat)
@@ -148,3 +157,4 @@ Telegram client ──Mini App (web/)──► Telegram.WebApp.Serverless.call('
 | 2026-12-02 | v0.3: bots (tagged), Stars shop, no player walking, move dock, chat bubble, camera views, punchier visuals/music. |
 | 2026-12-02 | Popular songs / NCS refused for licensing reasons → CC BY dance tracks (Kevin MacLeod) + beat analysis driving auto camera, shakes and auto-dance. |
 | 2026-12-03 | Added this PROJECT.md as the handover guide for future sessions. |
+| 2026-12-03 | v0.4: full venue (closed room, DJ gear, speakers, truss, bar), glowing murals of our own characters instead of meme characters like Pepe (copyrighted), richer chat feed and bot messages. Gift-reading research recorded in roadmap §6.3. |
