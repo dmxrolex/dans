@@ -1,5 +1,7 @@
 # AGENTS.md
 
+> **Project vision, plan and constraints: read [PROJECT.md](PROJECT.md) first.**
+
 Orientation for AI coding assistants (and humans) working in this project.
 This file is auto-loaded by Claude Code, Cursor, and similar tools — keep it short
 and true. For the full SDK reference (db, Bot API, fetch), see

@@ -1,0 +1,150 @@
+# PROJECT.md — Club Neon: vision, plan and handover guide
+
+> **Read this first.** This is the single source of truth for *what* we are
+> building and *why*. Code-level rules live in `AGENTS.md` (Telegram Serverless
+> platform) and `README.md` (run/deploy). When the vision, a decision or the plan
+> changes, **update this file in the same commit** and add a line to the
+> [Decision log](#9-decision-log).
+
+Last updated: 2026-12-03 · Working title: **Club Neon** (repo: `dmxrolex/dans`)
+
+---
+
+## 1. One-line vision
+
+A **Telegram Mini App virtual club**: everyone who opens it is a pixel-art
+character dancing in sync on a 3D neon stage to a live DJ set. When someone
+comments (or later, sends a gift), the camera flies onto them and their comment
+appears on their character, so every viewer becomes part of the show.
+
+## 2. Where the idea comes from (reference)
+
+- **Origin:** a TikTok streamer ("Игровой Археолог"-style gaming streams) runs an
+  interactive live: all viewers appear as **pixel-art sprites** dancing on a stage
+  in front of a **giant white voxel/cube equalizer wall**, with an **anime-style DJ**,
+  light beams, lasers, neon rings ("8"), confetti. Viewer **names float above
+  their sprites in big white outlined text** (overlapping, dense crowd).
+  When a viewer **comments or sends a gift**, the camera **zooms hard onto their
+  sprite** and the comment shows in a **pixel speech bubble**. The format grew the
+  streamer's followers fast because every viewer is part of the show.
+  (Those streams appear to use the "Stream Avatars" overlay; see licensing.)
+- **Our evolution:** not a livestream. A standalone **multiplayer Telegram Mini
+  App** where the crowd *is* the users, with its own **economy** (Telegram Stars,
+  Telegram Gifts) and **retention loops** so people come back.
+- **Look and feel the owner wants:** bright, "impressive and simple", audio-reactive
+  (FreqReact-style motion: things pulse to bass/kick/hats), Geometry-Dash-like
+  energy, *something interesting every second*, loud, punchy dance music.
+- **The owner rejected** an early flat cartoon 2D version as "nonsense". The 3D
+  stage + pixel crowd direction (v0.2+) is the accepted direction.
+
+## 3. Product principles
+
+1. **The crowd is the show.** Seeing yourself on stage plus being spotlighted is the core hook.
+2. **Everything is synced to the music.** Moves, lights, camera cuts, shakes and
+   flashes follow the beat and song structure, identically on every phone.
+3. **Status must be visible.** Anything bought (characters, extras, later gifts
+   and effects) shows on the dance floor for everyone.
+4. **Phones first, landscape only, fullscreen.** Desktop works but is secondary.
+5. **Simple controls.** Pick a move, chat, shop. No walking (positions come from the server).
+6. **Legal by default.** Only licensed or original music and art (see §7).
+7. **Honest crowd.** Test bots are clearly tagged `BOT` and can be switched off.
+
+## 4. Current state (what exists now)
+
+Live on the **test bot @ClanWarrior_bot** (Mini App: `https://app8371071817.tgcloud.ai/`).
+Production will be a different bot later.
+
+| Area | Status |
+|---|---|
+| Hosting | Telegram **Serverless** (backend endpoints + SQLite DB + static Mini App hosting) |
+| Stage (Three.js) | Voxel EQ wall, stage + neon strips, DJ booth with LED, DJ sprite, disco ball + light dots, LED pillars, wide + sharp sweeping beams, lasers on drops, neon rings, glowing checker floor with neon grid, confetti |
+| Crowd | Original **generated pixel-art sprites**: 8 character types (human, cat, bunny, frog, robot, skeleton, ninja, alien) × colours, hair, tops, extras (shades, cap, headphones, star shades, flower, crown, halo). Sheets use the Stream Avatars row layout so licensed packs can drop in (`web/avatars/packs.json`) |
+| Names / chat | Big pixel-font names; comment → pixel bubble on the speaker + camera zoom (other labels hide); TikTok-style feed bottom-left; chat bubble button opens keyboard, Enter sends |
+| Moves | 8 dance moves locked to the beat; right-side dock with 3 quick moves + arrow for all moves (LRU swap); **Auto-dance** toggle (moves follow song sections) |
+| Camera | 🎬 **Auto director** (default: cuts by section/phrase: wide on drops, push-in on builds, DJ/top on breaks), plus Stage / Close-up / From above; pinch & wheel zoom |
+| Music | Shared playlist synced by server time. Currently **6 CC BY 4.0 tracks by Kevin MacLeod** (credited in-app). `dev/analyze-tracks.mjs` detects BPM, beat offset, per-bar energy and sections → `web/music/tracks.json`. Fallback: built-in synthesized 8-bit/EDM tracks |
+| Beat FX | Screen shake + white flashes on drops, live bass-hit detection from the analyser, haptics |
+| Bots | 22 deterministic `BOT`-tagged dancers with synced moves and chat lines (`web/js/bots.js`, `BOTS_ENABLED`) |
+| Shop | Telegram **Stars**: Robot, Skeleton, Ninja, Alien, Crown, Halo. Invoice → pre-checkout validation → `successful_payment` grants → server enforces ownership. **Test price 1 ⭐** (`TEST_PRICE_STARS`) |
+| Phones | Telegram fullscreen on open; landscape lock; "turn your phone sideways" screen in portrait |
+| Rooms | `room` supported (via `startapp` param); one main room used today |
+
+## 5. Architecture (short)
+
+```
+Telegram client ──Mini App (web/)──► Telegram.WebApp.Serverless.call('sync'|'join'|'shop'|'buy')
+                                         │
+                         tgcloud/endpoints/*.js  (V8 isolate, SQLite via sdk/db)
+                         tgcloud/handlers/message.js (/start, successful_payment)
+                         tgcloud/handlers/pre_checkout_query.js (Stars checks)
+```
+
+- **No websockets/push on Serverless** → clients poll `sync` every ~1.5 s
+  (position, move, look, chat in; room state + new chat out). Load ≈ 0.7 req/s per online player.
+- **Shared clock:** `sync` returns server time; every client computes the same
+  track/bar/beat/section from it (`web/js/music.js` `timeline()`), so music,
+  dances, lights, camera cuts and bots match without streaming.
+- Front-end is plain ES modules, no build step (`web/`), Three.js vendored in
+  `web/vendor/`, pixel font in `web/fonts/` (OFL).
+- Key files: `web/js/main.js` (state, sync, loop), `stage3d.js` (3D scene,
+  camera director), `sprites.js` (pixel characters, moves), `music.js` (DJ
+  engine/timeline), `ui.js` (controls, shop, wardrobe), `bots.js`, `net.js`.
+- Local dev: `npm run dev` (mock SDK on SQLite) + `node dev/e2e-landscape.mjs` (Playwright).
+
+## 6. Roadmap (planned, in rough order)
+
+1. **Play-test on real phones** (owner + friend): fullscreen, landscape lock, sync feel, purchases.
+2. **Gift & Stars effects on the dance floor:** paid spotlight / shout-out, crowd-wide
+   effects (fireworks, bass drop button), "the whale pays, the crowd wins" moments.
+3. **Telegram Gifts integration** (friend's priority: *"dancing gifts + chat"*):
+   gifts as dancers/accessories on stage, show-off of collectible gifts, real
+   gifts as skill/activity prizes. ⚠️ Verify ownership-reading APIs first.
+4. **Retention:** daily check-in + streaks, scheduled prime-time sets, weekly
+   leaderboards, seasons, crews/rooms per Telegram group, shareable clips.
+5. **Side games:** rhythm mini-game ("Drop Run", Geometry-Dash-style one-tap on the beat)
+   feeding progression; skill-based prizes only.
+6. **Art upgrades:** commissioned anime-style DJ, more character packs (Stream Avatars layout).
+7. **Production:** new bot, real prices (`TEST_PRICE_STARS = null`), `BOTS_ENABLED`
+   decision (off or clearly labelled), licensed music, load test of polling.
+
+## 7. Hard constraints (do not break)
+
+- **Music:** only licensed/CC/original tracks. *No* popular songs, NCS or
+  YouTube rips (the bot is public = distribution; NCS needs a commercial licence
+  for apps/games). CC BY tracks must be credited (shown in-app + README).
+- **Art:** no Stream Avatars default/Workshop avatars and no Nintendo/game
+  characters without written permission. Our sprites are generated originals.
+- **Payments:** digital goods only via **Telegram Stars**. No paid random prizes
+  (gambling risk); prizes must be skill/activity based.
+- **Secrets:** bot tokens and the tgcloud CLI token never go in the repo, notes
+  or logs. Use `TGCLOUD_TOKEN` env var for the CLI. (`.tgcloud/` is gitignored.)
+- **Serverless limits:** pricing/quotas unpublished; keep `sync` cheap.
+
+## 8. How to work on this (for a new session / new AI)
+
+1. Read this file, then `AGENTS.md` (platform rules) and `README.md`.
+2. The owner writes casually and briefly (sometimes Russian/Ukrainian chat);
+   act on intent, ask only when a choice really changes the result.
+   They want current info looked up on the web, not from memory.
+3. Test locally: `npm run dev`, then `NODE_PATH=$(npm root -g) node dev/e2e-landscape.mjs <outDir>`
+   and look at the screenshots (phone landscape 844×390 is the main target).
+4. Deploy to the test bot: ask the owner for the CLI token if it's not in the
+   session, then `TGCLOUD_TOKEN=… npx tgcloud push` (+ `npx tgcloud migrate --safe`
+   after schema changes). Never commit the token.
+5. Commit and push to `main` on GitHub with a clear message; update this file
+   when the vision/plan/decisions change.
+6. Adding songs: put licensed MP3s in `web/music/`, run `node dev/analyze-tracks.mjs`
+   (needs ffmpeg), check the detected BPM/drops, deploy.
+
+## 9. Decision log
+
+| Date | Decision |
+|---|---|
+| 2026-12-02 | Build a Telegram Mini App (not a livestream) inspired by the TikTok dancing-viewers stream. Economy later. |
+| 2026-12-02 | Host on Telegram Serverless (announced 2 Dec 2026). Polling instead of websockets. |
+| 2026-12-02 | v0.1 flat cartoon look rejected → v0.2 3D voxel stage + pixel crowd (matches reference). |
+| 2026-12-02 | Stream Avatars art not licensed for reuse → generate original sprites, support SA sheet layout for licensed packs. |
+| 2026-12-02 | Phones: landscape only + Telegram fullscreen on open. Repo: public `dmxrolex/dans`. |
+| 2026-12-02 | v0.3: bots (tagged), Stars shop, no player walking, move dock, chat bubble, camera views, punchier visuals/music. |
+| 2026-12-02 | Popular songs / NCS refused for licensing reasons → CC BY dance tracks (Kevin MacLeod) + beat analysis driving auto camera, shakes and auto-dance. |
+| 2026-12-03 | Added this PROJECT.md as the handover guide for future sessions. |

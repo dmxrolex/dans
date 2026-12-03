@@ -1,5 +1,7 @@
 # Club Neon: multiplayer disco Telegram Mini App
 
+> Vision, roadmap and decisions: see [PROJECT.md](PROJECT.md).
+
 A virtual club inside Telegram. Everyone in the room is on the same dance floor
 with their own avatar and name, dancing to the same live DJ set, in sync.
 Chat messages pop up above the sender and the camera zooms in on them
