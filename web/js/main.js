@@ -34,6 +34,7 @@ const state = {
   firstSync: true,
   pendingMsg: null,
   pendingLook: null,
+  pendingEmote: null,
   pendingGift: undefined, // gift key to wear ('' = take off), undefined = no change
   myGifts: null,          // my Telegram gifts (null = not loaded yet)
   count: 0,
@@ -206,6 +207,7 @@ async function doSync() {
   if (msg) input.msg = msg;
   if (look) input.look = look;
   if (gift !== undefined) input.gift = gift;
+  if (state.pendingEmote) { input.emote = state.pendingEmote; state.pendingEmote = null; }
   state.pendingMsg = null;
   state.pendingLook = null;
   state.pendingGift = undefined;
@@ -234,7 +236,7 @@ async function doSync() {
 
 function applySync(r) {
   const seen = new Set();
-  for (const [id, name, look, x, y, move, giftJson] of r.p) {
+  for (const [id, name, look, x, y, move, giftJson, emote, emoteTs] of r.p) {
     seen.add(id);
     let a = state.avatars.get(id);
     if (!a) {
@@ -248,6 +250,10 @@ function applySync(r) {
       a.look = look;
       a.tx = x; a.ty = y; a.move = move;
       a.gift = parseWorn(giftJson);
+      if (emote && emoteTs > (a.emoteTs || 0)) {
+        if (a.emoteTs) scene.emote(a.id, emote); // skip emotes that happened before we arrived
+        a.emoteTs = emoteTs;
+      } else if (!a.emoteTs) a.emoteTs = emoteTs || 1;
     } else {
       if (r.lookRejected) a.look = look; // the server kept the old look
       if (state.pendingGift === undefined && !syncing2()) a.gift = parseWorn(giftJson);
@@ -293,6 +299,7 @@ async function refreshShop() {
     const s = await call('shop', {});
     state.shop = s;
     ui.renderShop();
+    ui.setWallet(s.gold || 0, s.snow || 0);
     return s;
   } catch { return state.shop; }
 }
@@ -325,31 +332,46 @@ const ui = new UI({
     L[item.part] = item.value;
     this.onSaveLook(lookToString(L));
   },
-  async onBuy(item) {
-    if (!inTelegram || !tg.openInvoice) { ui.toast('Payments open inside Telegram ⭐'); return; }
+  async onSpend(item) {
     try {
-      const { link } = await call('buy', { item: item.id });
+      const r = await call('spend', { item: item.id });
+      state.shop = { ...state.shop, owned: r.owned, gold: r.gold, snow: r.snow };
+      haptic('heavy');
+      scene.burst(120);
+      ui.toast(`${item.name} unlocked! 🎉`);
+      if (item.part != null) this.onEquip(item);
+      ui.renderShop();
+    } catch (e) {
+      ui.toast((e && e.message) || 'Could not buy that');
+    }
+  },
+  async onBuyGold(pack) {
+    if (!inTelegram || !tg.openInvoice) { ui.toast('Gold is bought with Stars inside Telegram ⭐'); return; }
+    try {
+      const before = state.shop.gold || 0;
+      const { link } = await call('buy', { pack: pack.id });
       tg.openInvoice(link, async (status) => {
         if (status !== 'paid') { if (status === 'failed') ui.toast('Payment failed'); return; }
         haptic('heavy');
-        ui.toast(`Unlocking ${item.name}…`);
-        // Telegram confirms the payment to the bot; wait until the server has it.
+        ui.toast(`Adding ${pack.gold} gold…`);
+        // Telegram confirms the payment to the bot; wait until the server credits it.
         for (let i = 0; i < 10; i++) {
-          const s = await refreshShop();
-          if (s.owned && s.owned.includes(item.id)) {
-            this.onEquip(item);
-            ui.renderShop();
-            ui.toast(`${item.name} unlocked! 🎉`);
-            scene.burst(120);
-            return;
-          }
+          const s2 = await refreshShop();
+          if ((s2.gold || 0) >= before + pack.gold) { ui.toast(`+${pack.gold} gold! 🪙`); scene.burst(160); return; }
           await new Promise((r) => setTimeout(r, 1500));
         }
-        ui.toast('Paid. It will appear in a moment.');
+        ui.toast('Paid. Your gold will appear in a moment.');
       });
     } catch (e) {
       ui.toast((e && e.message) || 'Could not open the payment');
     }
+  },
+  onEmote(kind) {
+    if (!state.me) return;
+    state.pendingEmote = kind;
+    scene.emote(state.me.id, kind);
+    haptic('light');
+    syncSoon();
   },
   onShopOpen() { refreshShop(); },
   onToggleMute() {
@@ -428,7 +450,7 @@ ui.onEnter(async () => {
   try {
     const r = await timedCall(clock, 'join', { room: state.room, look: lookToString(randomLook()) });
     const m = r.me;
-    if (r.shop) state.shop = r.shop;
+    refreshShop(); // catalog + wallet
     let move = m.move;
     try {
       const saved = localStorage.getItem('club.move');

@@ -28,7 +28,7 @@ export function cleanLook(look) {
 
 // Shop item needed for a look part/value, or null if it's free.
 export function lockedItem(part, value) {
-  return SHOP_ITEMS.find((it) => it.part === part && it.value === value) || null;
+  return SHOP_ITEMS.find((it) => it.part != null && it.part === part && it.value === value) || null;
 }
 
 // Items a look needs that the player does not own.

@@ -22,7 +22,7 @@
   </header>
 
   <div id="leftBar">
-    <button class="round" id="shopBtn" aria-label="Shop">🛍️</button>
+    <button class="round" id="shopBtn" aria-label="Shop"><img src="assets/gold.svg" alt=""><span id="goldBadge">0</span></button>
     <button class="round" id="wardrobeBtn" aria-label="Your look">👕</button>
   </div>
   <div id="rightTop">
@@ -47,6 +47,7 @@
     <div class="sheet-title">All moves <span class="muted">· tap to swap into your quick bar</span></div>
     <div id="moveGrid" class="move-grid"></div>
     <button class="ghost wide auto-dance" id="autoDanceBtn" type="button">🎵 Auto-dance: OFF</button>
+    <div class="emote-row" id="emoteRow"></div>
   </div>
 
   <div id="wardrobe" class="sheet tall hidden" role="dialog" aria-label="Wardrobe">
@@ -63,14 +64,18 @@
     </div>
   </div>
 
-  <div id="shop" class="sheet tall hidden" role="dialog" aria-label="Shop">
-    <div class="sheet-head">
-      <div class="sheet-title">Shop</div>
-      <button class="ghost" id="shopClose" aria-label="Close">✕</button>
-    </div>
-    <div id="shopTabs" class="tabs"></div>
-    <div id="shopGrid" class="shop-grid"></div>
-    <p class="shop-note">Paid with Telegram Stars ⭐</p>
+  <div id="shop" class="shop hidden" role="dialog" aria-label="Shop">
+    <div class="shop-fx" aria-hidden="true"></div>
+    <header class="shop-head">
+      <div class="shop-title">SHOP<small>ショップ</small></div>
+      <div class="wallet">
+        <div class="cur gold"><img src="assets/gold.svg" alt="Gold"><b id="goldAmt">0</b><button class="cur-plus" id="goldPlus" aria-label="Get gold">+</button></div>
+        <div class="cur snow"><img src="assets/snow.svg" alt="Snow"><b id="snowAmt">0</b></div>
+      </div>
+      <button class="shop-close" id="shopClose" aria-label="Close">✕</button>
+    </header>
+    <nav class="shop-tabs" id="shopTabs"></nav>
+    <main class="shop-grid" id="shopGrid"></main>
   </div>
 
   <div id="enter">

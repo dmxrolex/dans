@@ -406,9 +406,16 @@ export class Venue {
     this.add(lid, 2.55, 3.15, -3.75);
     lid.rotation.y = Math.PI; // logo side towards the crowd
     this.add(new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.03, 0.62), side), 2.55, 2.86, -3.55);
-    // booth monitors
+    // booth monitors on proper speaker stands (standing on the DJ riser)
+    const standMat = new THREE.MeshPhongMaterial({ color: '#3a4050', specular: '#aab', shininess: 70 });
     for (const sx of [-3.35, 3.35]) {
-      const mon = this.add(new THREE.Mesh(roundedBox(0.7, 0.9, 0.7, 0.06), darkMetal), sx, 3.28, -3.8);
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.38, 0.05, 20), standMat);
+      this.add(base, sx, this.djFloorY + 0.025, -3.85);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 1.2, 10), standMat);
+      this.add(pole, sx, this.djFloorY + 0.62, -3.85);
+      const plate = new THREE.Mesh(roundedBox(0.62, 0.05, 0.62, 0.02), standMat);
+      this.add(plate, sx, this.djFloorY + 1.24, -3.85);
+      const mon = this.add(new THREE.Mesh(roundedBox(0.7, 0.9, 0.7, 0.06), darkMetal), sx, this.djFloorY + 1.27 + 0.45, -3.85);
       mon.rotation.y = sx < 0 ? 0.5 : -0.5;
       const cone = new THREE.Mesh(new THREE.CircleGeometry(0.22, 20), new THREE.MeshPhongMaterial({ color: '#2a2e3a', specular: '#888', shininess: 30 }));
       cone.position.set(0, -0.08, 0.36);

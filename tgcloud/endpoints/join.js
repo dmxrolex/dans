@@ -5,7 +5,7 @@
 import { db, EndpointError } from 'sdk';
 import { sql } from 'sdk/db';
 import { cleanRoom, cleanLook, randomLook, displayName, round4, missingItems } from '../lib/room.js';
-import { catalog, ownedSet } from '../lib/shop.js';
+import { ownedSet } from '../lib/shop.js';
 
 export default async function (input, ctx) {
   const user = ctx.initData && ctx.initData.user;
@@ -48,6 +48,5 @@ export default async function (input, ctx) {
     t: Date.now(),
     room,
     me: { id: user.id, name, look, x, y, move, isNew: !existing },
-    shop: { items: catalog(), owned: [...owned] },
   };
 }

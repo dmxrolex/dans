@@ -13,7 +13,8 @@ import {
 import {
   cleanRoom, cleanLook, cleanNumber, cleanMove, cleanText, round4, missingItems,
 } from '../lib/room.js';
-import { ownedSet } from '../lib/shop.js';
+import { ownedSet, wallet } from '../lib/shop.js';
+import { SHOP_ITEMS } from '../lib/config.js';
 import { userGifts, wornGift } from '../lib/gifts.js';
 
 export default async function (input, ctx) {
@@ -55,6 +56,13 @@ export default async function (input, ctx) {
     }
   }
 
+  // Emote: only emotes the player owns; shown to everyone for a few seconds.
+  let emoteSql = null;
+  if (typeof input.emote === 'string' && input.emote) {
+    const it = SHOP_ITEMS.find((x) => x.cat === 'emote' && x.emote === input.emote);
+    if (it && (await ownedSet(user.id)).has(it.id)) emoteSql = it.emote;
+  }
+
   // Chat: one message per sync, rate-limited per player.
   let lastChat = me.last_chat || 0;
   let slow = false;
@@ -77,9 +85,10 @@ export default async function (input, ctx) {
         last_seen = ${now}, last_chat = ${lastChat}
     WHERE tg_id = ${user.id}
   `);
+  if (emoteSql) await db.run(sql`UPDATE players SET emote = ${emoteSql}, emote_ts = ${now} WHERE tg_id = ${user.id}`);
 
   const players = await db.all(sql`
-    SELECT tg_id, name, look, x, y, move, gift FROM players
+    SELECT tg_id, name, look, x, y, move, gift, emote, emote_ts FROM players
     WHERE room = ${room} AND last_seen > ${now - ACTIVE_WINDOW_MS}
     ORDER BY last_seen DESC
     LIMIT ${MAX_PLAYERS_RETURNED}
@@ -109,11 +118,13 @@ export default async function (input, ctx) {
 
   const result = {
     t: Date.now(),
-    p: players.map((r) => [r.tg_id, r.name, r.look, r.x, r.y, r.move, r.gift || '']),
+    p: players.map((r) => [r.tg_id, r.name, r.look, r.x, r.y, r.move, r.gift || '',
+      r.emote_ts > now - 5000 ? r.emote : '', r.emote_ts || 0]),
     c: messages.map((m) => [m.id, m.tg_id, m.name, m.text, m.ts]),
   };
   if (slow) result.slow = true;
   if (lookRejected) result.lookRejected = true;
   if (giftRejected) result.giftRejected = true;
+  if (input.wallet) Object.assign(result, await wallet(user.id));
   return result;
 }

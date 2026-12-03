@@ -27,22 +27,34 @@ export const LOOK_SIZES = [16, 8, 6, 8, 4, 10, 8, 8];
 // Number of dance moves (keep in sync with MOVES in web/js/sprites.js).
 export const MOVES = 8;
 
-// ---------------- Shop (Telegram Stars) ----------------
-// part: index in the look (0 = character, 7 = extra), value: the option number.
-// Anything listed here is locked until bought; everything else is free.
-export const SHOP_ITEMS = [
-  { id: 'char_robot',    part: 0, value: 4, name: 'Robot',    price: 25 },
-  { id: 'char_skeleton', part: 0, value: 5, name: 'Skeleton', price: 25 },
-  { id: 'char_ninja',    part: 0, value: 6, name: 'Ninja',    price: 50 },
-  { id: 'char_alien',    part: 0, value: 7, name: 'Alien',    price: 50 },
-  { id: 'acc_crown',     part: 7, value: 6, name: 'Crown',    price: 100 },
-  { id: 'acc_halo',      part: 7, value: 7, name: 'Halo',     price: 75 },
+// ---------------- Economy ----------------
+// Two currencies:
+//   gold  - premium coin (gold doubloon with a skull), bought with Telegram Stars
+//           and given by some in-game activities
+//   snow  - free crystal (snowflake emblem), earned by dancing etc. (wired later)
+// Shop items are bought with gold.
+
+// Gold packs sold for Telegram Stars.
+export const GOLD_PACKS = [
+  { id: 'gold_100',  gold: 100,  stars: 15,  name: 'Pouch of Gold' },
+  { id: 'gold_550',  gold: 550,  stars: 75,  name: 'Sack of Gold',    tag: '+10%' },
+  { id: 'gold_1200', gold: 1200, stars: 150, name: 'Chest of Gold',   tag: 'POPULAR' },
+  { id: 'gold_3200', gold: 3200, stars: 350, name: "Captain's Hoard", tag: 'BEST VALUE' },
 ];
 
-// TEST BOT ONLY: charge this many Stars for every item instead of its price,
-// so purchases can be tested cheaply. Set to null for production.
+// TEST BOT ONLY: every gold pack costs this many Stars (null for production).
 export const TEST_PRICE_STARS = 1;
+export function packStars(pack) { return TEST_PRICE_STARS == null ? pack.stars : TEST_PRICE_STARS; }
 
-export function itemPrice(item) {
-  return TEST_PRICE_STARS == null ? item.price : TEST_PRICE_STARS;
-}
+// Items bought with gold. part/value = which look option they unlock
+// (0 = character type, 7 = extra). Emotes have no part.
+export const SHOP_ITEMS = [
+  { id: 'char_robot',    cat: 'character', part: 0, value: 4, name: 'Robot',    gold: 150 },
+  { id: 'char_skeleton', cat: 'character', part: 0, value: 5, name: 'Skeleton', gold: 150 },
+  { id: 'char_ninja',    cat: 'character', part: 0, value: 6, name: 'Ninja',    gold: 300 },
+  { id: 'char_alien',    cat: 'character', part: 0, value: 7, name: 'Alien',    gold: 300 },
+  { id: 'acc_crown',     cat: 'accessory', part: 7, value: 6, name: 'Crown',    gold: 600 },
+  { id: 'acc_halo',      cat: 'accessory', part: 7, value: 7, name: 'Halo',     gold: 450 },
+  { id: 'emote_hearts',  cat: 'emote', emote: 'hearts', name: 'Love Burst', gold: 120 },
+  { id: 'emote_fire',    cat: 'emote', emote: 'fire',   name: 'Fire Hype',  gold: 200 },
+];

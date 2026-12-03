@@ -513,6 +513,30 @@ export class Stage3D {
     this.aspect = w / h;
   }
 
+  // Emote: emojis burst up from a dancer for a couple of seconds (everyone sees it).
+  emote(id, kind) {
+    const v = this.views.get(id);
+    if (!v) return;
+    const glyphs = kind === 'fire' ? ['🔥', '🔥', '💥', '✨'] : ['💖', '❤️', '💕', '✨'];
+    this.emoteTex = this.emoteTex || new Map();
+    for (let i = 0; i < 9; i++) {
+      const g = glyphs[i % glyphs.length];
+      let tex = this.emoteTex.get(g);
+      if (!tex) {
+        const c = document.createElement('canvas'); c.width = c.height = 96;
+        const x = c.getContext('2d'); x.font = '76px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+        x.fillText(g, 48, 54);
+        tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+        this.emoteTex.set(g, tex);
+      }
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+      sp.renderOrder = 12;
+      sp.position.set((Math.random() - 0.5) * 0.9, 0.8 + Math.random() * 0.8, 0.2);
+      v.group.add(sp);
+      this.particles.push({ m: sp, emote: true, group: v.group, vx: (Math.random() - 0.5) * 0.6, vy: 1.2 + Math.random() * 1.2, vz: 0, life: 2 + Math.random() * 0.8, t0: 0 });
+    }
+  }
+
   burst(n = 160) {
     for (let i = 0; i < n; i++) {
       const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color().setHSL(Math.random(), 1, 0.6), side: THREE.DoubleSide, fog: false });
@@ -607,9 +631,17 @@ export class Stage3D {
       const p = this.particles[i];
       p.life -= dt;
       p.m.position.x += p.vx * dt; p.m.position.y += p.vy * dt; p.m.position.z += p.vz * dt;
-      p.m.rotation.x += p.rx * dt; p.m.rotation.y += p.ry * dt;
+      if (p.emote) {
+        p.t0 += dt;
+        const k = Math.min(1, p.t0 * 3);
+        p.m.scale.setScalar(0.55 * k * (1 + 0.15 * Math.sin(p.t0 * 12)));
+        p.m.material.opacity = Math.min(1, p.life * 1.5);
+        p.vx *= 0.98;
+      } else {
+        p.m.rotation.x += p.rx * dt; p.m.rotation.y += p.ry * dt;
+      }
       if (p.life <= 0 || p.m.position.y < 0) {
-        this.scene.remove(p.m); p.m.material.dispose(); this.particles.splice(i, 1);
+        (p.group || this.scene).remove(p.m); p.m.material.dispose(); this.particles.splice(i, 1);
       }
     }
 

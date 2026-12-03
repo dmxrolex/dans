@@ -3,22 +3,23 @@
 
 import { api } from 'sdk';
 import { MINI_APP_URL } from '../lib/config.js';
-import { parsePayload, grant } from '../lib/shop.js';
+import { parsePayload, creditPayment, wallet } from '../lib/shop.js';
 
 export default async function (message) {
   if (!message.chat || message.chat.type !== 'private') return;
 
-  // Stars payment completed: unlock the item.
+  // Stars payment completed: credit the gold (once per charge).
   const pay = message.successful_payment;
   if (pay) {
     const p = parsePayload(pay.invoice_payload);
     if (p && p.tgId === message.from.id && pay.currency === 'XTR') {
-      await grant(p.tgId, p.item, pay.total_amount, pay.telegram_payment_charge_id);
+      await creditPayment(p.tgId, p.pack, pay.total_amount, pay.telegram_payment_charge_id);
+      const w = await wallet(p.tgId);
       await api.sendMessage({
         chat_id: message.chat.id,
         parse_mode: 'HTML',
-        text: `✨ <b>${p.item.name} unlocked!</b>\n\nIt's already on you in the club. Everyone on the dance floor can see it.`,
-        reply_markup: MINI_APP_URL ? { inline_keyboard: [[{ text: '🎧 Back to the club', web_app: { url: MINI_APP_URL } }]] } : undefined,
+        text: `🪙 <b>+${p.pack.gold} Gold!</b>\n\nYour treasure: <b>${w.gold}</b> gold. Spend it in the club shop on characters, accessories and emotes.`,
+        reply_markup: MINI_APP_URL ? { inline_keyboard: [[{ text: '🛍 Open the shop', web_app: { url: MINI_APP_URL } }]] } : undefined,
       });
     }
     return;

@@ -117,6 +117,7 @@ export class UI {
 
     // ---- shop
     $('shopBtn').addEventListener('click', () => this.openShop());
+    $('goldPlus').addEventListener('click', () => { this.shopTab = 'gold'; this.renderShop(); });
     $('shopClose').addEventListener('click', () => this.close('shop'));
 
     // Tapping the club closes the small sheets.
@@ -177,7 +178,7 @@ export class UI {
   toggle(id) { $(id).classList.contains('hidden') ? this.open(id) : this.close(id); }
   open(id) {
     $(id).classList.remove('hidden');
-    if (id === 'moves') this.dockMore && this.dockMore.classList.add('open');
+    if (id === 'moves') { this.dockMore && this.dockMore.classList.add('open'); this.renderEmotes(); }
   }
   close(id) {
     $(id).classList.add('hidden');
@@ -231,7 +232,7 @@ export class UI {
   // ---------- ownership helpers ----------
   shopItems() { const s = this.h.getShop(); return (s && s.items) || []; }
   owns(id) { const s = this.h.getShop(); return !!(s && s.owned && s.owned.includes(id)); }
-  itemFor(part, value) { return this.shopItems().find((it) => it.part === part && it.value === value) || null; }
+  itemFor(part, value) { return this.shopItems().find((it) => it.part != null && it.part === part && it.value === value) || null; }
   lockedParts(look) {
     return look.map((v, part) => this.itemFor(part, v)).filter((it) => it && !this.owns(it.id));
   }
@@ -400,58 +401,153 @@ export class UI {
   openShop(focusId) {
     this.close('moves'); this.close('wardrobe');
     const focus = focusId && this.shopItems().find((it) => it.id === focusId);
-    if (focus) this.shopTab = focus.part === 0 ? 0 : 1;
+    if (focus) this.shopTab = focus.cat;
+    if (!this.shopTab) this.shopTab = 'gold';
     this.renderShop();
     this.open('shop');
     this.h.onShopOpen();
   }
 
+  setWallet(gold, snow) {
+    $('goldAmt').textContent = gold;
+    $('snowAmt').textContent = snow;
+    $('goldBadge').textContent = gold >= 10000 ? Math.floor(gold / 1000) + 'k' : gold;
+  }
+
   renderShop() {
-    if ($('shop').classList.contains('hidden') && !this._renderingOpen) { /* still render so it is ready */ }
+    const shop = this.h.getShop() || {};
+    this.setWallet(shop.gold || 0, shop.snow || 0);
     const tabs = $('shopTabs');
     tabs.textContent = '';
-    ['Characters', 'Extras'].forEach((name, i) => {
+    const TABS = [
+      { id: 'gold', name: 'Gold', img: 'assets/gold.svg' },
+      { id: 'character', name: 'Characters', ico: '🦸' },
+      { id: 'accessory', name: 'Accessories', ico: '👑' },
+      { id: 'emote', name: 'Emotes', ico: '💖' },
+    ];
+    for (const t of TABS) {
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = 'tab' + (i === this.shopTab ? ' on' : '');
-      b.textContent = name;
-      b.addEventListener('click', () => { this.shopTab = i; this.renderShop(); });
+      b.className = 'stab' + (this.shopTab === t.id ? ' on' : '');
+      b.innerHTML = t.img ? `<img src="${t.img}" alt="">` : `<span class="ico">${t.ico}</span>`;
+      const label = document.createElement('span'); label.textContent = t.name;
+      b.append(label);
+      b.addEventListener('click', () => { this.shopTab = t.id; this.renderShop(); });
       tabs.append(b);
-    });
+    }
     const grid = $('shopGrid');
     grid.textContent = '';
-    const part = this.shopTab === 0 ? 0 : 7;
-    const items = this.shopItems().filter((it) => it.part === part);
+    if (this.shopTab === 'gold') return this.renderPacks(grid, shop);
+    const items = (shop.items || []).filter((it) => it.cat === this.shopTab);
     if (!items.length) { grid.textContent = 'Loading…'; return; }
     const myLook = parseLook(this.h.getLook());
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     for (const it of items) {
       const card = document.createElement('div');
-      card.className = 'card';
-      const cv = document.createElement('canvas');
-      cv.width = 84 * dpr; cv.height = 84 * dpr;
-      const look = [...myLook];
-      look[it.part] = it.value;
-      drawPreview(cv.getContext('2d'), lookToString(look), 'dance', 0, cv.width / 2, cv.height - 2 * dpr, 80 * dpr);
-      const name = document.createElement('div');
-      name.className = 'name';
-      name.textContent = it.name;
+      card.className = 'scard';
+      const art = document.createElement('div');
+      art.className = 'art';
+      if (it.cat === 'emote') {
+        art.innerHTML = `<div class="emote-art">${it.emote === 'fire' ? '🔥🔥' : '💖💖'}</div>`;
+      } else {
+        const cv = document.createElement('canvas');
+        cv.width = cv.height = 92 * dpr;
+        const look = [...myLook];
+        look[it.part] = it.value;
+        if (it.part === 7 && look[0] >= 4) look[0] = 0; // show extras on a simple character
+        drawPreview(cv.getContext('2d'), lookToString(look), 'dance', 0, cv.width / 2, cv.height - 2 * dpr, 88 * dpr);
+        art.append(cv);
+      }
+      const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = it.name;
+      const sub = document.createElement('div'); sub.className = 'sub';
+      sub.textContent = it.cat === 'emote' ? 'Use it from the moves panel' : it.cat === 'character' ? 'Character' : 'Accessory';
       const btn = document.createElement('button');
       btn.type = 'button';
-      if (!this.owns(it.id)) {
-        btn.className = 'buy';
-        btn.textContent = `⭐ ${it.price}`;
-        btn.addEventListener('click', () => this.h.onBuy(it));
-      } else if (myLook[it.part] === it.value) {
-        btn.className = 'equipped';
-        btn.textContent = 'Wearing ✓';
+      const owned = this.owns(it.id);
+      if (!owned) {
+        const short = (shop.gold || 0) < it.gold;
+        btn.className = 'pbtn gold' + (short ? ' short' : '');
+        btn.innerHTML = `<img src="assets/gold.svg" alt="">`;
+        btn.append(String(it.gold));
+        btn.addEventListener('click', () => {
+          if ((this.h.getShop().gold || 0) < it.gold) {
+            this.toast('Not enough gold, grab some here 🪙');
+            this.shopTab = 'gold'; this.renderShop();
+            $('shopGrid').classList.add('shake'); setTimeout(() => $('shopGrid').classList.remove('shake'), 420);
+            return;
+          }
+          this.h.onSpend(it);
+        });
+      } else if (it.cat === 'emote') {
+        btn.className = 'pbtn own'; btn.textContent = 'Owned ✓';
+      } else if (myLook[it.part] === it.value && !this.h.getWornGift()) {
+        btn.className = 'pbtn own'; btn.textContent = 'Wearing ✓';
       } else {
-        btn.className = 'equip';
-        btn.textContent = 'Wear';
+        btn.className = 'pbtn wear'; btn.textContent = 'Wear';
         btn.addEventListener('click', () => { this.h.onEquip(it); this.renderShop(); });
       }
-      card.append(cv, name, btn);
+      card.append(art, nm, sub, btn);
       grid.append(card);
+    }
+    if (this.shopTab === 'accessory' || this.shopTab === 'emote') {
+      const soon = document.createElement('div');
+      soon.className = 'scard soon';
+      soon.innerHTML = '<div class="art"><div class="emote-art">✨</div></div><div class="nm">More coming soon</div><div class="sub">New drops every season</div>';
+      grid.append(soon);
+    }
+  }
+
+  renderPacks(grid, shop) {
+    const layouts = [
+      [[25, 23]],
+      [[10, 30], [40, 30], [25, 8]],
+      [[4, 38], [30, 38], [56, 38], [17, 16], [43, 16], [30, -4]],
+      [[0, 42], [25, 42], [50, 42], [12, 22], [38, 22], [62, 22], [25, 2], [50, 2]],
+    ];
+    (shop.packs || []).forEach((p, i) => {
+      const card = document.createElement('div');
+      card.className = 'scard';
+      if (p.tag) {
+        const st = document.createElement('div');
+        st.className = 'sticker' + (p.tag === 'POPULAR' ? ' blue' : '');
+        st.textContent = p.tag;
+        card.append(st);
+      }
+      const art = document.createElement('div');
+      art.className = 'art';
+      const coins = document.createElement('div');
+      coins.className = 'coins';
+      for (const [x, y] of layouts[Math.min(i, layouts.length - 1)]) {
+        const img = document.createElement('img');
+        img.src = 'assets/gold.svg'; img.alt = '';
+        img.style.left = x + 'px'; img.style.top = y + 'px';
+        coins.append(img);
+      }
+      art.append(coins);
+      const amt = document.createElement('div'); amt.className = 'amt'; amt.textContent = p.gold.toLocaleString();
+      const nm = document.createElement('div'); nm.className = 'sub'; nm.textContent = p.name;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'pbtn stars';
+      btn.textContent = `⭐ ${p.stars}`;
+      btn.addEventListener('click', () => this.h.onBuyGold(p));
+      card.append(art, amt, nm, btn);
+      grid.append(card);
+    });
+  }
+
+  renderEmotes() {
+    const row = $('emoteRow');
+    row.textContent = '';
+    const shop = this.h.getShop() || {};
+    const mine = (shop.items || []).filter((it) => it.cat === 'emote' && this.owns(it.id));
+    for (const it of mine) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'emote-btn';
+      b.textContent = (it.emote === 'fire' ? '🔥 ' : '💖 ') + it.name;
+      b.addEventListener('click', () => { this.h.onEmote(it.emote); this.close('moves'); });
+      row.append(b);
     }
   }
 

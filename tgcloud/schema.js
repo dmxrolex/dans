@@ -13,6 +13,8 @@ export const players = table('players', {
   lastChat: integer('last_chat').notNull().default(0),
   created:  integer('created').notNull().default(0),
   gift:     text('gift').notNull().default(''), // worn Telegram gift (JSON) or ''
+  emote:    text('emote').notNull().default(''),
+  emoteTs:  integer('emote_ts').notNull().default(0),
 }, (t) => ({
   roomSeenIdx: index('idx_players_room_seen').on(t.room, t.lastSeen),
 }));
@@ -48,3 +50,22 @@ export const giftFiles = table('gift_files', {
   data:    text('data').notNull(),
   ts:      integer('ts').notNull(),
 });
+
+// Wallet: gold (premium, bought with Stars) and snow (free, earned).
+export const balances = table('balances', {
+  tgId: integer('tg_id').primaryKey(),
+  gold: integer('gold').notNull().default(0),
+  snow: integer('snow').notNull().default(0),
+});
+
+// Stars payments for gold packs; charge_id makes crediting idempotent.
+export const payments = table('payments', {
+  chargeId: text('charge_id').primaryKey(),
+  tgId:     integer('tg_id').notNull(),
+  pack:     text('pack').notNull(),
+  stars:    integer('stars').notNull(),
+  gold:     integer('gold').notNull(),
+  ts:       integer('ts').notNull(),
+}, (t) => ({
+  payerIdx: index('idx_payments_tg').on(t.tgId),
+}));

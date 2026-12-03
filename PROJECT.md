@@ -6,7 +6,7 @@
 > changes, **update this file in the same commit** and add a line to the
 > [Decision log](#9-decision-log).
 
-Last updated: 2026-12-03 (v0.5 wear your Telegram gifts) · Working title: **Club Neon** (repo: `dmxrolex/dans`)
+Last updated: 2026-12-03 (v0.6 gold/snow economy + anime shop) · Working title: **Club Neon** (repo: `dmxrolex/dans`)
 
 ---
 
@@ -48,6 +48,11 @@ appears on their character, so every viewer becomes part of the show.
 5. **Simple controls.** Pick a move, chat, shop. No walking (positions come from the server).
 6. **Legal by default.** Only licensed or original music and art (see §7).
 7. **Honest crowd.** Test bots are clearly tagged `BOT` and can be switched off.
+8. **Anime styling everywhere (owner's rule).** The whole UI gets anime styling: every
+   button has its own unique anime-style look and an anime-type icon (manga halftone,
+   speed lines, thick outlines, sticker tags, skewed panels). Assets must be lightweight /
+   optimised (SVG, small canvases, shared textures). Button placement will be revisited
+   later; the current goal is the game's foundation. The shop (v0.6) is the reference style.
 
 ## 4. Current state (what exists now)
 
@@ -69,7 +74,9 @@ Production will be a different bot later.
 | Beat FX | Screen shake + white flashes on drops, live bass-hit detection from the analyser, haptics |
 | Telegram gifts | **Wear your real gifts as your character.** On entering, the app reads the player's profile gifts (`getUserGifts`, `tgcloud/lib/gifts.js`). **Only upgraded collectible gifts** (e.g. Plush Pepe #123) are listed/wearable, not regular gifts like the Teddy Bear. Wardrobe (👕) opens on **🎁 My Gifts**: animated cards with title (+ #number), rarity badge (LEGENDARY/EPIC/LIMITED/RARE/UNCOMMON/GIFT), count, Wear / Take off. A worn gift replaces the pixel sprite and dances to the beat (collectibles on their backdrop colours); the name label shows the rarity badge. Server verifies ownership before wearing. Stickers (.tgs Lottie) served by `/api/giftfile` (only owned or currently-worn gifts), cached in DB + phone; played with lottie-web light canvas at 24 fps, one shared renderer per gift, max 12 animating at once |
 | Bots | 22 deterministic `BOT`-tagged dancers with synced moves and chat lines (`web/js/bots.js`, `BOTS_ENABLED`) |
-| Shop | Telegram **Stars**: Robot, Skeleton, Ninja, Alien, Crown, Halo. Invoice → pre-checkout validation → `successful_payment` grants → server enforces ownership. **Test price 1 ⭐** (`TEST_PRICE_STARS`) |
+| Economy | Two currencies (`web/assets/gold.svg`, `snow.svg`): **Gold**, a gold doubloon with an *original* skull & crossbones (not the One Piece jolly roger, which is copyrighted), the premium coin bought with Telegram Stars (+ some activities later); **Snow**, a snow-crystal emblem, the free currency earned by dancing etc. (earning not wired yet). Tables `balances`, `payments` (charge_id makes crediting idempotent). Spending is atomic (`buyWithGold`) |
+| Shop | Full-screen anime overlay: wallet (gold + snow), tabs **Gold** (4 packs for Stars, stickers +10%/POPULAR/BEST VALUE), **Characters** (Robot, Skeleton, Ninja, Alien), **Accessories** (Crown, Halo, more later), **Emotes** (Love Burst, Fire Hype). Items cost gold; Stars only buy gold. **Test price 1 ⭐ per pack** (`TEST_PRICE_STARS`) |
+| Emotes | Owned emotes appear in the moves panel; using one bursts emojis above your dancer for everyone (sent via `sync`, `players.emote/emote_ts`) |
 | Phones | Telegram fullscreen on open; landscape lock; "turn your phone sideways" screen in portrait |
 | Rooms | `room` supported (via `startapp` param); one main room used today |
 
@@ -162,6 +169,7 @@ Telegram client ──Mini App (web/)──► Telegram.WebApp.Serverless.call('
 | 2026-12-02 | v0.3: bots (tagged), Stars shop, no player walking, move dock, chat bubble, camera views, punchier visuals/music. |
 | 2026-12-02 | Popular songs / NCS refused for licensing reasons → CC BY dance tracks (Kevin MacLeod) + beat analysis driving auto camera, shakes and auto-dance. |
 | 2026-12-03 | Added this PROJECT.md as the handover guide for future sessions. |
+| 2026-12-03 | v0.6: anime-styling rule for all UI; two currencies (Gold for Stars, Snow free); shop rebuilt (gold packs, characters, accessories, emotes); items now cost gold; emotes; DJ booth monitors on stands. |
 | 2026-12-03 | v0.5.1: only collectible (upgraded) gifts can be worn; crowd keeps gaps between players that shrink when crowded. |
 | 2026-12-03 | v0.5: players can wear their real Telegram gifts as their dancing character (animated, rarity badges); close-ups hide whoever stands in front of the speaker. |
 | 2026-12-03 | v0.4: full venue (closed room, DJ gear, speakers, truss, bar), glowing murals of our own characters instead of meme characters like Pepe (copyrighted), richer chat feed and bot messages. Gift-reading research recorded in roadmap §6.3. |

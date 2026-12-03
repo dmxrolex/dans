@@ -107,7 +107,16 @@ function handleStatic(req, res, urlPath) {
 
 http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
-  const m = url.pathname.match(/^\/api\/([^/]+)$/);
+  if (url.pathname === '/dev/gold' && req.method === 'POST') {
+    // DEV ONLY: give the dev user gold to test the shop (payments need Telegram).
+    let user = null;
+    try { user = JSON.parse(decodeURIComponent(req.headers['x-dev-user'] || 'null')); } catch { /* ignore */ }
+    if (!user || !Number.isInteger(user.id)) return send(res, 401, { ok: false });
+    const { db, sql } = await import('./sdk/db.mjs');
+    await db.run(sql`INSERT INTO balances (tg_id, gold, snow) VALUES (${user.id}, 1000, 37) ON CONFLICT(tg_id) DO UPDATE SET gold = gold + 1000`);
+    return send(res, 200, { ok: true });
+  }
+    const m = url.pathname.match(/^\/api\/([^/]+)$/);
   if (m) {
     if (req.method !== 'POST') return send(res, 405, { ok: false, description: 'POST only' });
     return handleApi(req, res, m[1]);

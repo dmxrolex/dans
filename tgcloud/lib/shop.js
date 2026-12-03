@@ -1,35 +1,63 @@
-// Shop helpers shared by endpoints and bot handlers.
+// Shop + wallet helpers shared by endpoints and bot handlers.
 import { db } from 'sdk';
 import { sql } from 'sdk/db';
-import { SHOP_ITEMS, itemPrice } from './config.js';
+import { SHOP_ITEMS, GOLD_PACKS, packStars } from './config.js';
 
 export async function ownedSet(tgId) {
   const rows = await db.all(sql`SELECT item FROM owned WHERE tg_id = ${tgId}`);
   return new Set(rows.map((r) => r.item));
 }
 
+export async function wallet(tgId) {
+  const w = await db.get(sql`SELECT gold, snow FROM balances WHERE tg_id = ${tgId}`);
+  return { gold: w ? w.gold : 0, snow: w ? w.snow : 0 };
+}
+
 export function catalog() {
-  return SHOP_ITEMS.map((it) => ({ id: it.id, part: it.part, value: it.value, name: it.name, price: itemPrice(it) }));
+  return {
+    items: SHOP_ITEMS.map((it) => ({ id: it.id, cat: it.cat, part: it.part, value: it.value, emote: it.emote, name: it.name, gold: it.gold })),
+    packs: GOLD_PACKS.map((p) => ({ id: p.id, gold: p.gold, name: p.name, tag: p.tag || '', stars: packStars(p) })),
+  };
 }
 
-export function findItem(id) {
-  return SHOP_ITEMS.find((it) => it.id === id) || null;
-}
+export const findItem = (id) => SHOP_ITEMS.find((it) => it.id === id) || null;
+export const findPack = (id) => GOLD_PACKS.find((p) => p.id === id) || null;
 
-// Invoice payload: "<tg_id>:<item>" (short, Telegram limits it to 128 bytes).
-export function makePayload(tgId, itemId) { return `${tgId}:${itemId}`; }
-
+// Invoice payload: "<tg_id>:<pack id>" (Telegram allows up to 128 bytes).
+export function makePayload(tgId, packId) { return `${tgId}:${packId}`; }
 export function parsePayload(payload) {
-  const m = /^(\d+):([a-z_]+)$/.exec(String(payload || ''));
+  const m = /^(\d+):([a-z0-9_]+)$/.exec(String(payload || ''));
   if (!m) return null;
-  const item = findItem(m[2]);
-  return item ? { tgId: Number(m[1]), item } : null;
+  const pack = findPack(m[2]);
+  return pack ? { tgId: Number(m[1]), pack } : null;
 }
 
-export async function grant(tgId, item, stars, chargeId) {
+// Credit gold for a Stars payment exactly once (keyed by Telegram's charge id).
+export async function creditPayment(tgId, pack, stars, chargeId) {
+  const r = await db.run(sql`
+    INSERT INTO payments (charge_id, tg_id, pack, stars, gold, ts)
+    VALUES (${chargeId}, ${tgId}, ${pack.id}, ${stars}, ${pack.gold}, ${Date.now()})
+    ON CONFLICT(charge_id) DO NOTHING
+  `);
+  if (!r.rowsAffected) return false; // already credited
+  await db.run(sql`
+    INSERT INTO balances (tg_id, gold, snow) VALUES (${tgId}, ${pack.gold}, 0)
+    ON CONFLICT(tg_id) DO UPDATE SET gold = gold + ${pack.gold}
+  `);
+  return true;
+}
+
+// Spend gold on an item: atomic (never below zero), then record ownership.
+export async function buyWithGold(tgId, item) {
+  const r = await db.run(sql`
+    UPDATE balances SET gold = gold - ${item.gold}
+    WHERE tg_id = ${tgId} AND gold >= ${item.gold}
+  `);
+  if (!r.rowsAffected) return false;
   await db.run(sql`
     INSERT INTO owned (key, tg_id, item, stars, charge_id, ts)
-    VALUES (${tgId + ':' + item.id}, ${tgId}, ${item.id}, ${stars}, ${chargeId}, ${Date.now()})
+    VALUES (${tgId + ':' + item.id}, ${tgId}, ${item.id}, 0, ${'gold:' + item.gold}, ${Date.now()})
     ON CONFLICT(key) DO NOTHING
   `);
+  return true;
 }
