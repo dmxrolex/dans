@@ -118,6 +118,8 @@ export class UI {
     // ---- shop
     $('shopBtn').addEventListener('click', () => this.openShop());
     $('goldPlus').addEventListener('click', () => { this.shopTab = 'gold'; this.renderShop(); });
+    $('walletPill').addEventListener('click', () => this.openShop(null, 'gold'));
+    $('shop').addEventListener('click', (e) => { if (e.target === $('shop')) this.close('shop'); });
     $('shopClose').addEventListener('click', () => this.close('shop'));
 
     // Tapping the club closes the small sheets.
@@ -398,10 +400,11 @@ export class UI {
   }
 
   // ---------- shop ----------
-  openShop(focusId) {
+  openShop(focusId, tab) {
     this.close('moves'); this.close('wardrobe');
     const focus = focusId && this.shopItems().find((it) => it.id === focusId);
     if (focus) this.shopTab = focus.cat;
+    if (tab) this.shopTab = tab;
     if (!this.shopTab) this.shopTab = 'gold';
     this.renderShop();
     this.open('shop');
@@ -409,9 +412,11 @@ export class UI {
   }
 
   setWallet(gold, snow) {
-    $('goldAmt').textContent = gold;
-    $('snowAmt').textContent = snow;
-    $('goldBadge').textContent = gold >= 10000 ? Math.floor(gold / 1000) + 'k' : gold;
+    const short = (n) => (n >= 100000 ? Math.floor(n / 1000) + 'k' : n.toLocaleString());
+    $('goldAmt').textContent = gold.toLocaleString();
+    $('snowAmt').textContent = snow.toLocaleString();
+    $('pillGold').textContent = short(gold);
+    $('pillSnow').textContent = short(snow);
   }
 
   renderShop() {
@@ -435,6 +440,21 @@ export class UI {
       b.addEventListener('click', () => { this.shopTab = t.id; this.renderShop(); });
       tabs.append(b);
     }
+    // Banner (shown on big screens)
+    const BANNERS = {
+      gold: { img: 'assets/gold.svg', t: 'Pirate Treasure', s: 'Gold buys characters, accessories and emotes. Paid with Telegram Stars.', j: '金貨' },
+      character: { ico: '🦸', t: 'New Characters', s: 'Stand out on the dance floor with a rare character.', j: 'キャラ' },
+      accessory: { ico: '👑', t: 'Accessories', s: 'Crowns, halos and more drops every season.', j: '装備' },
+      emote: { ico: '💖', t: 'Emotes', s: 'Hype the crowd. Everyone in the club sees your emote.', j: 'エモート' },
+    };
+    const bn = BANNERS[this.shopTab] || BANNERS.gold;
+    const banner = $('shopBanner');
+    banner.innerHTML = (bn.img ? `<img src="${bn.img}" alt="">` : `<span style="font-size:54px">${bn.ico}</span>`)
+      + '<div><div class="bt"></div><div class="bs"></div></div><div class="bj"></div>';
+    banner.querySelector('.bt').textContent = bn.t;
+    banner.querySelector('.bs').textContent = bn.s;
+    banner.querySelector('.bj').textContent = bn.j;
+
     const grid = $('shopGrid');
     grid.textContent = '';
     if (this.shopTab === 'gold') return this.renderPacks(grid, shop);

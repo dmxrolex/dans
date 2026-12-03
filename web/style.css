@@ -230,20 +230,42 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; }
 .take-off { margin-bottom: 8px; font-size: 12.5px; }
 
 /* ---------- shop (anime style) ---------- */
-#shopBtn { position: relative; padding: 0; }
-#shopBtn img { width: 30px; height: 30px; filter: drop-shadow(0 2px 0 #5c2c00); }
-#goldBadge {
-  position: absolute; bottom: -6px; left: 50%; transform: translateX(-50%);
-  font: 700 10px 'Pixelify Sans', Rubik, sans-serif; color: #fff; background: #1a0f2e;
-  border: 2px solid #ffcf3f; border-radius: 8px; padding: 0 5px; line-height: 13px; white-space: nowrap;
+#shopBtn { padding: 0; background: linear-gradient(135deg, #ffe066, #ff7ab8); border: 2.5px solid #120a24; box-shadow: 3px 3px 0 #120a24; }
+#shopBtn img { width: 30px; height: 30px; }
+
+/* ---------- coins pill (bottom-right) ---------- */
+#walletPill {
+  position: fixed; right: calc(var(--safe-right) + 12px); bottom: calc(var(--safe-bottom) + 12px);
+  display: flex; align-items: center; gap: 4px; height: 40px; padding: 0 5px 0 5px; border-radius: 20px;
+  background: rgba(18, 10, 36, 0.82); border: 2.5px solid #120a24; box-shadow: 3px 3px 0 #000, inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
 }
+#walletPill:active { transform: scale(0.95); }
+.wp { display: flex; align-items: center; gap: 4px; padding: 0 8px 0 2px; height: 30px; border-radius: 15px; }
+.wp.gold { background: linear-gradient(90deg, rgba(255, 207, 63, 0.25), transparent); }
+.wp.snow { background: linear-gradient(90deg, rgba(127, 220, 255, 0.22), transparent); }
+.wp img { width: 26px; height: 26px; }
+.wp b { font: 700 15px 'Pixelify Sans', Rubik, sans-serif; color: #fff; min-width: 14px; text-shadow: 1px 1px 0 #000; }
+.wp-plus {
+  width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
+  background: #ffcf3f; color: #3a1a00; font-weight: 900; border: 2px solid #120a24;
+}
+
+/* ---------- shop (anime style) ---------- */
 .shop {
-  position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column;
+  position: fixed; inset: 0; z-index: 20; display: flex;
+  transition: opacity 0.22s ease;
+}
+.shop.hidden { opacity: 0; pointer-events: none; }
+.shop.hidden .shop-panel { transform: scale(1.04); }
+.shop-panel {
+  position: relative; flex: 1; display: flex; flex-direction: column; overflow: hidden;
   padding: calc(var(--safe-top-full) + 8px) calc(var(--safe-right) + 12px) calc(var(--safe-bottom) + 8px) calc(var(--safe-left) + 12px);
   background: linear-gradient(160deg, #2a0f4f 0%, #14082c 55%, #3a0f3a 100%);
-  transition: opacity 0.22s ease, transform 0.22s ease;
+  transition: transform 0.22s ease;
 }
-.shop.hidden { opacity: 0; transform: scale(1.04); pointer-events: none; }
+.shop-body { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.shop-banner { display: none; }
 .shop-fx {
   position: absolute; inset: 0; pointer-events: none; opacity: 0.55;
   background:
@@ -283,7 +305,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; }
 .stab img, .stab .ico { width: 22px; height: 22px; font-size: 18px; line-height: 22px; text-align: center; }
 .stab.on { background: #fff; color: #1a0f2e; border-color: #120a24; box-shadow: 3px 3px 0 #ff3d7f; }
 .shop-grid {
-  position: relative; flex: 1; min-height: 0; overflow-y: auto; padding: 4px 2px 10px;
+  position: relative; flex: 1; min-height: 0; overflow-y: auto; padding: 12px 6px 10px;
   display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; align-content: start;
 }
 .scard {
@@ -408,4 +430,55 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; }
 
 @media (prefers-reduced-motion: reduce) {
   .logo { animation: none; }
+}
+
+/* ---------- shop on PC / big screens: centered window with a side menu ---------- */
+@media (min-width: 900px) and (min-height: 560px) {
+  .shop { align-items: center; justify-content: center; background: rgba(5, 2, 12, 0.62); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+  .shop-panel {
+    flex: none; width: min(1120px, 92vw); height: min(740px, 88vh); padding: 22px 26px 22px 0;
+    border: 4px solid #120a24; border-radius: 26px;
+    box-shadow: 10px 10px 0 #120a24, 0 0 0 2px rgba(255, 255, 255, 0.08) inset, 0 30px 80px rgba(0, 0, 0, 0.6);
+    display: grid; grid-template-columns: 230px 1fr; grid-template-rows: auto 1fr; column-gap: 24px;
+  }
+  .shop-head { grid-column: 1 / -1; padding-left: 26px; margin-bottom: 18px; }
+  .shop-title { font-size: 42px; }
+  .shop-title small { font-size: 13px; }
+  .cur { height: 42px; }
+  .cur img { width: 34px; height: 34px; }
+  .cur b { font-size: 19px; }
+  .shop-close { width: 44px; height: 44px; }
+  .shop-tabs {
+    grid-row: 2; flex-direction: column; gap: 10px; margin: 0; padding: 4px 0 0 26px; overflow: visible;
+  }
+  .stab { width: 100%; padding: 14px 16px; font-size: 17px; border-radius: 16px; gap: 12px; }
+  .stab img, .stab .ico { width: 30px; height: 30px; font-size: 24px; line-height: 30px; }
+  .stab:hover:not(.on) { background: rgba(255, 255, 255, 0.14); transform: skewX(-8deg) translateX(4px); }
+  .shop-body { grid-row: 2; }
+  .shop-banner {
+    display: flex; align-items: center; gap: 18px; min-height: 92px; padding: 14px 22px; margin: 0 6px 6px;
+    border-radius: 18px; border: 3px solid #120a24; box-shadow: 5px 5px 0 #120a24;
+    background:
+      repeating-linear-gradient(115deg, rgba(255, 255, 255, 0.08) 0 2px, transparent 2px 14px),
+      linear-gradient(110deg, #ff3d7f, #7c4dff 60%, #00c8ff);
+    color: #fff; overflow: hidden;
+  }
+  .shop-banner img { width: 64px; height: 64px; filter: drop-shadow(3px 3px 0 #120a24); }
+  .shop-banner .bt { font: 700 26px 'Pixelify Sans', Rubik, sans-serif; text-shadow: 3px 3px 0 #120a24; }
+  .shop-banner .bs { font-size: 14px; opacity: 0.95; margin-top: 4px; }
+  .shop-banner .bj { margin-left: auto; font: 700 44px Rubik, sans-serif; opacity: 0.22; letter-spacing: 4px; }
+  .shop-grid { grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 18px; padding: 14px 6px 14px; }
+  .scard { padding: 14px 14px 14px; gap: 8px; transition: transform 0.15s ease, box-shadow 0.15s ease; }
+  .scard:hover { transform: translate(-2px, -4px) rotate(-0.6deg); box-shadow: 7px 9px 0 #120a24; }
+  .scard .art { height: 128px; }
+  .scard canvas { width: 120px; height: 120px; }
+  .scard .nm { font-size: 18px; }
+  .scard .amt { font-size: 32px; }
+  .coins { transform: scale(1.35); transform-origin: center; }
+  .emote-art { font-size: 60px; }
+  .pbtn { padding: 11px 8px; font-size: 17px; cursor: pointer; }
+  .pbtn:hover { filter: brightness(1.08); }
+  #walletPill { height: 46px; }
+  .wp img { width: 30px; height: 30px; }
+  .wp b { font-size: 17px; }
 }

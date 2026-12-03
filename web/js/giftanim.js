@@ -116,7 +116,6 @@ async function loadThumb(g) {
   });
 }
 
-const hex = (n) => '#' + (n >>> 0 & 0xffffff).toString(16).padStart(6, '0');
 
 class GiftRenderer {
   constructor(g) {
@@ -154,23 +153,15 @@ class GiftRenderer {
     }
   }
 
-  // Backdrop (collectible colours) + animation frame, or the still picture,
-  // or a loading ring. Never a stand-in emoji.
+  // Animation frame, or the still picture, or a loading ring. Never a stand-in emoji.
   compose() {
     const c = this.ctx;
     c.clearRect(0, 0, SIZE, SIZE);
-    if (this.g.c) {
-      const gr = c.createRadialGradient(SIZE / 2, SIZE / 2, 4, SIZE / 2, SIZE / 2, SIZE * 0.48);
-      gr.addColorStop(0, hex(this.g.c[0]));
-      gr.addColorStop(1, hex(this.g.c[1]));
-      c.fillStyle = gr;
-      c.beginPath(); c.arc(SIZE / 2, SIZE / 2, SIZE * 0.47, 0, Math.PI * 2); c.fill();
-      c.strokeStyle = 'rgba(255,255,255,0.55)'; c.lineWidth = 4; c.stroke();
-    }
+    // Just the gift itself: no backdrop disc or frame.
     if (this.anim) {
       c.drawImage(this.lc, 0, 0);
     } else if (this.thumb) {
-      c.drawImage(this.thumb, SIZE * 0.06, SIZE * 0.06, SIZE * 0.88, SIZE * 0.88);
+      c.drawImage(this.thumb, 0, 0, SIZE, SIZE);
     } else if (!this.failed) {
       const a = (performance.now() / 300) % (Math.PI * 2);
       c.strokeStyle = 'rgba(255,255,255,0.8)'; c.lineWidth = 8; c.lineCap = 'round';

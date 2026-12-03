@@ -22,7 +22,7 @@
   </header>
 
   <div id="leftBar">
-    <button class="round" id="shopBtn" aria-label="Shop"><img src="assets/gold.svg" alt=""><span id="goldBadge">0</span></button>
+    <button class="round" id="shopBtn" aria-label="Shop"><img src="assets/shop.svg" alt=""></button>
     <button class="round" id="wardrobeBtn" aria-label="Your look">👕</button>
   </div>
   <div id="rightTop">
@@ -39,6 +39,11 @@
   <div id="feed" aria-live="polite"></div>
 
   <button id="chatBtn" aria-label="Chat">💬</button>
+  <button id="walletPill" aria-label="Your coins: open the shop">
+    <span class="wp gold"><img src="assets/gold.svg" alt="Gold"><b id="pillGold">0</b></span>
+    <span class="wp snow"><img src="assets/snow.svg" alt="Snow"><b id="pillSnow">0</b></span>
+    <span class="wp-plus">+</span>
+  </button>
   <form id="chatbar" class="hidden" autocomplete="off">
     <input id="chatInput" maxlength="140" placeholder="Say something…" enterkeyhint="send">
   </form>
@@ -65,17 +70,22 @@
   </div>
 
   <div id="shop" class="shop hidden" role="dialog" aria-label="Shop">
-    <div class="shop-fx" aria-hidden="true"></div>
-    <header class="shop-head">
-      <div class="shop-title">SHOP<small>ショップ</small></div>
-      <div class="wallet">
-        <div class="cur gold"><img src="assets/gold.svg" alt="Gold"><b id="goldAmt">0</b><button class="cur-plus" id="goldPlus" aria-label="Get gold">+</button></div>
-        <div class="cur snow"><img src="assets/snow.svg" alt="Snow"><b id="snowAmt">0</b></div>
-      </div>
-      <button class="shop-close" id="shopClose" aria-label="Close">✕</button>
-    </header>
-    <nav class="shop-tabs" id="shopTabs"></nav>
-    <main class="shop-grid" id="shopGrid"></main>
+    <div class="shop-panel">
+      <div class="shop-fx" aria-hidden="true"></div>
+      <header class="shop-head">
+        <div class="shop-title">SHOP<small>ショップ</small></div>
+        <div class="wallet">
+          <div class="cur gold"><img src="assets/gold.svg" alt="Gold"><b id="goldAmt">0</b><button class="cur-plus" id="goldPlus" aria-label="Get gold">+</button></div>
+          <div class="cur snow"><img src="assets/snow.svg" alt="Snow"><b id="snowAmt">0</b></div>
+        </div>
+        <button class="shop-close" id="shopClose" aria-label="Close">✕</button>
+      </header>
+      <nav class="shop-tabs" id="shopTabs"></nav>
+      <section class="shop-body">
+        <div class="shop-banner" id="shopBanner"></div>
+        <main class="shop-grid" id="shopGrid"></main>
+      </section>
+    </div>
   </div>
 
   <div id="enter">

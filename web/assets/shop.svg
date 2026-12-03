@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- Anime-style shop icon: shopping bag with a star sparkle -->
+  <defs>
+    <linearGradient id="bag" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ff86c8"/><stop offset="1" stop-color="#e0195d"/>
+    </linearGradient>
+  </defs>
+  <path d="M44 44V34a20 20 0 0 1 40 0v10" fill="none" stroke="#2a0f2a" stroke-width="12" stroke-linecap="round"/>
+  <path d="M44 44V34a20 20 0 0 1 40 0v10" fill="none" stroke="#ffd84a" stroke-width="6" stroke-linecap="round"/>
+  <path d="M22 44h84l-7 66a8 8 0 0 1-8 7H37a8 8 0 0 1-8-7z" fill="url(#bag)" stroke="#2a0f2a" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M32 52h10l-4 52" stroke="#ffffff" stroke-width="5" stroke-linecap="round" opacity="0.55" fill="none"/>
+  <path d="M64 62l6 12 13 2-9 9 2 13-12-6-12 6 2-13-9-9 13-2z" fill="#fff36b" stroke="#2a0f2a" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M104 14l3 8 8 3-8 3-3 8-3-8-8-3 8-3z" fill="#ffffff"/>
+</svg>
