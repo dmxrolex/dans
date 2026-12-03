@@ -1,4 +1,4 @@
-// POST /api/giftfile { fileId, fileUid } -> { data: base64 .tgs }
+// POST /api/giftfile { fileId, fileUid } -> { data: base64 }  (.tgs animation or .webp thumbnail)
 // Only serves stickers of gifts the caller owns or that someone in the club is wearing,
 // so this can't be used to download arbitrary Telegram files.
 import { db, EndpointError } from 'sdk';
@@ -16,10 +16,17 @@ export default async function (input, ctx) {
   const cached = await db.get(sql`SELECT data FROM gift_files WHERE file_uid = ${fileUid}`);
   if (cached) return { data: cached.data };
 
-  const worn = await db.get(sql`SELECT 1 AS ok FROM players WHERE gift LIKE ${'%"f":"' + fileId + '"%'} LIMIT 1`);
+  // Animation (f) or its still thumbnail (h) of a gift someone is wearing, or one the caller owns.
+  const worn = await db.get(sql`
+    SELECT 1 AS ok FROM players
+    WHERE gift LIKE ${'%"f":"' + fileId + '"%'} OR gift LIKE ${'%"h":"' + fileId + '"%'} LIMIT 1
+  `);
   let allowed = !!worn;
   if (!allowed) {
-    try { allowed = (await userGifts(user.id)).some((g) => g.fileId === fileId && g.fileUid === fileUid); } catch { allowed = false; }
+    try {
+      allowed = (await userGifts(user.id)).some((g) => (g.fileId === fileId && g.fileUid === fileUid)
+        || (g.thumbId === fileId && g.thumbUid === fileUid));
+    } catch { allowed = false; }
   }
   if (!allowed) throw new EndpointError('Not your gift', { code: 'NOT_ALLOWED' });
   const data = await stickerBase64(fileId, fileUid);

@@ -69,3 +69,12 @@ export const payments = table('payments', {
 }, (t) => ({
   payerIdx: index('idx_payments_tg').on(t.tgId),
 }));
+
+// Client error reports from real phones (debugging aid; trimmed to the last 300).
+export const clientErrors = table('client_errors', {
+  id:   integer('id').primaryKey({ autoIncrement: true }),
+  tgId: integer('tg_id').notNull(),
+  msg:  text('msg').notNull(),
+  ua:   text('ua').notNull().default(''),
+  ts:   integer('ts').notNull(),
+});

@@ -45,6 +45,14 @@ export default async function (input, ctx) {
   // checked against the player's real profile gifts.
   let gift = me.gift || '';
   if (gift.includes('"k":"r:')) gift = ''; // regular gifts can no longer be worn
+  if (gift && !gift.includes('"h":') && input.gift === undefined) {
+    // Gift worn before thumbnails existed: refresh it once from Telegram.
+    try {
+      const k = JSON.parse(gift).k;
+      const g = (await userGifts(user.id)).find((x) => x.key === k);
+      gift = g ? wornGift(g) : '';
+    } catch { /* keep as is */ }
+  }
   let giftRejected = false;
   if (typeof input.gift === 'string' && input.gift.length <= 200) {
     if (input.gift === '') gift = '';

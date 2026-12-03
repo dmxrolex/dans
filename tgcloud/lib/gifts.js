@@ -32,6 +32,7 @@ function normalize(og) {
       rarity: u.model.rarity || rarityFromPerMille(u.model.rarity_per_mille),
       fileId: s.file_id, fileUid: s.file_unique_id, animated: !!s.is_animated,
       thumbId: s.thumbnail ? s.thumbnail.file_id : null,
+      thumbUid: s.thumbnail ? s.thumbnail.file_unique_id : null,
       emoji: s.emoji || '🎁',
       colors: c.center_color != null ? [c.center_color, c.edge_color, c.symbol_color, c.text_color] : null,
     };
@@ -84,7 +85,7 @@ export async function userGifts(userId) {
 
 // Compact form stored on the player and sent to everyone in the room.
 export function wornGift(g) {
-  return JSON.stringify({ k: g.key, t: g.title, n: g.number, r: g.rarity, f: g.fileId, u: g.fileUid, e: g.emoji, c: g.colors });
+  return JSON.stringify({ k: g.key, t: g.title, n: g.number, r: g.rarity, f: g.fileId, u: g.fileUid, h: g.thumbId, hu: g.thumbUid, e: g.emoji, c: g.colors });
 }
 
 // ---- sticker files ----
