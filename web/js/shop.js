@@ -17,13 +17,6 @@ const SECTIONS = [
   { id: 'accessory', name: 'Accessories', ic: 'acc' },
   { id: 'emote', name: 'Emotes', ic: 'emote' },
 ];
-const MIRA_LINES = [
-  'Ahoy, captain! Fresh loot today ♡',
-  'Gold makes the dance floor sparkle~',
-  'That one would look so cute on you!',
-  'Treasure first, dancing after! ☆',
-  'Psst… check the Daily Pick!',
-];
 const COIN_STACKS = [
   [[30, 26]],
   [[14, 34], [46, 34], [30, 10]],
@@ -38,8 +31,11 @@ export class ShopUI {
     this.el = $('shop');
     this.el.innerHTML = `
       <div class="bs-bg" aria-hidden="true"></div>
-      <img class="mira" src="assets/mascot.svg" alt="" data-sfx="select">
-      <div class="mira-say" id="miraSay"></div>
+      <div class="mira" data-sfx="select">
+        <div class="mira-glow" aria-hidden="true"></div>
+        <div class="mira-fig"><img src="assets/mascot.svg" alt="Captain Mira"></div>
+        <div class="mira-tag"><b>CAPTAIN MIRA</b><span>☠ PIRATE</span></div>
+      </div>
       <header class="bs-head">
         <div class="bs-title" data-sfx="shop">SHOP</div>
         <div class="bs-wallet">
@@ -54,7 +50,6 @@ export class ShopUI {
     $('shopClose').addEventListener('click', () => this.close());
     $('goldPlus').addEventListener('click', () => this.scrollTo('gold'));
     this.el.addEventListener('click', (e) => { if (e.target === this.el) this.close(); });
-    this.el.querySelector('.mira').addEventListener('click', () => this.say());
     $('shopTrack').addEventListener('scroll', () => this.syncChips(), { passive: true });
     this.timer = setInterval(() => this.tickTimer(), 1000);
   }
@@ -66,7 +61,6 @@ export class ShopUI {
     this.el.classList.remove('hidden');
     this.el.classList.remove('opening'); void this.el.offsetWidth; this.el.classList.add('opening');
     play('shop');
-    this.say();
     requestAnimationFrame(() => this.scrollTo(tab || 'featured', true));
     this.h.onShopOpen();
   }
@@ -76,12 +70,6 @@ export class ShopUI {
     play('close');
     this.el.classList.add('hidden');
     $('shopConfirm').classList.add('hidden');
-  }
-
-  say(line) {
-    const el = $('miraSay');
-    el.textContent = line || MIRA_LINES[Math.floor(Math.random() * MIRA_LINES.length)];
-    el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
   }
 
   setWallet(gold, snow) {
@@ -263,9 +251,9 @@ export class ShopUI {
     box.querySelector('.go').addEventListener('click', async () => {
       box.classList.add('hidden');
       if (pack) return this.h.onBuyGold(pack);
-      if (short) { play('error'); this.say('Not enough gold, captain! Grab some here ↓'); return this.scrollTo('gold'); }
+      if (short) { play('error'); this.ui.toast('Not enough gold, grab some here 🪙'); return this.scrollTo('gold'); }
       const ok = await this.h.onSpend(item);
-      if (ok) { play('buy'); this.say('Yay! It suits you ♡'); this.render(); }
+      if (ok) { play('buy'); this.render(); }
     });
   }
 }

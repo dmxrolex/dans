@@ -57,7 +57,8 @@ appears on their character, so every viewer becomes part of the show.
    and hard shadows, spinning rays, staggered pop-in, jelly press on every tap, synthesized
    UI sounds (`web/js/sfx.js`: one unified tap + unique sounds per button, set with
    `data-sfx`), icon set `web/assets/icons.svg`, mascot **Captain Mira** (`web/assets/mascot.svg`,
-   original anime pirate girl, shop background only).
+   original anime pirate girl, designed full-body; shown in the shop with a "CAPTAIN MIRA · PIRATE"
+   nameplate, no dialogue; hidden on phones in landscape to keep space for cards).
 
 ## 4. Current state (what exists now)
 
@@ -177,6 +178,7 @@ Telegram client ──Mini App (web/)──► Telegram.WebApp.Serverless.call('
 | 2026-12-02 | v0.3: bots (tagged), Stars shop, no player walking, move dock, chat bubble, camera views, punchier visuals/music. |
 | 2026-12-02 | Popular songs / NCS refused for licensing reasons → CC BY dance tracks (Kevin MacLeod) + beat analysis driving auto camera, shakes and auto-dance. |
 | 2026-12-03 | Added this PROJECT.md as the handover guide for future sessions. |
+| 2026-12-03 | v0.7.1: Mira redesigned full-body (coat, cutlass, boots), nameplate instead of lines; PC shop cards fill the height under the tabs. |
 | 2026-12-03 | v0.7: Brawl-style shop, new icon inventory, settings, Lilita One font, UI sounds + jelly taps, icon set, mascot Captain Mira. |
 | 2026-12-03 | v0.6.1: PC shop layout, coins pill bottom-right, anime shop icon; worn gifts shown without backdrop/frame; gift loading fixed for all phones (fflate + real thumbnail fallback + error reports). |
 | 2026-12-03 | v0.6: anime-styling rule for all UI; two currencies (Gold for Stars, Snow free); shop rebuilt (gold packs, characters, accessories, emotes); items now cost gold; emotes; DJ booth monitors on stands. |

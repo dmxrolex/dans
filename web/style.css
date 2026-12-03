@@ -424,16 +424,21 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; }
   background-size: 160px 160px, 100% 100%, 100% 100%;
   animation: stripes 6s linear infinite;
 }
-.mira {
-  position: absolute; left: calc(var(--safe-left) + 4px); bottom: -10px; height: 62%; max-height: 330px; z-index: 0;
-  filter: drop-shadow(6px 6px 0 rgba(18, 10, 36, 0.6)); animation: bob 3s ease-in-out infinite; pointer-events: auto; cursor: pointer;
+/* Captain Mira: full-body mascot in her own spotlight; screens show as much as fits */
+.mira { position: absolute; left: calc(var(--safe-left) + 6px); bottom: 0; z-index: 0; width: 26vw; max-width: 300px; height: 70%; cursor: pointer; }
+.mira-glow {
+  position: absolute; left: 50%; bottom: 6%; width: 120%; aspect-ratio: 1; transform: translateX(-50%);
+  background: radial-gradient(circle, rgba(255, 215, 120, 0.55), rgba(255, 61, 127, 0.25) 45%, transparent 70%);
 }
-.mira-say {
-  position: absolute; left: calc(var(--safe-left) + 12px); bottom: calc(min(62%, 330px) - 10px); z-index: 2; max-width: 190px;
-  background: #fff; color: var(--ink); font: 15px var(--game); padding: 8px 12px; border-radius: 14px; border: 3px solid var(--ink); box-shadow: 3px 3px 0 var(--ink);
+.mira-fig { position: absolute; inset: 0; overflow: hidden; }
+.mira-fig img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; filter: drop-shadow(6px 6px 0 rgba(18, 10, 36, 0.55)); animation: bob 3s ease-in-out infinite; }
+.mira-tag {
+  position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%) rotate(-3deg); z-index: 2; white-space: nowrap;
+  display: flex; align-items: center; gap: 6px; padding: 5px 6px 5px 12px; border-radius: 12px;
+  background: var(--ink); border: 3px solid #ffcf3f; box-shadow: 0 4px 0 rgba(0, 0, 0, 0.5);
 }
-.mira-say.pop { animation: say 0.35s var(--pop); }
-.mira-say::after { content: ''; position: absolute; left: 30px; bottom: -12px; border: 8px solid transparent; border-top-color: var(--ink); }
+.mira-tag b { font: 17px var(--game); color: #fff; letter-spacing: 0.5px; }
+.mira-tag span { font: 13px var(--game); color: var(--ink); background: #ffcf3f; padding: 2px 8px; border-radius: 8px; }
 .bs-head { position: relative; z-index: 3; display: flex; align-items: center; gap: 12px; padding: 0 calc(var(--safe-right) + 14px) 0 calc(var(--safe-left) + 16px); }
 .bs-title {
   font: 40px/1 var(--game); color: #fff; letter-spacing: 1px; transform: rotate(-3deg);
@@ -622,8 +627,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; }
   .bc-price { height: 38px; font-size: 19px; }
   .bc-art { min-height: 70px; }
   .bc .coins { transform: scale(0.8); }
-  .mira { height: 46%; left: auto; bottom: -4%; right: calc(var(--safe-right) - 8px); z-index: 2; pointer-events: none; }
-  .mira-say { display: none; }
+  .mira { display: none; } /* phones: the cards need the space */
   .inv-tab { width: 42px; height: 42px; padding: 5px; }
   .inv-label { font-size: 17px; margin-bottom: 4px; }
   .inv-tiles { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 9px; }
@@ -637,12 +641,22 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; }
   .bc-art { min-height: 150px; }
   .bc:hover { transform: translateY(-6px) rotate(-1deg); box-shadow: 0 12px 0 var(--ink); transition: transform 0.2s var(--pop), box-shadow 0.2s; }
   .bc-price { cursor: pointer; } .bc-price:hover { filter: brightness(1.1); }
-  .mira { height: 72%; max-height: 560px; left: 10px; }
-  .mira-say { left: 30px; }
-  .bs-track { margin-left: min(340px, 26vw); padding-left: 10px; align-items: center; }
-  .bs-sec { justify-content: center; }
-  .bs-cards { grid-template-rows: none; }
-  .bc { height: min(470px, 62vh); }
+  .shop { padding-top: calc(var(--safe-top-full) + 18px); }
+  .bs-head, .bs-chips { padding-left: calc(min(340px, 25vw) + 24px); }
+  .bs-title { font-size: 52px; }
+  .mira { left: 16px; top: 18px; bottom: 0; height: auto; width: min(320px, 24vw); max-width: none; }
+  .mira-glow { bottom: 8%; }
+  .mira-fig { top: 20px; bottom: 60px; }
+  .mira-tag { bottom: 18px; }
+  .mira-tag b { font-size: 20px; }
+  .bs-track { margin-left: min(340px, 25vw); padding: 26px 32px 24px 24px; align-items: flex-start; gap: 34px; }
+  .bs-cards { grid-template-rows: none; gap: 18px; }
+  .bc { height: clamp(420px, calc(100vh - 300px), 640px); }
+  .bc.featured { width: clamp(260px, 18vw, 320px); }
+  .bc-art canvas { transform: scale(1.15); }
+  .bc .coins { transform: scale(1.25); }
+  .emote-art { font-size: 84px; }
+  .bs-h { font-size: 26px; }
   .inv { padding: 4vh 5vw; }
   .inv-tiles { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
   .tile { cursor: pointer; } .tile:hover { transform: translateY(-3px); }
