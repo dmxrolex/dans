@@ -6,6 +6,7 @@ import { Stage3D } from './stage3d.js';
 import { UI } from './ui.js';
 import { lookToString, randomLook, loadPacks, parseLook } from './sprites.js';
 import { makeBots, botMove, autoMove, botChatAt, BOT_CHAT_SLOT_MS } from './bots.js';
+import { parseWorn, fetchMyGifts, giftTitle } from './giftanim.js';
 
 const SYNC_MS = 1500;
 // Dev only: ?shift=<ms> moves the visuals along the set timeline (for testing drops).
@@ -33,6 +34,8 @@ const state = {
   firstSync: true,
   pendingMsg: null,
   pendingLook: null,
+  pendingGift: undefined, // gift key to wear ('' = take off), undefined = no change
+  myGifts: null,          // my Telegram gifts (null = not loaded yet)
   count: 0,
   spotlight: null,
   spotQueue: [],
@@ -169,21 +172,26 @@ async function doSync() {
   };
   const msg = state.pendingMsg;
   const look = state.pendingLook;
+  const gift = state.pendingGift;
   if (msg) input.msg = msg;
   if (look) input.look = look;
+  if (gift !== undefined) input.gift = gift;
   state.pendingMsg = null;
   state.pendingLook = null;
+  state.pendingGift = undefined;
 
   try {
     const r = await timedCall(clock, 'sync', input);
     applySync(r);
     if (r.slow) ui.toast('Easy there, one message every 1.5 seconds 🙂');
     if (r.lookRejected) ui.toast('Unlock that item in the shop first 🛍️');
+    if (r.giftRejected) ui.toast("Couldn't verify that gift on your profile");
     failures = 0;
   } catch (e) {
     failures++;
     if (msg) ui.toast('Message not sent, connection problem');
     if (look && !state.pendingLook) state.pendingLook = look;
+    if (gift !== undefined && state.pendingGift === undefined) state.pendingGift = gift;
     if (e && e.parameters && e.parameters.code === 'NOT_JOINED') rejoin();
     else if (failures === 2) ui.toast('Reconnecting…');
   } finally {
@@ -196,7 +204,7 @@ async function doSync() {
 
 function applySync(r) {
   const seen = new Set();
-  for (const [id, name, look, x, y, move] of r.p) {
+  for (const [id, name, look, x, y, move, giftJson] of r.p) {
     seen.add(id);
     let a = state.avatars.get(id);
     if (!a) {
@@ -209,8 +217,10 @@ function applySync(r) {
     if (id !== state.me.id) {
       a.look = look;
       a.tx = x; a.ty = y; a.move = move;
-    } else if (r.lookRejected) {
-      a.look = look; // the server kept the old look
+      a.gift = parseWorn(giftJson);
+    } else {
+      if (r.lookRejected) a.look = look; // the server kept the old look
+      if (state.pendingGift === undefined && !syncing2()) a.gift = parseWorn(giftJson);
     }
   }
   for (const a of state.avatars.values()) {
@@ -228,6 +238,17 @@ function applySync(r) {
     if (a) say(a, text);
   }
   state.firstSync = false;
+}
+
+// true while a gift change is still on its way to the server
+function syncing2() { return state.pendingGift !== undefined; }
+
+async function loadGifts() {
+  try {
+    const r = await fetchMyGifts();
+    state.myGifts = r.gifts;
+  } catch { state.myGifts = []; }
+  return state.myGifts;
 }
 
 async function rejoin() {
@@ -308,6 +329,17 @@ const ui = new UI({
   onCamera(mode) { state.camMode = mode; state.zoom = 1; },
   onAutoDance(on) { state.autoDance = on; },
   getShop: () => state.shop,
+  getGifts: () => state.myGifts,
+  loadGifts: () => loadGifts(),
+  getWornGift: () => (state.me ? state.me.gift || null : null),
+  onWearGift(g) {
+    if (!state.me) return;
+    state.me.gift = g;
+    state.pendingGift = g ? g.k : '';
+    syncSoon();
+    if (g) { ui.toast(`Wearing ${giftTitle(g)} 🎁`); haptic('medium'); }
+    else ui.toast('Back to your pixel character');
+  },
   getLook: () => (state.me ? state.me.look : lookToString(randomLook())),
   getMove: () => state.move,
   getTimeline: () => timeline(clock.now()),
@@ -374,6 +406,7 @@ ui.onEnter(async () => {
     } catch { /* storage blocked */ }
     state.move = move;
     state.me = makeAvatar(m.id, m.name, m.look, m.x, m.y, move, { isMe: true });
+    loadGifts(); // so "My Gifts" is ready when the wardrobe opens
     state.avatars.set(m.id, state.me);
     ui.setMove(move);
     ui.hideEnter();

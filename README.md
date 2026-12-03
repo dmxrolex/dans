@@ -23,6 +23,7 @@ v0.2 follows the reference clips: a 3D club with a pixel-art crowd.
 | Music | **Licensed files** listed in `web/music/tracks.json` play as one synced set. If the list is empty, 4 built-in 8-bit style tracks synthesized in the browser |
 | Sync | Every phone derives the current track/beat from server time: same song position, same drop, same dance moves |
 | Dancing | 8 moves locked to the beat; tap the floor to walk |
+| Telegram gifts | 👕 → 🎁 My Gifts: wear any gift from your Telegram profile as your character (animated, with rarity badge). Server checks ownership |
 | Phones | **Landscape only.** In Telegram (Bot API 8.0+) the app goes fullscreen and locks to landscape; holding the phone upright shows a "turn your phone sideways" screen |
 | Sprite packs | `web/avatars/packs.json` can add character sheets in the **Stream Avatars layout** (rows idle, run, sit, stand, jump, + a dance row), but only art you have rights to |
 

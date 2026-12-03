@@ -4,6 +4,9 @@
 import {
   LOOK_PARTS, MOVES, drawPreview, poseFrame, parseLook, randomLook, lookToString, toneColors, GENERATED_SPECIES,
 } from './sprites.js';
+import { giftRenderer, tickGifts, rarityOf, toWorn, giftTitle } from './giftanim.js';
+
+const GIFTS_TAB = -1;
 
 const $ = (id) => document.getElementById(id);
 const CAM_MODES = [
@@ -106,6 +109,8 @@ export class UI {
     $('saveLookBtn').addEventListener('click', () => {
       const locked = this.lockedParts(this.draftLook);
       if (locked.length) { this.close('wardrobe'); this.openShop(locked[0].id); return; }
+      // Saving a pixel look also takes off a worn gift.
+      if (this.h.getWornGift()) this.h.onWearGift(null);
       this.h.onSaveLook(lookToString(this.draftLook));
       this.close('wardrobe');
     });
@@ -236,6 +241,12 @@ export class UI {
     this.close('moves'); this.close('shop');
     this.draftLook = parseLook(this.h.getLook());
     if (this.draftLook[0] >= GENERATED_SPECIES) this.draftLook[0] %= GENERATED_SPECIES;
+    const g = this.h.getGifts();
+    if (g === null) {
+      this.tab = GIFTS_TAB;
+      this.h.loadGifts().then(() => { if (!$('wardrobe').classList.contains('hidden')) { if (!this.hasGifts() && this.tab === GIFTS_TAB) this.tab = 0; this.renderTabs(); this.renderOptions(); } });
+    } else if (this.hasGifts()) this.tab = GIFTS_TAB;
+    else if (this.tab === GIFTS_TAB) this.tab = 0;
     this.renderTabs();
     this.renderOptions();
     this.open('wardrobe');
@@ -245,19 +256,48 @@ export class UI {
     const c = cv.getContext('2d');
     const loop = () => {
       const tl = this.h.getTimeline();
+      const now = performance.now();
       c.setTransform(1, 0, 0, 1, 0, 0);
       c.clearRect(0, 0, cv.width, cv.height);
-      const pf = poseFrame(this.h.getMove(), tl.beatF, Math.max(0.5, tl.energy), false, 0);
-      drawPreview(c, lookToString(this.draftLook), pf.anim, pf.i, cv.width / 2, cv.height - 4 * dpr - pf.dy * 60 * dpr, 128 * dpr);
+      const worn = this.tab === GIFTS_TAB ? this.h.getWornGift() : null;
+      if (worn) {
+        const r = giftRenderer(worn);
+        const bob = Math.abs(Math.sin(tl.beatF * Math.PI)) * 6 * dpr;
+        c.drawImage(r.canvas, 8 * dpr, 8 * dpr - bob, cv.width - 16 * dpr, cv.height - 16 * dpr);
+      } else {
+        const pf = poseFrame(this.h.getMove(), tl.beatF, Math.max(0.5, tl.energy), false, 0);
+        drawPreview(c, lookToString(this.draftLook), pf.anim, pf.i, cv.width / 2, cv.height - 4 * dpr - pf.dy * 60 * dpr, 128 * dpr);
+      }
+      // animate the gift cards that are on screen
+      for (const card of this.giftCards || []) {
+        const r = giftRenderer(card.g);
+        if (card.v !== r.version) {
+          card.ctx.clearRect(0, 0, card.cv.width, card.cv.height);
+          card.ctx.drawImage(r.canvas, 0, 0, card.cv.width, card.cv.height);
+          card.v = r.version;
+        }
+      }
+      tickGifts(now);
       this.previewRaf = requestAnimationFrame(loop);
     };
     cancelAnimationFrame(this.previewRaf);
     loop();
   }
 
+  hasGifts() { const g = this.h.getGifts(); return !!(g && g.length); }
+
   renderTabs() {
     const tabs = $('tabs');
     tabs.textContent = '';
+    const g = this.h.getGifts();
+    if (g === null || g.length) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'tab gifts-tab' + (this.tab === GIFTS_TAB ? ' on' : '');
+      b.textContent = g === null ? '🎁 My Gifts…' : `🎁 My Gifts (${g.length})`;
+      b.addEventListener('click', () => { this.tab = GIFTS_TAB; this.renderTabs(); this.renderOptions(); });
+      tabs.append(b);
+    }
     LOOK_PARTS.forEach((part, i) => {
       const b = document.createElement('button');
       b.type = 'button';
@@ -268,9 +308,60 @@ export class UI {
     });
   }
 
+  renderGifts(box) {
+    box.textContent = '';
+    this.giftCards = [];
+    const gifts = this.h.getGifts();
+    if (gifts === null) { box.textContent = 'Loading your Telegram gifts…'; return; }
+    if (!gifts.length) { box.textContent = 'No gifts on your Telegram profile yet.'; return; }
+    const worn = this.h.getWornGift();
+    if (worn) {
+      const off = document.createElement('button');
+      off.type = 'button';
+      off.className = 'ghost wide take-off';
+      off.textContent = '👕 Take off gift (back to pixel character)';
+      off.addEventListener('click', () => { this.h.onWearGift(null); this.renderOptions(); });
+      box.append(off);
+    }
+    const grid = document.createElement('div');
+    grid.className = 'gift-grid';
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    for (const g of gifts) {
+      const w = toWorn(g);
+      const rar = rarityOf(g.rarity);
+      const card = document.createElement('div');
+      card.className = 'gcard' + (worn && worn.k === g.key ? ' on' : '');
+      card.style.setProperty('--rar', rar.color);
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = 72 * dpr;
+      const badge = document.createElement('span');
+      badge.className = 'rarity';
+      badge.textContent = rar.label;
+      const title = document.createElement('div');
+      title.className = 'gtitle';
+      title.textContent = giftTitle(w);
+      const meta = document.createElement('div');
+      meta.className = 'gmeta';
+      meta.textContent = g.count > 1 ? `×${g.count}` : g.kind === 'unique' ? (g.model || 'Collectible') : `${g.stars} ⭐`;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      const wearing = worn && worn.k === g.key;
+      btn.className = wearing ? 'equipped' : 'equip';
+      btn.textContent = wearing ? 'Wearing ✓' : 'Wear';
+      btn.addEventListener('click', () => { if (!wearing) { this.h.onWearGift(w); this.close('wardrobe'); } });
+      card.append(badge, cv, title, meta, btn);
+      grid.append(card);
+      this.giftCards.push({ g: w, cv, ctx: cv.getContext('2d'), v: -1 });
+    }
+    box.append(grid);
+  }
+
   renderOptions() {
     const box = $('options');
     box.textContent = '';
+    this.giftCards = [];
+    if (this.tab === GIFTS_TAB) { this.renderGifts(box); $('saveLookBtn').parentElement.style.display = 'none'; return; }
+    $('saveLookBtn').parentElement.style.display = '';
     const part = LOOK_PARTS[this.tab];
     const colors = part.colors || (part.toneColors ? toneColors(this.draftLook[0]) : null);
     if (colors) {

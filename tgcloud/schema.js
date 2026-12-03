@@ -12,6 +12,7 @@ export const players = table('players', {
   lastSeen: integer('last_seen').notNull().default(0),
   lastChat: integer('last_chat').notNull().default(0),
   created:  integer('created').notNull().default(0),
+  gift:     text('gift').notNull().default(''), // worn Telegram gift (JSON) or ''
 }, (t) => ({
   roomSeenIdx: index('idx_players_room_seen').on(t.room, t.lastSeen),
 }));
@@ -40,3 +41,10 @@ export const owned = table('owned', {
 }, (t) => ({
   ownerIdx: index('idx_owned_tg').on(t.tgId),
 }));
+
+// Cache of gift sticker files (.tgs, base64) so Telegram is asked once per file.
+export const giftFiles = table('gift_files', {
+  fileUid: text('file_uid').primaryKey(),
+  data:    text('data').notNull(),
+  ts:      integer('ts').notNull(),
+});

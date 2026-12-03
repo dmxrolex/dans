@@ -6,7 +6,7 @@
 > changes, **update this file in the same commit** and add a line to the
 > [Decision log](#9-decision-log).
 
-Last updated: 2026-12-03 (v0.4 venue) · Working title: **Club Neon** (repo: `dmxrolex/dans`)
+Last updated: 2026-12-03 (v0.5 wear your Telegram gifts) · Working title: **Club Neon** (repo: `dmxrolex/dans`)
 
 ---
 
@@ -66,6 +66,7 @@ Production will be a different bot later.
 | Camera | 🎬 **Auto director** (default: cuts by section/phrase: wide on drops, push-in on builds, DJ/top on breaks), plus Stage / Close-up / From above; pinch & wheel zoom |
 | Music | Shared playlist synced by server time. Currently **6 CC BY 4.0 tracks by Kevin MacLeod** (credited in-app). `dev/analyze-tracks.mjs` detects BPM, beat offset, per-bar energy and sections → `web/music/tracks.json`. Fallback: built-in synthesized 8-bit/EDM tracks |
 | Beat FX | Screen shake + white flashes on drops, live bass-hit detection from the analyser, haptics |
+| Telegram gifts | **Wear your real gifts as your character.** On entering, the app reads the player's profile gifts (`getUserGifts`, `tgcloud/lib/gifts.js`). Wardrobe (👕) opens on **🎁 My Gifts**: animated cards with title (+ #number), rarity badge (LEGENDARY/EPIC/LIMITED/RARE/UNCOMMON/GIFT), count, Wear / Take off. A worn gift replaces the pixel sprite and dances to the beat (collectibles on their backdrop colours); the name label shows the rarity badge. Server verifies ownership before wearing. Stickers (.tgs Lottie) served by `/api/giftfile` (only owned or currently-worn gifts), cached in DB + phone; played with lottie-web light canvas at 24 fps, one shared renderer per gift, max 12 animating at once |
 | Bots | 22 deterministic `BOT`-tagged dancers with synced moves and chat lines (`web/js/bots.js`, `BOTS_ENABLED`) |
 | Shop | Telegram **Stars**: Robot, Skeleton, Ninja, Alien, Crown, Halo. Invoice → pre-checkout validation → `successful_payment` grants → server enforces ownership. **Test price 1 ⭐** (`TEST_PRICE_STARS`) |
 | Phones | Telegram fullscreen on open; landscape lock; "turn your phone sideways" screen in portrait |
@@ -105,9 +106,12 @@ Telegram client ──Mini App (web/)──► Telegram.WebApp.Serverless.call('
    `getUserGifts(user_id)` (Bot API 9.3+, no business connection needed) → `OwnedGifts`;
    collectibles come as `UniqueGift` (name, number, `model.sticker`, `symbol.sticker`,
    backdrop colours, rarity). Also `getChatGifts`, `getUniqueGift(name)` (10.5),
-   `sendGift`, `getAvailableGifts`. Unknown until tested live: whether hidden/unsaved
-   gifts are returned, privacy behaviour, and downloading the animated sticker via
-   `getFile`. TON: collectibles can be exported as NFTs; bots can't list a wallet's NFTs.
+   `sendGift`, `getAvailableGifts`. **Verified live (2026-12-03):** works for real players
+   without any business connection; regular gifts have no title (we name them by emoji);
+   sticker files download via `getFileContent` (~60 KB gzipped Lottie). Not yet seen live:
+   an upgraded collectible (shape implemented from the docs). Still unknown: hidden/unsaved
+   gifts and privacy behaviour. TON: collectibles can be exported as NFTs; bots can't list a wallet's NFTs.
+   ✅ Step 1 shipped in v0.5: wear your gift as your character.
 4. **Retention:** daily check-in + streaks, scheduled prime-time sets, weekly
    leaderboards, seasons, crews/rooms per Telegram group, shareable clips.
 5. **Side games:** rhythm mini-game ("Drop Run", Geometry-Dash-style one-tap on the beat)
@@ -157,4 +161,5 @@ Telegram client ──Mini App (web/)──► Telegram.WebApp.Serverless.call('
 | 2026-12-02 | v0.3: bots (tagged), Stars shop, no player walking, move dock, chat bubble, camera views, punchier visuals/music. |
 | 2026-12-02 | Popular songs / NCS refused for licensing reasons → CC BY dance tracks (Kevin MacLeod) + beat analysis driving auto camera, shakes and auto-dance. |
 | 2026-12-03 | Added this PROJECT.md as the handover guide for future sessions. |
+| 2026-12-03 | v0.5: players can wear their real Telegram gifts as their dancing character (animated, rarity badges); close-ups hide whoever stands in front of the speaker. |
 | 2026-12-03 | v0.4: full venue (closed room, DJ gear, speakers, truss, bar), glowing murals of our own characters instead of meme characters like Pepe (copyrighted), richer chat feed and bot messages. Gift-reading research recorded in roadmap §6.3. |

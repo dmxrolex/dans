@@ -14,6 +14,7 @@ import {
   cleanRoom, cleanLook, cleanNumber, cleanMove, cleanText, round4, missingItems,
 } from '../lib/room.js';
 import { ownedSet } from '../lib/shop.js';
+import { userGifts, wornGift } from '../lib/gifts.js';
 
 export default async function (input, ctx) {
   const user = ctx.initData && ctx.initData.user;
@@ -27,7 +28,7 @@ export default async function (input, ctx) {
   const y = round4(cleanNumber(input.y, 0, 1, 0.7));
   const move = cleanMove(input.move);
 
-  const me = await db.get(sql`SELECT name, look, last_chat FROM players WHERE tg_id = ${user.id}`);
+  const me = await db.get(sql`SELECT name, look, last_chat, gift FROM players WHERE tg_id = ${user.id}`);
   if (!me) throw new EndpointError('Join the club first', { code: 'NOT_JOINED' });
 
   let look = me.look;
@@ -37,6 +38,20 @@ export default async function (input, ctx) {
     // Locked shop items need to be owned.
     if (missingItems(wanted, await ownedSet(user.id)).length) lookRejected = true;
     else look = wanted;
+  }
+
+  // Wear a Telegram gift (input.gift = gift key, '' = take it off). Ownership is
+  // checked against the player's real profile gifts.
+  let gift = me.gift || '';
+  let giftRejected = false;
+  if (typeof input.gift === 'string' && input.gift.length <= 200) {
+    if (input.gift === '') gift = '';
+    else {
+      let mine = [];
+      try { mine = await userGifts(user.id); } catch { /* Telegram unavailable */ }
+      const g = mine.find((x) => x.key === input.gift);
+      if (g) gift = wornGift(g); else giftRejected = true;
+    }
   }
 
   // Chat: one message per sync, rate-limited per player.
@@ -57,13 +72,13 @@ export default async function (input, ctx) {
 
   await db.run(sql`
     UPDATE players
-    SET room = ${room}, x = ${x}, y = ${y}, move = ${move}, look = ${look},
+    SET room = ${room}, x = ${x}, y = ${y}, move = ${move}, look = ${look}, gift = ${gift},
         last_seen = ${now}, last_chat = ${lastChat}
     WHERE tg_id = ${user.id}
   `);
 
   const players = await db.all(sql`
-    SELECT tg_id, name, look, x, y, move FROM players
+    SELECT tg_id, name, look, x, y, move, gift FROM players
     WHERE room = ${room} AND last_seen > ${now - ACTIVE_WINDOW_MS}
     ORDER BY last_seen DESC
     LIMIT ${MAX_PLAYERS_RETURNED}
@@ -93,10 +108,11 @@ export default async function (input, ctx) {
 
   const result = {
     t: Date.now(),
-    p: players.map((r) => [r.tg_id, r.name, r.look, r.x, r.y, r.move]),
+    p: players.map((r) => [r.tg_id, r.name, r.look, r.x, r.y, r.move, r.gift || '']),
     c: messages.map((m) => [m.id, m.tg_id, m.name, m.text, m.ts]),
   };
   if (slow) result.slow = true;
   if (lookRejected) result.lookRejected = true;
+  if (giftRejected) result.giftRejected = true;
   return result;
 }

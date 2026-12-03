@@ -207,6 +207,28 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; }
 .lock { position: absolute; top: 3px; right: 4px; font-size: 12px; }
 .sheet-actions { display: flex; gap: 8px; }
 
+/* ---------- my Telegram gifts ---------- */
+.gifts-tab { background: linear-gradient(135deg, rgba(255, 207, 63, 0.25), rgba(255, 61, 127, 0.25)); }
+.gifts-tab.on { background: linear-gradient(135deg, #ffcf3f, #ff7a2f); color: #2a1400; border-color: transparent; }
+.gift-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 8px; width: 100%; }
+.gcard {
+  position: relative; border-radius: 14px; padding: 18px 6px 6px; text-align: center;
+  background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--rar) 22%, transparent), rgba(255, 255, 255, 0.04) 70%);
+  border: 1px solid color-mix(in srgb, var(--rar) 45%, transparent);
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+}
+.gcard.on { box-shadow: 0 0 0 2px var(--accent), 0 0 16px rgba(0, 225, 255, 0.4); }
+.gcard canvas { width: 72px; height: 72px; }
+.gcard .rarity {
+  position: absolute; top: 5px; left: 50%; transform: translateX(-50%);
+  font: 700 9px 'Pixelify Sans', Rubik, sans-serif; letter-spacing: 0.5px;
+  color: #120a24; background: var(--rar); padding: 2px 7px; border-radius: 8px; white-space: nowrap;
+}
+.gtitle { font: 700 12px 'Pixelify Sans', Rubik, sans-serif; line-height: 1.1; }
+.gmeta { font-size: 10.5px; color: var(--muted); }
+.gcard button { width: 100%; border-radius: 10px; padding: 6px; font-weight: 800; font-size: 12px; margin-top: 2px; }
+.take-off { margin-bottom: 8px; font-size: 12.5px; }
+
 /* ---------- shop ---------- */
 .shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: 10px; padding: 6px 0 4px; }
 .card {

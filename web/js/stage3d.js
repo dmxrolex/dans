@@ -10,6 +10,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { getSheet, poseFrame, frameRect, DJ_LOOK } from './sprites.js';
 import { DJ_NAME } from './music.js';
 import { Venue } from './venue.js';
+import { giftRenderer, tickGifts, rarityOf } from './giftanim.js';
 
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -324,7 +325,9 @@ export class Stage3D {
     x.font = `700 ${fs}px ${FONT}`;
     const tw = Math.ceil(x.measureText(text).width);
     x.font = `700 26px ${FONT}`;
-    const tagW = tag ? Math.ceil(x.measureText(tag).width) + 20 : 0;
+    const tagText = tag ? (typeof tag === 'string' ? tag : tag.text) : '';
+    const tagColor = tag && typeof tag === 'object' ? tag.color : '#7df9ff';
+    const tagW = tag ? Math.ceil(x.measureText(tagText).width) + 20 : 0;
     c.width = Math.max(32, tw + 28 + (tag ? tagW + 10 : 0)); c.height = 78;
     x.font = `700 ${fs}px ${FONT}`;
     x.textAlign = 'left'; x.textBaseline = 'middle';
@@ -337,9 +340,9 @@ export class Stage3D {
       const tx = 14 + tw + 10;
       x.fillStyle = 'rgba(10,8,18,0.9)';
       x.fillRect(tx, 22, tagW, 34);
-      x.fillStyle = '#7df9ff';
+      x.fillStyle = tagColor;
       x.font = `700 26px ${FONT}`;
-      x.fillText(tag, tx + 10, c.height / 2 + 1);
+      x.fillText(tagText, tx + 10, c.height / 2 + 1);
     }
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -407,8 +410,32 @@ export class Stage3D {
       this.scene.add(v.group);
       this.views.set(a.id, v);
     }
-    if (v.look !== a.look) {
-      if (v.sprite) { v.group.remove(v.sprite); v.sprite.material.map.dispose(); v.sprite.material.dispose(); }
+    const giftKey = a.gift ? a.gift.u + '|' + (a.gift.c ? a.gift.c.join(',') : '') : '';
+    if (v.look !== a.look || v.giftKey !== giftKey) {
+      if (v.sprite) {
+        v.group.remove(v.sprite);
+        if (!v.isGift) v.sprite.material.map.dispose(); // gift textures are shared
+        v.sprite.material.dispose();
+      }
+      v.giftKey = giftKey;
+      v.look = a.look;
+      if (a.gift) {
+        // Wearing a Telegram gift: the animated gift is the character.
+        const r = giftRenderer(a.gift);
+        if (!r.tex) {
+          r.tex = new THREE.CanvasTexture(r.canvas);
+          r.tex.colorSpace = THREE.SRGBColorSpace;
+          r.texVersion = -1;
+        }
+        v.gr = r;
+        v.isGift = true;
+        v.sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: r.tex, alphaTest: 0.06 }));
+        v.sprite.center.set(0.5, 0);
+        v.group.add(v.sprite);
+        return this.viewLabels(v, a);
+      }
+      v.isGift = false;
+      v.gr = null;
       const sheet = getSheet(a.look);
       let base = this.baseTextures.get(a.look);
       if (!base) { base = this.makeSheetTexture(sheet); this.baseTextures.set(a.look, base); }
@@ -420,11 +447,17 @@ export class Stage3D {
       v.group.add(v.sprite);
       v.look = a.look;
     }
-    if (v.name !== a.name) {
+    return this.viewLabels(v, a);
+  }
+
+  viewLabels(v, a) {
+    const tag = a.isBot ? 'BOT' : a.gift ? { text: rarityOf(a.gift.r).label, color: rarityOf(a.gift.r).color } : null;
+    const labelKey = a.name + '|' + (tag ? (tag.text || tag) : '');
+    if (v.name !== labelKey) {
       if (v.label) { v.group.remove(v.label); v.label.material.map.dispose(); v.label.material.dispose(); }
-      v.label = this.makeLabel(a.name, a.isMe ? '#7df9ff' : a.isBot ? '#d9d4ee' : '#ffffff', a.isBot ? 'BOT' : null);
+      v.label = this.makeLabel(a.name, a.isMe ? '#7df9ff' : a.isBot ? '#d9d4ee' : '#ffffff', tag);
       v.group.add(v.label);
-      v.name = a.name;
+      v.name = labelKey;
     }
     const wantBubble = a.bubble && a.bubble.until > performance.now() ? a.bubble.text : null;
     if (wantBubble !== v.bubbleText) {
@@ -439,7 +472,9 @@ export class Stage3D {
     const v = this.views.get(id);
     if (!v) return;
     for (const s of [v.sprite, v.label, v.bubble]) {
-      if (s) { s.material.map.dispose(); s.material.dispose(); }
+      if (!s) continue;
+      if (!(s === v.sprite && v.isGift)) s.material.map.dispose();
+      s.material.dispose();
     }
     this.scene.remove(v.group);
     this.views.delete(id);
@@ -523,15 +558,30 @@ export class Stage3D {
     this.venue.update(tl, hue, t, dt, S.spectrum, tl.track.title);
 
     // crowd
+    tickGifts(S.now);
     const seen = new Set();
+    // During a close-up, hide anyone standing between the camera and the speaker.
+    let blockX = null, blockZ = null;
+    if (S.spotlight && S.spotlight.avatar && S.autoCamera) [blockX, blockZ] = floorToWorld(S.spotlight.avatar.x, S.spotlight.avatar.y);
     for (const a of S.avatars) {
       seen.add(a.id);
       const v = this.viewFor(a);
       const [wx, wz] = floorToWorld(a.x, a.y);
       const pf = poseFrame(a.move, tl.beatF + (a.id % 3) * 0.0, e, a.walking, a.walkPhase);
       const scale = clamp(a.alpha, 0.01, 1);
-      this.setFrame(v.sprite, v.sheet, pf, a.facing < 0, CHAR_H * scale);
+      if (v.isGift) {
+        // Gift dancer: bounce, squash and tilt on the beat.
+        v.gr.lastUse = S.now;
+        if (v.gr.version !== v.gr.texVersion) { v.gr.tex.needsUpdate = true; v.gr.texVersion = v.gr.version; }
+        const H = CHAR_H * 0.95 * scale;
+        const sw = Math.sin(tl.beatF * Math.PI);
+        v.sprite.scale.set(H * (pf.sx || 1), H * (pf.sy || 1), 1);
+        v.sprite.material.rotation = sw * (a.move === 2 || a.move === 5 ? 0.22 : 0.1) * (0.5 + e);
+      } else {
+        this.setFrame(v.sprite, v.sheet, pf, a.facing < 0, CHAR_H * scale);
+      }
       v.group.position.set(wx, 0, wz);
+      v.group.visible = blockZ === null || S.spotlight.avatar.id === a.id || !(wz > blockZ + 0.15 && Math.abs(wx - blockX) < 1.7);
       v.sprite.position.y = pf.dy * CHAR_H;
       const top = CHAR_H * scale + pf.dy * CHAR_H;
       v.label.position.y = top + 0.04;
@@ -545,7 +595,8 @@ export class Stage3D {
         const base = v.bubble.userData.base;
         const k2 = spot ? 1.25 : 1;
         v.bubble.scale.set(base.x * k2, base.y * k2, 1);
-        v.bubble.position.y = spot ? top - 0.55 : top + 0.72; // on the forehead in the close-up
+        // close-up: on the forehead of pixel characters, above the name for gifts
+        v.bubble.position.y = spot && !v.isGift ? top - 0.55 : top + 0.72;
       }
       v.shadow.scale.setScalar(1 - Math.min(0.5, pf.dy));
     }
@@ -578,9 +629,9 @@ export class Stage3D {
       // Close-up that keeps the head and the comment on it in frame.
       const a = S.spotlight.avatar;
       const [wx, wz] = floorToWorld(a.x, a.y);
-      const d = portrait ? 3.6 : wide ? 3.4 : 3.2;
-      goalPos = new THREE.Vector3(wx * 0.9, 1.9, wz + d);
-      goalLook = new THREE.Vector3(wx, 1.75, wz);
+      const d = (portrait ? 3.6 : wide ? 3.4 : 3.2) + (a.gift ? 0.9 : 0);
+      goalPos = new THREE.Vector3(wx * 0.9, a.gift ? 2.3 : 1.9, wz + d);
+      goalLook = new THREE.Vector3(wx, a.gift ? 2.05 : 1.75, wz);
     } else if (mode === 'wide') {
       goalPos = new THREE.Vector3(drift * 0.5, 9.5, 18.5);
       goalLook = new THREE.Vector3(0, 2.6, -3);
