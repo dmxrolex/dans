@@ -33,7 +33,7 @@ export class ShopUI {
       <div class="bs-bg" aria-hidden="true"></div>
       <div class="mira" data-sfx="select">
         <div class="mira-glow" aria-hidden="true"></div>
-        <div class="mira-fig"><img src="assets/mascot.svg" alt="Captain Mira"></div>
+        <div class="mira-fig" id="miraFig"><img src="assets/mascot.svg" alt="Captain Mira"></div>
         <div class="mira-tag"><b>CAPTAIN MIRA</b><span>☠ PIRATE</span></div>
       </div>
       <header class="bs-head">
@@ -61,6 +61,7 @@ export class ShopUI {
     this.el.classList.remove('hidden');
     this.el.classList.remove('opening'); void this.el.offsetWidth; this.el.classList.add('opening');
     play('shop');
+    this.startMira();
     requestAnimationFrame(() => this.scrollTo(tab || 'featured', true));
     this.h.onShopOpen();
   }
@@ -69,7 +70,24 @@ export class ShopUI {
     if (!this.isOpen) return;
     play('close');
     this.el.classList.add('hidden');
+    if (this.mira3d) this.mira3d.stop();
     $('shopConfirm').classList.add('hidden');
+  }
+
+  // Captain Mira in 3D (VRoid model at assets/mira/mira.vrm). Only loaded where
+  // she is visible (not on phones); the 2D drawing stays until the model loads.
+  async startMira() {
+    if (getComputedStyle(this.el.querySelector('.mira')).display === 'none') return;
+    if (!this.mira3d && !this.miraTried) {
+      this.miraTried = true;
+      try {
+        const { mountMiraVrm } = await import('./mira-vrm.js');
+        const fig = $('miraFig');
+        const m = await mountMiraVrm(fig);
+        if (m) { this.mira3d = m; const img = fig.querySelector('img'); if (img) img.remove(); }
+      } catch (e) { console.warn('3D Mira unavailable', e); }
+    }
+    if (this.mira3d && this.isOpen) this.mira3d.start();
   }
 
   setWallet(gold, snow) {
