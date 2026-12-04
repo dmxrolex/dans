@@ -1,6 +1,6 @@
 // Shop: Brawl-Stars-style single horizontal track of sections (Daily pick,
 // Gold, Characters, Accessories, Emotes) with chunky cards, spinning rays,
-// staggered pop-in, a purchase confirm pop-up and Captain Mira, our mascot.
+// staggered pop-in, a purchase confirm pop-up and Mira, our 3D mascot.
 
 import { drawPreview, parseLook, lookToString } from './sprites.js';
 import { icon } from './icons.js';
@@ -33,8 +33,7 @@ export class ShopUI {
       <div class="bs-bg" aria-hidden="true"></div>
       <div class="mira" data-sfx="select">
         <div class="mira-glow" aria-hidden="true"></div>
-        <div class="mira-fig" id="miraFig"><img src="assets/mascot.svg" alt="Captain Mira"></div>
-        <div class="mira-tag"><b>CAPTAIN MIRA</b><span>☠ PIRATE</span></div>
+        <div class="mira-fig" id="miraFig"></div>
       </div>
       <header class="bs-head">
         <div class="bs-title" data-sfx="shop">SHOP</div>
@@ -59,6 +58,7 @@ export class ShopUI {
   open(tab) {
     this.render();
     this.el.classList.remove('hidden');
+    this.startMira();
     this.el.classList.remove('opening'); void this.el.offsetWidth; this.el.classList.add('opening');
     play('shop');
     requestAnimationFrame(() => this.scrollTo(tab || 'featured', true));
@@ -70,6 +70,21 @@ export class ShopUI {
     play('close');
     this.el.classList.add('hidden');
     $('shopConfirm').classList.add('hidden');
+    if (this.mira) this.mira.stop();
+  }
+
+  // Mira in 3D: loaded the first time the shop opens where she is visible (not on phones).
+  async startMira() {
+    if (getComputedStyle(this.el.querySelector('.mira')).display === 'none') return;
+    if (!this.miraTried) {
+      this.miraTried = true;
+      try {
+        const { mountMira } = await import('./mira-model.js');
+        this.mira = await mountMira($('miraFig'));
+        if (this.mira) $('miraFig').classList.add('ready');
+      } catch (e) { console.warn('3D Mira unavailable', e); }
+    }
+    if (this.mira && this.isOpen) this.mira.start();
   }
 
   setWallet(gold, snow) {

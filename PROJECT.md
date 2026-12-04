@@ -56,12 +56,11 @@ appears on their character, so every viewer becomes part of the show.
    juicy UI: **Lilita One** game font for numbers/titles, chunky cards with thick ink outlines
    and hard shadows, spinning rays, staggered pop-in, jelly press on every tap, synthesized
    UI sounds (`web/js/sfx.js`: one unified tap + unique sounds per button, set with
-   `data-sfx`), icon set `web/assets/icons.svg`, mascot **Captain Mira** (2D anime illustration `web/assets/mascot.svg`,
-   drawn by `dev/draw-mira.py` after the owner's art `docs/reference/captain-mira.webp`: tricorn with
-   gold skull + red plume, long wavy brown hair, wink + open smile, black gold-trimmed coat with red
-   lining, white ruffle blouse, corset, red sash, shorts, anchor boots; hand at the hat brim, hand on hip;
-   shown in the shop with a "CAPTAIN MIRA · PIRATE"
-   nameplate, no dialogue; hidden on phones in landscape to keep space for cards).
+   `data-sfx`), icon set `web/assets/icons.svg`, mascot **Mira** (3D model supplied by the owner, an armoured anime girl, optimised from 34 MB /
+   767k triangles to `web/assets/mira/mira.glb` at 1.7 MB / 46k triangles: glTF Transform simplify 5%,
+   quantize, 1024px WebP textures; shown by `web/js/mira-model.js` from the waist up with a soft
+   fade at the bottom, idle sway and drag to turn; no nameplate or text; loaded only when the shop
+   opens on PC (hidden on phones in landscape to keep space for cards)).
 
 ## 4. Current state (what exists now)
 
@@ -181,6 +180,7 @@ Telegram client ──Mini App (web/)──► Telegram.WebApp.Serverless.call('
 | 2026-12-02 | v0.3: bots (tagged), Stars shop, no player walking, move dock, chat bubble, camera views, punchier visuals/music. |
 | 2026-12-02 | Popular songs / NCS refused for licensing reasons → CC BY dance tracks (Kevin MacLeod) + beat analysis driving auto camera, shakes and auto-dance. |
 | 2026-12-03 | Added this PROJECT.md as the handover guide for future sessions. |
+| 2026-12-04 | Mira is now the owner's own 3D model (armoured anime girl), optimised to 1.7 MB and shown waist-up in the shop with no text. The 2D SVG drawing was removed. |
 | 2026-12-04 | All 3D Mira work removed (VRM/TRELLIS/Tripo files, three-vrm, GLTFLoader). Owner wants Mira as a detailed 2D anime drawing instead; drawn as SVG by `dev/draw-mira.py`, reusable in other flows. |
 | 2026-12-04 | 3D Mira: code-built model rejected (not smooth); paid image-to-3D (Tripo/Meshy) dropped; chosen route is a free VRoid Studio model posed/animated by the app. vork needs an NVIDIA/Metal GPU. |
 | 2026-12-03 | v0.7.1: Mira redesigned full-body (coat, cutlass, boots), nameplate instead of lines; PC shop cards fill the height under the tabs. |
