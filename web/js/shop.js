@@ -1,6 +1,6 @@
-// Shop: Brawl-Stars-style single horizontal track of sections (Daily pick,
-// Gold, Characters, Accessories, Emotes) with chunky cards, spinning rays,
-// staggered pop-in, a purchase confirm pop-up and Mira, our 3D mascot.
+// Shop: a royal treasury over a blurred anime kingdom. One horizontal track
+// of sections (Daily Pick, Gold, Characters, Accessories, Emotes) with
+// painted card art, a purchase confirm pop-up and Mira, our 3D mascot.
 
 import { drawPreview, parseLook, lookToString } from './sprites.js';
 import { icon } from './icons.js';
@@ -17,12 +17,18 @@ const SECTIONS = [
   { id: 'accessory', name: 'Accessories', ic: 'acc' },
   { id: 'emote', name: 'Emotes', ic: 'emote' },
 ];
-const COIN_STACKS = [
-  [[30, 26]],
-  [[14, 34], [46, 34], [30, 10]],
-  [[2, 44], [32, 44], [62, 44], [17, 22], [47, 22], [32, 0]],
-  [[0, 48], [28, 48], [56, 48], [84, 48], [14, 26], [42, 26], [70, 26], [28, 4], [56, 4]],
-];
+// Painted card art (web/assets/shop). Characters and accessories show the real
+// pixel avatar on top of their backdrop.
+const ART = {
+  gold_100: 'gold_100', gold_550: 'gold_550', gold_1200: 'gold_1200', gold_3200: 'gold_3200',
+  acc_crown: 'acc_crown', acc_halo: 'acc_halo', emote_fire: 'emote_fire', emote_hearts: 'emote_hearts',
+};
+const artUrl = (id, cat) => `assets/shop/${ART[id] || (cat === 'soon' ? 'soon' : 'stage')}.webp`;
+const HEARTS = `<svg class="hearts" viewBox="0 0 120 110" aria-hidden="true"><defs><linearGradient id="hg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb8da"/><stop offset="1" stop-color="#ff2f7d"/></linearGradient></defs>
+<g fill="url(#hg)" stroke="#fff" stroke-width="2.5"><path d="M60 98 C20 70 10 48 22 32 C34 17 52 22 60 36 C68 22 86 17 98 32 C110 48 100 70 60 98 Z"/>
+<path transform="translate(6 6) scale(.36)" d="M60 98 C20 70 10 48 22 32 C34 17 52 22 60 36 C68 22 86 17 98 32 C110 48 100 70 60 98 Z"/>
+<path transform="translate(80 2) scale(.3)" d="M60 98 C20 70 10 48 22 32 C34 17 52 22 60 36 C68 22 86 17 98 32 C110 48 100 70 60 98 Z"/></g>
+<path d="M34 38 C40 30 48 31 52 37" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".8"/></svg>`;
 
 export class ShopUI {
   constructor(ui, h) {
@@ -31,6 +37,7 @@ export class ShopUI {
     this.el = $('shop');
     this.el.innerHTML = `
       <div class="bs-bg" aria-hidden="true"></div>
+      <div class="bs-veil" aria-hidden="true"></div>
       <div class="mira" data-sfx="select">
         <div class="mira-glow" aria-hidden="true"></div>
         <div class="mira-fig" id="miraFig"></div>
@@ -166,36 +173,36 @@ export class ShopUI {
     this.tickTimer();
   }
 
-  card(kind, i, extra = '') {
+  card(kind, i, extra = '', art = '') {
     const c = document.createElement('div');
     c.className = `bc bc-${kind} ${extra}`;
     c.style.setProperty('--i', i);
-    c.innerHTML = '<div class="bc-rays"></div>';
+    c.innerHTML = `<img class="bc-img" src="${art}" alt="" loading="lazy" decoding="async"><div class="bc-shade"></div>`;
     return c;
   }
 
   packCard(p, i, n) {
-    const c = this.card('gold', n, i === 3 ? 'wide' : '');
-    const stack = COIN_STACKS[Math.min(i, COIN_STACKS.length - 1)];
+    const c = this.card('gold', n, i === 3 ? 'wide' : '', artUrl(p.id));
     c.insertAdjacentHTML('beforeend', `
       ${p.tag ? `<div class="bc-tag ${p.tag === 'POPULAR' ? 'blue' : ''}">${esc(p.tag)}</div>` : ''}
-      <div class="bc-ribbon">${esc(p.name)}</div>
-      <div class="bc-art"><div class="coins">${stack.map(([x, y]) => `<img src="assets/gold.svg" alt="" style="left:${x}px;top:${y}px">`).join('')}</div></div>
+      <div class="bc-name">${esc(p.name)}</div>
+      <div class="bc-art"></div>
       <div class="bc-amt"><img src="assets/gold.svg" alt="">${fmt(p.gold)}</div>
-      <button class="bc-price stars" data-sfx="coin">⭐ ${fmt(p.stars)}</button>`);
+      <button class="bc-price stars" data-sfx="coin"><span class="star">★</span>${fmt(p.stars)}</button>`);
     c.querySelector('.bc-price').addEventListener('click', () => this.confirm({ pack: p }));
     return c;
   }
 
   itemCard(it, n, featured) {
     const owned = this.owns(it.id);
-    const c = this.card(it.cat, n, (featured ? 'featured ' : '') + (owned ? 'owned' : ''));
+    const c = this.card(it.cat, n, (featured ? 'featured ' : '') + (owned ? 'owned' : ''), artUrl(it.id, it.cat));
     c.insertAdjacentHTML('beforeend', `
       ${featured ? '<div class="bc-tag">DAILY</div><div class="bc-timer">New in <b>--</b></div>' : ''}
-      <div class="bc-ribbon">${esc(it.name)}</div>
+      <div class="bc-name">${esc(it.name)}</div>
       <div class="bc-art"></div>
-      ${owned ? '<div class="bc-stamp">OWNED</div>' : ''}`);
-    c.querySelector('.bc-art').append(this.itemArt(it, featured ? 150 : 110));
+      ${owned ? '<div class="bc-own" aria-label="Owned">✓</div>' : ''}`);
+    const fig = this.itemFig(it, featured ? 150 : 120);
+    if (fig) c.querySelector('.bc-art').append(fig);
     const btn = document.createElement('button');
     btn.type = 'button';
     if (!owned) {
@@ -216,11 +223,14 @@ export class ShopUI {
     return c;
   }
 
-  itemArt(it, size) {
+  // What stands on the card art: the pixel avatar wearing the item, or the
+  // hearts for Love Burst. The other painted cards need nothing on top.
+  itemFig(it, size) {
     if (it.cat === 'emote') {
+      if (it.emote !== 'hearts') return null;
       const d = document.createElement('div');
-      d.className = 'emote-art';
-      d.textContent = it.emote === 'fire' ? '🔥' : '💖';
+      d.className = 'bc-hearts';
+      d.innerHTML = HEARTS;
       return d;
     }
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -235,8 +245,8 @@ export class ShopUI {
   }
 
   soonCard(n) {
-    const c = this.card('soon', n);
-    c.insertAdjacentHTML('beforeend', '<div class="bc-ribbon">Coming soon</div><div class="bc-art"><div class="emote-art">✨</div></div><div class="bc-soon">New drops every season</div>');
+    const c = this.card('soon', n, '', artUrl('', 'soon'));
+    c.insertAdjacentHTML('beforeend', '<div class="bc-name">Coming soon</div><div class="bc-art"></div><div class="bc-soon">New drops every season</div>');
     return c;
   }
 
@@ -247,18 +257,17 @@ export class ShopUI {
     const short = item && (s.gold || 0) < item.gold;
     box.innerHTML = `
       <div class="cf-card">
-        <div class="bc-rays"></div>
-        <div class="cf-title">${esc(item ? item.name : pack.name)}</div>
-        <div class="cf-art"></div>
-        <div class="cf-sub">${item ? (short ? `You need <b>${fmt(item.gold - (s.gold || 0))}</b> more gold` : 'Unlock it forever') : `<b>${fmt(pack.gold)}</b> gold for your treasure`}</div>
-        <div class="cf-btns">
-          <button class="bc-price no" data-sfx="close">${icon('close')}</button>
-          <button class="bc-price ${pack ? 'stars' : short ? 'gold' : 'gold'} go" data-sfx="${short ? 'tab' : 'coin'}">${pack ? `⭐ ${fmt(pack.stars)}` : short ? 'Get gold' : `<img src="assets/gold.svg" alt="">${fmt(item.gold)}`}</button>
+        <div class="cf-art"><img class="bc-img" src="${artUrl(item ? item.id : pack.id, item && item.cat)}" alt=""><div class="bc-shade"></div></div>
+        <div class="cf-body">
+          <div class="cf-title">${esc(item ? item.name : pack.name)}</div>
+          <div class="cf-sub">${item ? (short ? `You need <b>${fmt(item.gold - (s.gold || 0))}</b> more gold` : 'Yours forever') : `<b>${fmt(pack.gold)}</b> gold for your treasury`}</div>
+          <div class="cf-btns">
+            <button class="bc-price no" data-sfx="close" aria-label="Cancel">${icon('close')}</button>
+            <button class="bc-price ${pack ? 'stars' : 'gold'} go" data-sfx="${short ? 'tab' : 'coin'}">${pack ? `<span class="star">★</span>${fmt(pack.stars)}` : short ? 'Get gold' : `<img src="assets/gold.svg" alt="">${fmt(item.gold)}`}</button>
+          </div>
         </div>
       </div>`;
-    const art = box.querySelector('.cf-art');
-    if (item) art.append(this.itemArt(item, 150));
-    else art.innerHTML = `<div class="coins big">${COIN_STACKS[2].map(([x, y]) => `<img src="assets/gold.svg" alt="" style="left:${x}px;top:${y}px">`).join('')}</div>`;
+    if (item) { const fig = this.itemFig(item, 150); if (fig) box.querySelector('.cf-art').append(fig); }
     box.classList.remove('hidden');
     play('open');
     box.querySelector('.no').addEventListener('click', () => box.classList.add('hidden'));

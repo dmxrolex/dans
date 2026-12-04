@@ -132,6 +132,12 @@ effects, cosmetics), Telegram Gifts on the dance floor, crews/rooms per group ch
 
 Pixelify Sans and Lilita One (Juan Montoreano), both SIL Open Font License; licences in `web/fonts/`.
 
+## Art credits
+
+Shop backdrop and card art (`web/assets/shop/`) were generated with AI image
+models: FLUX.1-schnell (Apache-2.0) on Hugging Face and Pollinations.ai.
+The 3D Mira model (`web/assets/mira/mira.glb`) was supplied by the project owner.
+
 ## Music credits
 
 The test playlist uses tracks by Kevin MacLeod (incompetech.com), licensed under

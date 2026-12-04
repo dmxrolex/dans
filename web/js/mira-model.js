@@ -68,7 +68,12 @@ export async function mountMira(container, url = MIRA_URL) {
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     const tanH = Math.tan((camera.fov * Math.PI) / 360);
-    const fitH = y1 - y0, fitW = size.x * 1.12;
+    // The canvas may be wider than her panel (so her arms never hit an edge);
+    // fit and centre her on the panel, not the canvas.
+    const panel = container.parentElement, cb = container.getBoundingClientRect(), pb = panel.getBoundingClientRect();
+    const pw = Math.min(w, pb.width || w), cx = pb.width ? pb.left + pb.width / 2 - cb.left : w / 2;
+    camera.setViewOffset(w, h, w / 2 - cx, 0, w, h);
+    const fitH = y1 - y0, fitW = size.x * 1.12 * (w / pw);
     const dist = Math.min(fitH / 2 / tanH, fitW / 2 / (tanH * camera.aspect));
     const cy = y1 - dist * tanH;
     camera.position.set(0, cy, dist + size.z / 2);
