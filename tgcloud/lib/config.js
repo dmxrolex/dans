@@ -8,6 +8,15 @@ export const ROOM_DEFAULT = 'main';
 
 // A player counts as "in the room" if they synced within this window.
 export const ACTIVE_WINDOW_MS = 20000;
+
+// Positions are fractions of the dance floor (0..1 = the floor). Players can
+// roam the whole club, so values outside 0..1 are allowed up to these limits.
+export const POS_X = [-0.62, 1.62];
+export const POS_Y = [-0.05, 2.32];
+// Player state bits sent with every sync.
+export const STATE_SHOW = 1;   // joined the show (dancing on the floor)
+export const STATE_WALK = 2;   // running right now
+export const STATE_LEFT = 4;   // facing left (for the sprite flip)
 // Most avatars sent to one client (keeps phones fast).
 export const MAX_PLAYERS_RETURNED = 120;
 

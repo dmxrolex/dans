@@ -1,14 +1,14 @@
 // POST /api/sync: the club's heartbeat, called by every client about every 1.5 s.
 // Telegram Serverless has no websockets/push, so one compact request does it all:
-//   in:  { room, x, y, move, since, msg?, look? }
-//   out: { t, p: [[id, name, look, x, y, move], ...], c: [[id, uid, name, text, ts], ...], slow? }
+//   in:  { room, x, y, move, s, since, msg?, look? }   (s = STATE_* bits)
+//   out: { t, p: [[id, name, look, x, y, move, gift, emote, emoteTs, s], ...], c: [[id, uid, name, text, ts], ...], slow? }
 // `t` (server time) lets every client run the same DJ timeline in sync.
 
 import { db, EndpointError } from 'sdk';
 import { sql } from 'sdk/db';
 import {
   ACTIVE_WINDOW_MS, MAX_PLAYERS_RETURNED, CHAT_MIN_INTERVAL_MS,
-  CHAT_HISTORY, CHAT_BATCH, CHAT_KEEP_MS,
+  CHAT_HISTORY, CHAT_BATCH, CHAT_KEEP_MS, POS_X, POS_Y,
 } from '../lib/config.js';
 import {
   cleanRoom, cleanLook, cleanNumber, cleanMove, cleanText, round4, missingItems,
@@ -25,8 +25,9 @@ export default async function (input, ctx) {
 
   const now = Date.now();
   const room = cleanRoom(input.room);
-  const x = round4(cleanNumber(input.x, 0, 1, 0.5));
-  const y = round4(cleanNumber(input.y, 0, 1, 0.7));
+  const x = round4(cleanNumber(input.x, POS_X[0], POS_X[1], 0.5));
+  const y = round4(cleanNumber(input.y, POS_Y[0], POS_Y[1], 0.7));
+  const st = Number.isInteger(input.s) && input.s >= 0 && input.s < 8 ? input.s : 1;
   const move = cleanMove(input.move);
 
   const me = await db.get(sql`SELECT name, look, last_chat, gift FROM players WHERE tg_id = ${user.id}`);
@@ -89,14 +90,14 @@ export default async function (input, ctx) {
 
   await db.run(sql`
     UPDATE players
-    SET room = ${room}, x = ${x}, y = ${y}, move = ${move}, look = ${look}, gift = ${gift},
+    SET room = ${room}, x = ${x}, y = ${y}, move = ${move}, state = ${st}, look = ${look}, gift = ${gift},
         last_seen = ${now}, last_chat = ${lastChat}
     WHERE tg_id = ${user.id}
   `);
   if (emoteSql) await db.run(sql`UPDATE players SET emote = ${emoteSql}, emote_ts = ${now} WHERE tg_id = ${user.id}`);
 
   const players = await db.all(sql`
-    SELECT tg_id, name, look, x, y, move, gift, emote, emote_ts FROM players
+    SELECT tg_id, name, look, x, y, move, gift, emote, emote_ts, state FROM players
     WHERE room = ${room} AND last_seen > ${now - ACTIVE_WINDOW_MS}
     ORDER BY last_seen DESC
     LIMIT ${MAX_PLAYERS_RETURNED}
@@ -127,7 +128,7 @@ export default async function (input, ctx) {
   const result = {
     t: Date.now(),
     p: players.map((r) => [r.tg_id, r.name, r.look, r.x, r.y, r.move, r.gift || '',
-      r.emote_ts > now - 5000 ? r.emote : '', r.emote_ts || 0]),
+      r.emote_ts > now - 5000 ? r.emote : '', r.emote_ts || 0, r.state || 0]),
     c: messages.map((m) => [m.id, m.tg_id, m.name, m.text, m.ts]),
   };
   if (slow) result.slow = true;

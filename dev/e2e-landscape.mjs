@@ -48,6 +48,8 @@ for (const name of ['Mila', 'Kai', 'Noor']) {
 for (const p of players) { await p.click('#enterBtn'); await p.waitForTimeout(300); }
 await players[0].waitForTimeout(1300);
 for (const p of players) await p.evaluate(() => document.getElementById('invClose').click());
+// Players spawn roaming at the entrance: join the show (as the JOIN button does).
+for (const p of players) await p.evaluate(() => window.__club.setMode('show'));
 await players[0].waitForTimeout(2500);
 await players[0].screenshot({ path: `${OUT}/L1-drop.png` });
 
@@ -87,7 +89,7 @@ const wide = await browser.newContext({ viewport: { width: 1280, height: 720 } }
 const wp = await wide.newPage();
 wp.on('pageerror', (e) => errors.push('desktop: ' + e.message));
 await wp.goto(URL + '?dev=Desk&shift=' + shift, { waitUntil: 'domcontentloaded', timeout: 60000 });
-await wp.click('#enterBtn');
+await wp.click('#enterBtn', { force: true });
 await wp.waitForTimeout(1200);
 await wp.evaluate(() => document.getElementById('invClose').click());
 await wp.waitForTimeout(2500);

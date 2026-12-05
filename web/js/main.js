@@ -10,6 +10,7 @@ import { parseWorn, fetchMyGifts, giftTitle } from './giftanim.js';
 import { loadIcons } from './icons.js';
 import { installUiJuice, play } from './sfx.js';
 import { loadSettings } from './settings.js';
+import { Controls } from './controls.js';
 
 loadIcons();
 installUiJuice();
@@ -19,6 +20,12 @@ const SYNC_MS = 1500;
 // Dev only: ?shift=<ms> moves the visuals along the set timeline (for testing drops).
 const DEV_SHIFT = inTelegram ? 0 : Number(new URLSearchParams(location.search).get('shift')) || 0;
 const GLIDE_SPEED = 0.3; // how fast avatars slide into their spot (floor units per second)
+const RUN_SPEED = 5.2;   // walking around the club (world units per second)
+// Where you can walk (world units): the club minus the stage.
+const WALK = { x0: -15.6, x1: 15.6, z0: 0.4, z1: 20.8 };
+// Close enough to the dance floor to join the show (floor fractions).
+const JOIN_ZONE = { x0: -0.1, x1: 1.1, y0: -0.12, y1: 1.18 };
+const ST_SHOW = 1, ST_WALK = 2, ST_LEFT = 4; // sync state bits (tgcloud/lib/config.js)
 const SPOT_MS = 3200;
 const REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -27,6 +34,7 @@ const dj = new DJEngine(clock);
 const stageEl = document.getElementById('stage');
 const flashEl = document.getElementById('flash');
 const scene = new Stage3D(stageEl);
+const controls = new Controls(stageEl);
 dj.volume = settings.music;
 if (!settings.hq) { scene.renderer.setPixelRatio(1); scene.resize(); }
 loadPacks();
@@ -54,6 +62,8 @@ const state = {
   autoDance: (() => { try { return JSON.parse(localStorage.getItem('club.autoDance') || 'false') === true; } catch { return false; } })(),
   bass: { avg: 0, hit: 0 },
   zoom: 1,
+  mode: 'roam',           // 'roam' = walking around, 'show' = joined the show (dancing)
+  cam: { yaw: 0, pitch: 0.42 },
   shop: { items: [], owned: [] },
   lastTrackId: null,
   lastSection: null,
@@ -129,18 +139,38 @@ function haptic(kind) {
 function makeAvatar(id, name, look, x, y, move, extra = {}) {
   return {
     id, name, look, x, y, tx: x, ty: y, move, ox: 0, oy: 0,
-    walking: false, walkPhase: 0, facing: 1, alpha: 0, gone: false, bubble: null, ...extra,
+    walking: false, walkPhase: 0, facing: 1, dirX: 0, dirZ: 0, show: true, alpha: 0, gone: false, bubble: null, ...extra,
   };
 }
 
 function updateAvatar(a, dt) {
-  // Players don't walk; avatars only glide into the spot the server gives them.
-  const dx = a.tx - a.x, dy = a.ty - a.y;
-  const d = Math.hypot(dx, dy);
-  if (d > 0.004) {
-    const step = Math.min(d, GLIDE_SPEED * dt);
-    a.x += (dx / d) * step;
-    a.y += (dy / d) * step;
+  if (a === state.me && state.mode === 'roam') {
+    // my own position comes from the controls (see moveMe)
+  } else if (!a.show && !a.isBot) {
+    // Someone walking around: run towards their latest position (it arrives
+    // every ~1.5 s), fast enough to keep up, with the run animation.
+    const dx = (a.tx - a.x) * SX, dz = (a.ty - a.y) * SY;
+    const d = Math.hypot(dx, dz);
+    if (d > 0.05) {
+      if (d > 14) { a.x = a.tx; a.y = a.ty; } // teleport if far behind
+      else {
+        const step = Math.min(d, Math.max(RUN_SPEED * 0.8, d * 2.2) * dt);
+        a.x += (dx / d) * step / SX; a.y += (dz / d) * step / SY;
+        a.dirX = dx / d; a.dirZ = dz / d;
+        a.walkPhase += step * 2.4;
+      }
+    }
+    a.walking = d > 0.25 || (a.remoteWalk && d > 0.05);
+  } else {
+    // Dancers don't walk; they only glide into the spot the server gives them.
+    const dx = a.tx - a.x, dy = a.ty - a.y;
+    const d = Math.hypot(dx, dy);
+    if (d > 0.004) {
+      const step = Math.min(d, GLIDE_SPEED * dt);
+      a.x += (dx / d) * step;
+      a.y += (dy / d) * step;
+    }
+    a.walking = false;
   }
   a.alpha = a.gone ? Math.max(0, a.alpha - dt * 2) : Math.min(1, a.alpha + dt * 2.5);
 }
@@ -208,6 +238,7 @@ async function doSync() {
     x: Math.round(state.me.tx * 10000) / 10000,
     y: Math.round(state.me.ty * 10000) / 10000,
     move: state.move,
+    s: (state.mode === 'show' ? ST_SHOW : 0) | (state.me.walking ? ST_WALK : 0) | (state.me.facing < 0 ? ST_LEFT : 0),
     since: state.chatSince,
   };
   const msg = state.pendingMsg;
@@ -245,7 +276,7 @@ async function doSync() {
 
 function applySync(r) {
   const seen = new Set();
-  for (const [id, name, look, x, y, move, giftJson, emote, emoteTs] of r.p) {
+  for (const [id, name, look, x, y, move, giftJson, emote, emoteTs, st = ST_SHOW] of r.p) {
     seen.add(id);
     let a = state.avatars.get(id);
     if (!a) {
@@ -258,6 +289,11 @@ function applySync(r) {
     if (id !== state.me.id) {
       a.look = look;
       a.tx = x; a.ty = y; a.move = move;
+      const wasShow = a.show;
+      a.show = !!(st & ST_SHOW);
+      a.remoteWalk = !!(st & ST_WALK);
+      if (a.show && !wasShow) { a.ox = 0; a.oy = 0; }
+      if (!a.show) a.facing = st & ST_LEFT ? -1 : 1;
       a.gift = parseWorn(giftJson);
       if (emote && emoteTs > (a.emoteTs || 0)) {
         if (a.emoteTs) scene.emote(a.id, emote); // skip emotes that happened before we arrived
@@ -299,7 +335,8 @@ async function loadGifts() {
 async function rejoin() {
   try {
     const r = await timedCall(clock, 'join', { room: state.room });
-    state.me.tx = r.me.x; state.me.ty = r.me.y;
+    state.me.tx = state.me.x = r.me.x; state.me.ty = state.me.y = r.me.y;
+    setMode('roam', true);
   } catch { /* the next sync will retry */ }
 }
 
@@ -399,6 +436,8 @@ const ui = new UI({
     return dj.muted;
   },
   onCamera(mode) { state.camMode = mode; state.zoom = 1; },
+  onJoinShow() { setMode('show'); },
+  onExitShow() { setMode('roam'); },
   onAutoDance(on) { state.autoDance = on; },
   getShop: () => state.shop,
   getGifts: () => state.myGifts,
@@ -435,7 +474,7 @@ stageEl.addEventListener('pointerdown', (e) => {
 stageEl.addEventListener('pointermove', (e) => {
   if (!pointers.has(e.pointerId)) return;
   pointers.set(e.pointerId, e);
-  if (pointers.size === 2 && pinchStart) {
+  if (pointers.size === 2 && pinchStart && state.mode === 'show') {
     const [a, b] = [...pointers.values()];
     const d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
     state.zoom = Math.min(1.35, Math.max(0.7, zoomStart * (pinchStart / d)));
@@ -450,9 +489,66 @@ document.addEventListener('visibilitychange', () => {
   else { dj.resume(); syncSoon(); }
 });
 
+// ---------- walking around + joining the show ----------
+function setMode(mode, quiet) {
+  const me = state.me;
+  if (!me) return;
+  state.mode = mode;
+  document.body.classList.toggle('roaming', mode === 'roam');
+  if (mode === 'show') {
+    // step onto the dance floor
+    me.x = Math.min(0.96, Math.max(0.04, me.x)); me.y = Math.min(0.96, Math.max(0.04, me.y));
+    me.tx = me.x; me.ty = me.y; me.walking = false; me.show = true;
+    controls.setEnabled(false);
+    state.zoom = 1;
+    ui.setShowButton('exit');
+    if (!quiet) { play('open'); haptic('medium'); ui.toast("You're in the show! Pick a move →"); }
+  } else {
+    me.x += me.ox || 0; me.y += me.oy || 0; me.ox = 0; me.oy = 0;
+    me.tx = me.x; me.ty = me.y; me.show = false;
+    state.cam.yaw = 0; state.cam.pitch = 0.42; state.zoom = 1;
+    scene.roamSnap = true;
+    controls.setEnabled(true);
+    ui.setShowButton(null);
+    if (!quiet) { play('close'); haptic('light'); }
+  }
+  syncSoon();
+}
+
+function moveMe(dt) {
+  const me = state.me, cam = state.cam;
+  const look = controls.takeLook();
+  const inp = controls.read();
+  cam.yaw -= look.dx * 0.0065 + inp.turn * dt * 2.2;
+  cam.pitch = Math.min(0.92, Math.max(0.08, cam.pitch + look.dy * 0.004));
+  // joystick is relative to the camera: up = forward (into the screen)
+  const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw);
+  const rx = Math.cos(cam.yaw), rz = -Math.sin(cam.yaw);
+  const vx = rx * inp.x + fx * inp.y, vz = rz * inp.x + fz * inp.y;
+  const sp = Math.hypot(vx, vz);
+  let wx = FLOOR.x0 + me.x * SX, wz = FLOOR.z0 + me.y * SY;
+  if (sp > 0.01) {
+    const step = RUN_SPEED * Math.min(1, sp) * dt;
+    wx = Math.min(WALK.x1, Math.max(WALK.x0, wx + (vx / sp) * step));
+    wz = Math.min(WALK.z1, Math.max(WALK.z0, wz + (vz / sp) * step));
+    me.dirX = vx / sp; me.dirZ = vz / sp;
+    me.walkPhase += step * 2.4;
+    me.facing = me.dirX * rx + me.dirZ * rz < 0 ? -1 : 1;
+    if (!me.walking) syncSoon(); // tell others right away that I started running
+    me.walking = true;
+  } else {
+    if (me.walking) syncSoon();
+    me.walking = false;
+  }
+  me.x = (wx - FLOOR.x0) / SX; me.y = (wz - FLOOR.z0) / SY;
+  me.tx = me.x; me.ty = me.y;
+  const near = me.x > JOIN_ZONE.x0 && me.x < JOIN_ZONE.x1 && me.y > JOIN_ZONE.y0 && me.y < JOIN_ZONE.y1;
+  ui.setShowButton(near ? 'join' : null);
+}
+
 // ---------- bots (test crowd) ----------
 for (const b of makeBots()) {
-  const a = makeAvatar(b.id, b.name, b.look, b.x, b.y, 0, { isBot: true, seed: b.seed });
+  const a = makeAvatar(b.id, b.name, b.look, b.x, b.y, 0, { isBot: true, seed: b.seed, show: true });
   state.bots.push(a);
   state.avatars.set(a.id, a);
 }
@@ -479,12 +575,13 @@ ui.onEnter(async () => {
       if (saved !== null && /^[0-7]$/.test(saved)) move = Number(saved);
     } catch { /* storage blocked */ }
     state.move = move;
-    state.me = makeAvatar(m.id, m.name, m.look, m.x, m.y, move, { isMe: true });
+    state.me = makeAvatar(m.id, m.name, m.look, m.x, m.y, move, { isMe: true, show: false });
     loadGifts(); // so "My Gifts" is ready when the wardrobe opens
     state.avatars.set(m.id, state.me);
     ui.setMove(move);
     ui.hideEnter();
-    ui.addSystem(`Welcome, ${m.name}! Pick a move on the right →`);
+    setMode('roam', true);
+    ui.addSystem(`Welcome, ${m.name}! Walk to the dance floor and join the show 🎶`);
     if (m.isNew) setTimeout(() => ui.openWardrobe(), 900);
     doSync();
   } catch (e) {
@@ -525,7 +622,7 @@ function frame() {
   // Bots: move changes every 8 bars; a line every few seconds (same on every phone).
   for (const b of state.bots) b.move = botMove(b, tl);
   // Auto-dance: my move follows the music (sent to the server so others see it).
-  if (state.autoDance && state.me) {
+  if (state.autoDance && state.me && state.mode === 'show') {
     const m = autoMove(state.me.id % 100000, tl);
     if (m !== state.move) { state.move = m; state.me.move = m; ui.setMove(m); syncSoon(); }
   }
@@ -554,11 +651,13 @@ function frame() {
     state.lastBotSlot = slot;
   }
 
+  if (state.me && state.mode === 'roam') moveMe(dt);
   for (const a of state.avatars.values()) {
     updateAvatar(a, dt);
     if (a.gone && a.alpha <= 0.01) state.avatars.delete(a.id);
   }
-  keepSpacing([...state.avatars.values()].filter((a) => !a.gone), dt);
+  keepSpacing([...state.avatars.values()].filter((a) => !a.gone && a.show), dt);
+  for (const a of state.avatars.values()) if (!a.show) { a.ox *= 1 - Math.min(1, dt * 4); a.oy *= 1 - Math.min(1, dt * 4); }
 
   // Spotlight: whoever just commented gets the camera + a big readable card.
   if (state.spotlight && now > state.spotlight.until) { state.spotlight = null; ui.hideSpot(); }
@@ -590,8 +689,9 @@ function frame() {
     names: settings.names,
     meId: state.me ? state.me.id : null,
     spotlight: state.spotlight,
-    autoCamera: state.autoCamera,
+    autoCamera: state.autoCamera && state.mode === 'show',
     camMode: state.camMode,
+    roam: state.me && state.mode === 'roam' ? { x: state.me.x, y: state.me.y, yaw: state.cam.yaw, pitch: state.cam.pitch } : null,
     zoom: state.zoom,
     shake: !REDUCED_MOTION && settings.shake,
     spectrum: spec,
@@ -603,5 +703,5 @@ requestAnimationFrame(frame);
 
 if (!inTelegram) {
   console.info('Club Neon dev mode: using local /api endpoints');
-  window.__club = { dj, state, track: () => timeline(clock.now()).track.title }; // dev/test hook
+  window.__club = { dj, state, controls, setMode, track: () => timeline(clock.now()).track.title }; // dev/test hook
 }

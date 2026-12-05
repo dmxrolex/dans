@@ -257,6 +257,21 @@ export class UI {
     }
   }
 
+  // ---------- join / exit the show ----------
+  // kind: 'join' (near the dance floor), 'exit' (in the show) or null (hidden)
+  setShowButton(kind) {
+    if (kind === this.showKind) return;
+    this.showKind = kind;
+    const b = $('showBtn');
+    if (!this.showWired) {
+      this.showWired = true;
+      b.addEventListener('click', () => { if (this.showKind === 'join') this.h.onJoinShow(); else if (this.showKind === 'exit') this.h.onExitShow(); });
+    }
+    b.className = 'show-btn ' + (kind || 'hidden');
+    b.innerHTML = kind === 'join' ? '<span class="sb-ic">♪</span>JOIN THE SHOW' : kind === 'exit' ? '<span class="sb-ic">⟵</span>EXIT' : '';
+    b.setAttribute('aria-label', kind === 'join' ? 'Join the show' : 'Leave the show');
+  }
+
   // ---------- enter screen ----------
   onEnter(fn) { $('enterBtn').addEventListener('click', fn); }
 

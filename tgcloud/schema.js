@@ -16,6 +16,7 @@ export const players = table('players', {
   emote:    text('emote').notNull().default(''),
   emoteTs:  integer('emote_ts').notNull().default(0),
   photo:    text('photo').notNull().default(''), // Telegram profile photo URL (the in-game profile picture)
+  state:    integer('state').notNull().default(0), // STATE_* bits: joined the show, walking, facing left
 }, (t) => ({
   roomSeenIdx: index('idx_players_room_seen').on(t.room, t.lastSeen),
 }));

@@ -78,6 +78,7 @@ Production will be a different bot later.
 | Crowd | Original **generated pixel-art sprites**: 8 character types (human, cat, bunny, frog, robot, skeleton, ninja, alien) × colours, hair, tops, extras (shades, cap, headphones, star shades, flower, crown, halo). Sheets use the Stream Avatars row layout so licensed packs can drop in (`web/avatars/packs.json`) |
 | Names / chat | Feed lines show the sender's pixel face + a colour per name; big pixel-font names; comment → pixel bubble on the speaker + camera zoom (other labels hide); TikTok-style feed bottom-left; chat bubble button opens keyboard, Enter sends |
 | Crowd spacing | Dancers keep personal space (≈ a body-width when few, shrinking as the floor fills); server spawns new players in the emptiest spot; dance area spans the whole floor |
+| Roaming (`web/js/controls.js`) | Players spawn at the club entrance and **walk around freely** with a third-person follow camera. Phone: floating joystick on the left (appears under the thumb), swipe on the right to turn the view. PC: WASD/arrows to move, mouse-drag to look, Q/E to turn. Sprites run (walk cycle) and face the way they move. Near the dance floor a **♪ JOIN THE SHOW** button appears; joining switches to the show (dancing, moves dock, auto-director camera) and shows **⟵ EXIT**, which goes back to roaming. Others see roaming players running in real time (`players.state` bits: SHOW=1, WALK=2). Bounds are a rectangle (no collisions with the bar/speakers yet) |
 | Moves | 8 dance moves locked to the beat; right-side dock with 3 quick moves + arrow for all moves (LRU swap); **Auto-dance** toggle (moves follow song sections) |
 | Camera | 🎬 **Auto director** (default: cuts by section/phrase: wide on drops, push-in on builds, DJ/top on breaks), plus Stage / Close-up / From above; pinch & wheel zoom |
 | Music | Shared playlist synced by server time. Currently **6 CC BY 4.0 tracks by Kevin MacLeod** (credited in-app). `dev/analyze-tracks.mjs` detects BPM, beat offset, per-bar energy and sections → `web/music/tracks.json`. Fallback: built-in synthesized 8-bit/EDM tracks |
@@ -135,10 +136,11 @@ Telegram client ──Mini App (web/)──► Telegram.WebApp.Serverless.call('
    ✅ Step 1 shipped in v0.5: wear your gift as your character.
 4. **Retention:** daily check-in + streaks, scheduled prime-time sets, weekly
    leaderboards, seasons, crews/rooms per Telegram group, shareable clips.
-5. **Side games:** rhythm mini-game ("Drop Run", Geometry-Dash-style one-tap on the beat)
+5. **Portals on the walls** leading to separate games (owner's plan, "work for another day").
+6. **Side games:** rhythm mini-game ("Drop Run", Geometry-Dash-style one-tap on the beat)
    feeding progression; skill-based prizes only.
-6. **Art upgrades:** commissioned anime-style DJ, more character packs (Stream Avatars layout).
-7. **Production:** new bot, real prices (`TEST_PRICE_STARS = null`), `BOTS_ENABLED`
+7. **Art upgrades:** commissioned anime-style DJ, more character packs (Stream Avatars layout).
+8. **Production:** new bot, real prices (`TEST_PRICE_STARS = null`), `BOTS_ENABLED`
    decision (off or clearly labelled), licensed music, load test of polling.
 
 ## 7. Hard constraints (do not break)
@@ -186,6 +188,7 @@ Telegram client ──Mini App (web/)──► Telegram.WebApp.Serverless.call('
 | 2026-12-02 | Popular songs / NCS refused for licensing reasons → CC BY dance tracks (Kevin MacLeod) + beat analysis driving auto camera, shakes and auto-dance. |
 | 2026-12-03 | Added this PROJECT.md as the handover guide for future sessions. |
 | 2026-12-05 | Disco ball rebuilt (`web/js/discoball.js`): ~500 mirror tiles with fake glass reflections (rainbow, glints, sparkles), 3 pin spots, reflected rays and light spots sweeping the room; light show modes dark/slow/fast/drop per section and bar, the club dims in blackout moments; new `ball` camera shot. |
+| 2026-12-05 | Free roaming: players enter walking (joystick + swipe-look on phones, WASD + mouse on PC, third-person camera) and join/exit the dance show with a button near the floor. New `players.state` column (migrate --safe). Portals on the walls planned next. |
 | 2026-12-05 | Start screen is just "TAP TO CONTINUE". Owner's rule: in-game profile picture = Telegram profile photo. |
 | 2026-12-04 | Shop v0.8: anime kingdom backdrop (blurred) and painted card art, made with free AI image tools (FLUX.1-schnell Space on Hugging Face; Pollinations.ai when the free GPU quota ran out). Less background animation. Weak art (crown, halo, hoard, hearts backdrop) can be regenerated later and dropped into `web/assets/shop/` with the same names. |
 | 2026-12-04 | Mira is now the owner's own 3D model (armoured anime girl), optimised to 1.7 MB and shown waist-up in the shop with no text. The 2D SVG drawing was removed. |

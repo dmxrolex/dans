@@ -84,6 +84,7 @@ export class Stage3D {
     this.labelCache = new Map();
     this.particles = [];
     this.eqHeights = new Float32Array(EQ_COLS);
+    this.camRight = new THREE.Vector3(1, 0, 0);
 
     this.build();
     this.resize();
@@ -575,7 +576,8 @@ export class Stage3D {
       seen.add(a.id);
       const v = this.viewFor(a);
       const [wx, wz] = floorToWorld(a.x + (a.ox || 0), a.y + (a.oy || 0));
-      const pf = poseFrame(a.move, tl.beatF + (a.id % 3) * 0.0, e, a.walking, a.walkPhase);
+      // walking around: idle when standing, run when moving; dancing only in the show
+      const pf = poseFrame(a.show === false ? 0 : a.move, tl.beatF + (a.id % 3) * 0.0, e, a.walking, a.walkPhase);
       const scale = clamp(a.alpha, 0.01, 1);
       if (v.isGift) {
         // Gift dancer: bounce, squash and tilt on the beat.
@@ -586,7 +588,9 @@ export class Stage3D {
         v.sprite.scale.set(H * (pf.sx || 1), H * (pf.sy || 1), 1);
         v.sprite.material.rotation = sw * (a.move === 2 || a.move === 5 ? 0.22 : 0.1) * (0.5 + e);
       } else {
-        this.setFrame(v.sprite, v.sheet, pf, a.facing < 0, CHAR_H * scale);
+        // Runners face the way they move on screen; dancers use their own facing.
+        const flip = a.walking && (a.dirX || a.dirZ) ? a.dirX * this.camRight.x + a.dirZ * this.camRight.z < 0 : a.facing < 0;
+        this.setFrame(v.sprite, v.sheet, pf, flip, CHAR_H * scale);
       }
       v.group.position.set(wx, 0, wz);
       v.group.visible = blockZ === null || S.spotlight.avatar.id === a.id || !(wz > blockZ + 0.15 && Math.abs(wx - blockX) < 1.7);
@@ -642,6 +646,25 @@ export class Stage3D {
     if (this.camera.fov !== fov) { this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
     const drift = Math.sin(t * 0.08) * (portrait ? 1.2 : 2.2);
     let goalPos, goalLook;
+    if (S.roam) {
+      // Walking around: third-person camera behind my character. yaw 0 looks at the stage.
+      const r = S.roam;
+      const [wx, wz] = floorToWorld(r.x, r.y);
+      const dist = 6.2 * (S.zoom || 1), h = 1.2 + 4.4 * r.pitch;
+      goalPos = new THREE.Vector3(wx + Math.sin(r.yaw) * dist, h + 1.4, wz + Math.cos(r.yaw) * dist);
+      goalPos.x = clamp(goalPos.x, -16.2, 16.2);
+      goalPos.z = clamp(goalPos.z, -12.5, 21.6);
+      goalLook = new THREE.Vector3(wx - Math.sin(r.yaw) * 3, 1.5 + (1 - r.pitch) * 1.2, wz - Math.cos(r.yaw) * 3);
+      // snappy follow so steering feels direct
+      const k = 1 - Math.exp(-dt * (this.roamSnap ? 60 : 9));
+      this.roamSnap = false;
+      this.camPos.lerp(goalPos, k);
+      this.camLook.lerp(goalLook, k);
+      this.camera.position.copy(this.camPos);
+      this.camera.lookAt(this.camLook);
+      this.camRight.set(Math.cos(r.yaw), 0, -Math.sin(r.yaw));
+      return;
+    }
     if (S.spotlight && S.spotlight.avatar && S.autoCamera) {
       // Close-up that keeps the head and the comment on it in frame.
       const a = S.spotlight.avatar;
@@ -699,6 +722,8 @@ export class Stage3D {
     this.camera.position.x += (Math.sin(t * 91) * 0.5) * sh;
     this.camera.position.y += (Math.sin(t * 77 + 1) * 0.5 + 0.4) * sh;
     this.camera.lookAt(this.camLook);
+    const m = this.camera.matrixWorld.elements;
+    this.camRight.set(m[0], 0, m[2]).normalize();
   }
 
   // Auto camera director: picks a shot from the music structure. Shots change at
