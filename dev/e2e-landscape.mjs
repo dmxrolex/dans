@@ -15,7 +15,7 @@ const phone = (w, h) => browser.newContext({ viewport: { width: w, height: h }, 
 
 // A moment mid-drop (computed in a browser so it uses the real playlist).
 const probe = await (await browser.newContext()).newPage();
-await probe.goto(URL + '?dev=Probe');
+await probe.goto(URL + '?dev=Probe', { waitUntil: 'domcontentloaded', timeout: 60000 });
 const shift = await probe.evaluate(async () => {
   const m = await import('/js/music.js');
   await m.loadPlaylist();
@@ -31,7 +31,7 @@ const dropTrack = await probe.evaluate(async (sh) => (await import('/js/music.js
 const pc = await phone(390, 844);
 const pp = await pc.newPage();
 pp.on('pageerror', (e) => errors.push('portrait: ' + e.message));
-await pp.goto(URL + '?dev=Upright');
+await pp.goto(URL + '?dev=Upright', { waitUntil: 'domcontentloaded', timeout: 60000 });
 await pp.waitForTimeout(600);
 const rotateShown = await pp.evaluate(() => getComputedStyle(document.getElementById('rotate')).display !== 'none');
 
@@ -42,7 +42,7 @@ for (const name of ['Mila', 'Kai', 'Noor']) {
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(name + ': ' + e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(name + ' console: ' + m.text()); });
-  await page.goto(URL + '?dev=' + name + '&shift=' + shift);
+  await page.goto(URL + '?dev=' + name + '&shift=' + shift, { waitUntil: 'domcontentloaded', timeout: 60000 });
   players.push(page);
 }
 for (const p of players) { await p.click('#enterBtn'); await p.waitForTimeout(300); }
@@ -80,13 +80,13 @@ await players[0].screenshot({ path: `${OUT}/L5-top.png` });
 await players[0].click('#shopBtn');
 await players[0].waitForTimeout(800);
 await players[0].screenshot({ path: `${OUT}/L6-shop.png` });
-const shopCards = await players[0].$$eval('.bc .bc-ribbon', (els) => els.map((e) => e.textContent));
+const shopCards = await players[0].$$eval('.bc .bc-name', (els) => els.map((e) => e.textContent));
 
 // Desktop
 const wide = await browser.newContext({ viewport: { width: 1280, height: 720 } });
 const wp = await wide.newPage();
 wp.on('pageerror', (e) => errors.push('desktop: ' + e.message));
-await wp.goto(URL + '?dev=Desk&shift=' + shift);
+await wp.goto(URL + '?dev=Desk&shift=' + shift, { waitUntil: 'domcontentloaded', timeout: 60000 });
 await wp.click('#enterBtn');
 await wp.waitForTimeout(1200);
 await wp.evaluate(() => document.getElementById('invClose').click());

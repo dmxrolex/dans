@@ -10,6 +10,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { getSheet, poseFrame, frameRect, DJ_LOOK } from './sprites.js';
 import { DJ_NAME } from './music.js';
 import { Venue } from './venue.js';
+import { DiscoBall } from './discoball.js';
 import { giftRenderer, tickGifts, rarityOf } from './giftanim.js';
 
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -99,6 +100,7 @@ export class Stage3D {
     const dir = new THREE.DirectionalLight('#ffffff', 2.2);
     dir.position.set(5, 12, 10);
     S.add(dir);
+    this.dirLight = dir;
 
     // Back glow wall (gives the bright hazy club look behind the voxels).
     const bgc = document.createElement('canvas');
@@ -236,30 +238,8 @@ export class Stage3D {
     S.add(ringGlow);
     this.ringGlow = ringGlow;
 
-    // Disco ball + reflected light dots
-    this.ball = new THREE.Mesh(
-      new THREE.IcosahedronGeometry(1.0, 2),
-      new THREE.MeshLambertMaterial({ color: '#e8f0ff', flatShading: true, emissive: '#30384a' }),
-    );
-    this.ball.position.set(0, 10.2, 2.5);
-    S.add(this.ball);
-    const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 4), new THREE.MeshBasicMaterial({ color: '#222831' }));
-    cable.position.set(0, 13.1, 2.5);
-    S.add(cable);
-    this.ballGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: '#ffffff', transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
-    this.ballGlow.position.copy(this.ball.position);
-    this.ballGlow.scale.set(5, 5, 1);
-    S.add(this.ballGlow);
-    const dotTex = radialTexture();
-    this.dots = [];
-    for (let i = 0; i < 46; i++) {
-      const d = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex, color: '#ffffff', transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
-      const r = 2 + Math.random() * 8;
-      d.userData = { r, a: Math.random() * Math.PI * 2, y: Math.random() < 0.7 ? 0.09 : 1 + Math.random() * 8, s: 0.18 + Math.random() * 0.22 };
-      d.scale.set(d.userData.s, d.userData.s, 1);
-      S.add(d);
-      this.dots.push(d);
-    }
+    // Disco ball: mirror tiles, pin spots, reflected rays and light spots (discoball.js)
+    this.disco = new DiscoBall(S, new THREE.Vector3(0, 10.2, 2.5), glowTex);
 
     // LED pillars at the sides of the stage
     this.pillarCanvas = document.createElement('canvas');
@@ -558,10 +538,14 @@ export class Stage3D {
     const brk = tl.section.name === 'break';
 
     // atmosphere
-    const fogCol = hsl(hue, 0.45, brk ? 0.35 : 0.62 + 0.08 * kick * e);
+    this.dt = dt;
+    const dark = this.disco.dark; // blackout moments from the disco ball's light show
+    const fogCol = hsl(hue, 0.45, (brk ? 0.35 : 0.62 + 0.08 * kick * e) * (1 - 0.7 * dark));
     this.scene.fog.color.copy(fogCol);
-    this.scene.background.copy(hsl(hue, 0.35, 0.12));
-    this.paintBackdrop(hue, e, kick, brk);
+    this.scene.background.copy(hsl(hue, 0.35, 0.12 * (1 - 0.6 * dark)));
+    this.hemi.intensity = 2.4 * (1 - 0.72 * dark);
+    this.dirLight.intensity = 2.2 * (1 - 0.8 * dark);
+    this.paintBackdrop(hue, e * (1 - dark), kick, brk || dark > 0.5);
     this.neonMat.color.copy(hsl(hue + 60, 1, 0.6 + 0.2 * kick));
     this.glow.material.color.copy(hsl(hue + 30, 0.8, 0.8));
     this.glow.material.opacity = 0.12 + 0.2 * e + 0.2 * kick * e;
@@ -682,6 +666,11 @@ export class Stage3D {
       const p = clamp(tl.sectionProgress, 0, 1);
       goalPos = new THREE.Vector3(drift * 0.4, lerp(7.5, 3.8, p), lerp(16, 10, p));
       goalLook = new THREE.Vector3(0, lerp(2.6, 2.2, p), lerp(-3, 1, p));
+    } else if (mode === 'ball') {
+      // looking up at the disco ball from the crowd, slowly circling
+      const a = t * 0.12;
+      goalPos = new THREE.Vector3(Math.sin(a) * 5.5, 4.2, 2.5 + Math.cos(a) * 5.5 + 3);
+      goalLook = new THREE.Vector3(0, 9.6, 2.5);
     } else if (mode === 'top') {
       goalPos = new THREE.Vector3(drift * 0.3, 15.5, 12);
       goalLook = new THREE.Vector3(0, 0, 2.2);
@@ -717,10 +706,10 @@ export class Stage3D {
   // phones cut at the same moment. Drops always open on the wide impact shot.
   autoShot(tl) {
     const pools = {
-      drop: ['wide', 'orbit', 'low', 'stage', 'top', 'close'],
+      drop: ['wide', 'orbit', 'low', 'stage', 'top', 'close', 'ball'],
       build: ['push'],
-      break: ['dj', 'top', 'orbit'],
-      groove: ['stage', 'orbit', 'close', 'dj'],
+      break: ['ball', 'dj', 'ball', 'orbit'],
+      groove: ['stage', 'orbit', 'close', 'dj', 'ball'],
       intro: ['wide', 'dj'],
       outro: ['top', 'wide'],
     };
@@ -751,16 +740,7 @@ export class Stage3D {
 
   updateScenery(tl, hue, t, spec) {
     const e = tl.energy, kick = tl.kick;
-    this.ball.rotation.y = t * 0.6;
-    this.ballGlow.material.opacity = 0.25 + 0.35 * kick * e;
-    const spin = t * 0.35;
-    for (const d of this.dots) {
-      const u = d.userData;
-      const a = u.a + spin;
-      d.position.set(Math.cos(a) * u.r, u.y, 2.5 + Math.sin(a) * u.r * 0.7);
-      d.material.opacity = (0.35 + 0.5 * e) * (0.7 + 0.3 * Math.sin(t * 7 + u.r));
-      d.material.color.copy(hsl(hue + u.r * 20, 0.6, 0.85));
-    }
+    this.disco.update(tl, hue, t, this.dt || 0.016, this.camera);
     // pillars: stacked LED segments that climb with the music
     this.pillarFrame = (this.pillarFrame || 0) + 1;
     if (this.pillarFrame % 3 === 0) {
