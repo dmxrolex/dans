@@ -4,27 +4,23 @@
 // the model's own space (x = her left, y = up, z = towards the viewer), so the
 // poses below read like plain directions whatever the bone's local axes are.
 //
-//   const rig = makeRig(model);  // null if the bones aren't there
-//   rig.update(t, lookX, lookY); // t in seconds, look in -1..1 (pointer)
-//   rig.gesture('wave' | 'salute' | 'present');
+//   const rig = makeRig(model);   // null if the bones aren't there
+//   rig.update(t, look);          // t in seconds; look = { x, y } in -1..1 or null
+//
+// Behaviour:
+//   - relaxed pose out of the T-pose, breathing, weight shift, hair/coat follow-through
+//   - follows the cursor with eyes, head, neck and a little of the chest (PC)
+//   - with no cursor (phones, or the mouse left alone) she looks around on her
+//     own: playful glances left/right/up, head tilts, little nods
+//   - blinks every few seconds (Blink_L / Blink_R shape keys), sometimes twice
 
 import * as THREE from '../vendor/three.module.min.js';
 
-const smooth = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
+// Arm pose per side (s = +1 left arm at +x, -1 right arm at -x). Radians.
+const ARM = { down: 1.22, fwd: 0.1, out: 0.1, fore: 0.18, foreFwd: 0.32 };
 
-// Arm poses per side (s = +1 left arm at +x, -1 right arm at -x). Angles in radians.
-//   down: arm from T-pose towards the body (about z), fwd: swing forward (about x),
-//   out: elbow forward (about y), fore: forearm bend up (about z), foreFwd: forearm forward (about x),
-//   twist: forearm/hand roll, wrist: hand bend (same way as fore).
-const REST = { down: 1.22, fwd: 0.1, out: 0.1, fore: 0.18, foreFwd: 0.32, twist: 0, wrist: 0 };
-const GESTURES = {
-  // Right hand (viewer's left) raised beside the face, palm out, waving.
-  wave: { dur: 2.8, R: { down: 0.3, fwd: 0.05, out: 0.95, fore: 2.35, foreFwd: 0.25, twist: 0 }, wave: 1 },
-  // Commander's salute: right hand to the brim of the cap.
-  salute: { dur: 2.4, R: { down: -0.05, fwd: 0.1, out: 0.55, fore: 2.5, foreFwd: 0.1, twist: 0, wrist: 0.45 }, head: 0.06 },
-  // Presents the shop: left hand (viewer's right) opens towards the items, palm up.
-  present: { dur: 3, L: { down: 0.85, fwd: 0.55, out: 0.55, fore: 0.75, foreFwd: 0.2, twist: 1.3, wrist: -0.3 }, head: 0.04, turn: 0.12 },
-};
+const ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
+const rand = (a, b) => a + Math.random() * (b - a);
 
 export function makeRig(model) {
   const B = {};
@@ -33,6 +29,14 @@ export function makeRig(model) {
   const bones = Object.values(B);
   const rest = new Map(bones.map((b) => [b, b.quaternion.clone()]));
   const mq = new THREE.Quaternion(), pq = new THREE.Quaternion(), tq = new THREE.Quaternion(), ax = new THREE.Vector3();
+
+  // Blink shape keys (each eyelid may be split into several meshes).
+  const blinkTargets = [];
+  model.traverse((o) => {
+    const d = o.morphTargetDictionary;
+    if (!d) return;
+    for (const name of ['Blink_L', 'Blink_R', 'Blink']) if (d[name] !== undefined) blinkTargets.push([o, d[name]]);
+  });
 
   // Turn bone `b` by `ang` about axis (x, y, z) given in model space.
   function turn(b, x, y, z, ang) {
@@ -43,41 +47,54 @@ export function makeRig(model) {
     b.quaternion.premultiply(tq.setFromAxisAngle(ax, ang));
   }
 
-  function arm(side, p, wave, t) {
+  function arm(side, br) {
     const s = side === 'L' ? 1 : -1;
-    const up = B['UpperArm_' + side], lo = B['LowerArm_' + side], hand = B['Hand_' + side];
-    turn(up, 0, 0, 1, -s * p.down);
-    turn(up, 1, 0, 0, -p.fwd);
-    turn(up, 0, 1, 0, -s * p.out);
-    turn(lo, 0, 0, 1, s * p.fore);
-    turn(lo, 1, 0, 0, -p.foreFwd);
-    if (p.twist) turn(lo, 0, 1, 0, s * p.twist);
-    if (wave) turn(lo, 0, 0, 1, s * wave * 0.32 * Math.sin(t * 9));
-    // relaxed fingers
+    turn(B['UpperArm_' + side], 0, 0, 1, -s * (ARM.down - 0.012 * br));
+    turn(B['UpperArm_' + side], 1, 0, 0, -ARM.fwd);
+    turn(B['UpperArm_' + side], 0, 1, 0, -s * ARM.out);
+    turn(B['LowerArm_' + side], 0, 0, 1, s * ARM.fore);
+    turn(B['LowerArm_' + side], 1, 0, 0, -ARM.foreFwd);
     for (const f of ['Index', 'Middle', 'Ring', 'Pinky']) for (let i = 1; i <= 3; i++) {
       turn(B[`${f}_${side}_${i}`], 1, 0, 0, -0.16 - (f === 'Pinky' ? 0.08 : 0));
     }
-    if (hand) { turn(hand, 1, 0, 0, -0.12); if (p.wrist) turn(hand, 0, 0, 1, s * p.wrist); }
+    turn(B['Hand_' + side], 1, 0, 0, -0.12);
   }
 
-  const lerpPose = (a, b, w) => {
-    const o = {};
-    for (const k in a) o[k] = a[k] + ((b && b[k] !== undefined ? b[k] : a[k]) - a[k]) * w;
-    return o;
-  };
+  // Gaze: where she looks (x right = viewer's right, y down), eased.
+  const gaze = { x: 0, y: 0, tilt: 0 };      // head (slow)
+  const eyes = { x: 0, y: 0 };                // eyes (fast, lead the head)
+  // Idle look-around target.
+  const idle = { x: 0, y: 0, tilt: 0, until: 0, nod: -10 };
+  // Blink timing.
+  let blinkAt = 1.5, blinkStart = -10;
+  let clock = 0, swayPrev = 0, lag = 0, lagV = 0;
 
-  let cur = null, curT0 = 0, clock = 0, nextAuto = 4, order = 0;
-  const look = { x: 0, y: 0 };
-  let swayPrev = 0, lag = 0, lagV = 0;
+  function pickIdle(t) {
+    const r = Math.random(), side = () => (Math.random() < 0.5 ? -1 : 1);
+    if (r < 0.32) { idle.x = rand(0.55, 0.95) * side(); idle.y = rand(-0.25, 0.15); }   // glance aside
+    else if (r < 0.52) { idle.x = rand(-0.2, 0.2); idle.y = rand(-0.1, 0.1); }         // back to you
+    else if (r < 0.68) { idle.x = rand(-0.5, 0.5); idle.y = rand(-0.55, -0.35); }      // look up, curious
+    else if (r < 0.84) { idle.x = rand(-0.3, 0.3); idle.y = rand(-0.05, 0.1); idle.nod = t; } // little nod
+    else { idle.x = rand(0.4, 0.8) * side(); idle.y = rand(0.1, 0.35); }               // peek down to the side
+    idle.tilt = Math.random() < 0.55 ? rand(0.06, 0.13) * side() : 0;
+    idle.until = t + rand(1.1, 2.6);
+  }
 
-  const rig = {
-    auto: true, // random gestures every few seconds
-    gesture(name) {
-      if (!GESTURES[name]) return;
-      if (cur && clock - curT0 < GESTURES[cur].dur * 0.7) return;
-      cur = name; curT0 = clock;
-    },
-    update(t, lookX = 0, lookY = 0) {
+  function blinkAmount(t) {
+    if (t >= blinkAt) {
+      blinkStart = t;
+      // Sometimes a quick double blink, otherwise wait a few seconds.
+      blinkAt = t + (Math.random() < 0.18 ? 0.36 : rand(2.4, 5.2));
+    }
+    const k = t - blinkStart;
+    if (k < 0.07) return ease(k / 0.07);              // close
+    if (k < 0.11) return 1;                            // closed
+    if (k < 0.25) return 1 - ease((k - 0.11) / 0.14); // open
+    return 0;
+  }
+
+  return {
+    update(t, look) {
       const dt = Math.min(0.1, Math.max(0, t - clock));
       clock = t;
       for (const b of bones) b.quaternion.copy(rest.get(b));
@@ -85,45 +102,48 @@ export function makeRig(model) {
       model.getWorldQuaternion(mq);
       mq.invert();
 
-      // Gestures now and then: wave, present, salute...
-      if (rig.auto && !cur && t > nextAuto) {
-        rig.gesture(['wave', 'present', 'salute'][order++ % 3]);
-        nextAuto = t + 7 + Math.random() * 4;
+      // Where to look: the cursor, or her own playful look-around.
+      let tx, ty, tt;
+      if (look) {
+        tx = look.x; ty = look.y; tt = -look.x * 0.04;
+        idle.until = t + 0.8;
+      } else {
+        if (t > idle.until) pickIdle(t);
+        tx = idle.x; ty = idle.y; tt = idle.tilt;
       }
-      let w = 0, g = null;
-      if (cur) {
-        g = GESTURES[cur];
-        const k = (t - curT0) / g.dur;
-        if (k >= 1) { cur = null; nextAuto = Math.max(nextAuto, t + 5); }
-        else w = smooth(k / 0.22) * smooth((1 - k) / 0.25);
-      }
+      const kh = Math.min(1, dt * (look ? 5 : 3.2)), ke = Math.min(1, dt * (look ? 14 : 9));
+      gaze.x += (tx - gaze.x) * kh; gaze.y += (ty - gaze.y) * kh; gaze.tilt += (tt - gaze.tilt) * kh;
+      eyes.x += (tx - eyes.x) * ke; eyes.y += (ty - eyes.y) * ke;
 
-      // Body: breathing, weight shift, gentle sway.
+      // Body: breathing, weight shift, gentle sway; the chest turns a little with the gaze.
       const br = Math.sin(t * 1.7), sway = Math.sin(t * 0.55);
-      turn(B.Hips, 0, 0, 1, 0.025 * sway);
-      turn(B.Hips, 0, 1, 0, 0.05 * Math.sin(t * 0.37));
-      turn(B.Spine, 0, 0, 1, -0.03 * sway);
+      turn(B.Hips, 0, 0, 1, 0.022 * sway);
+      turn(B.Hips, 0, 1, 0, 0.04 * Math.sin(t * 0.37));
+      turn(B.Spine, 0, 0, 1, -0.026 * sway);
       turn(B.Spine, 1, 0, 0, 0.012 * br);
       turn(B.Chest, 1, 0, 0, 0.018 * br - 0.01);
-      for (const sd of ['L', 'R']) turn(B['Shoulder_' + sd], 0, 0, 1, (sd === 'L' ? 1 : -1) * 0.025 * br);
+      turn(B.Chest, 0, 1, 0, gaze.x * 0.05);
+      for (const sd of ['L', 'R']) turn(B['Shoulder_' + sd], 0, 0, 1, (sd === 'L' ? 1 : -1) * 0.022 * br);
 
-      // Head follows the pointer, eased.
-      look.x += (lookX - look.x) * Math.min(1, dt * 4);
-      look.y += (lookY - look.y) * Math.min(1, dt * 4);
-      turn(B.Neck, 0, 1, 0, look.x * 0.18);
-      turn(B.Head, 0, 1, 0, look.x * 0.3 + 0.04 * Math.sin(t * 0.8) + (g && g.turn ? g.turn * w : 0));
-      turn(B.Head, 1, 0, 0, look.y * 0.18 + (g && g.head ? g.head * w : 0));
-      turn(B.Head, 0, 0, 1, 0.05 * Math.sin(t * 0.45 + 1) + 0.04 * sway);
+      // Head and neck follow the gaze; a nod now and then.
+      const nodK = t - idle.nod, nod = nodK < 0.8 ? Math.sin((nodK / 0.8) * Math.PI) * 0.1 : 0;
+      turn(B.Neck, 0, 1, 0, gaze.x * 0.12);
+      turn(B.Neck, 1, 0, 0, gaze.y * 0.05);
+      turn(B.Head, 0, 1, 0, gaze.x * 0.22 + 0.025 * Math.sin(t * 0.8));
+      turn(B.Head, 1, 0, 0, gaze.y * 0.13 + nod);
+      turn(B.Head, 0, 0, 1, gaze.tilt + 0.03 * Math.sin(t * 0.45 + 1) + 0.025 * sway);
 
-      // Arms.
-      for (const sd of ['L', 'R']) {
-        const target = g && g[sd];
-        arm(sd, target ? lerpPose(REST, target, w) : REST, sd === 'R' && g && g.wave ? w : 0, t);
+      // Eyes lead the head.
+      for (const e of [B.Eye_L, B.Eye_R]) {
+        turn(e, 0, 1, 0, eyes.x * 0.26);
+        turn(e, 1, 0, 0, eyes.y * 0.09);
       }
 
-      // Secondary motion: hair and coat trail the body's sway.
+      arm('L', br); arm('R', br);
+
+      // Secondary motion: hair and coat trail the body's sway and head turns.
       const sv = (sway - swayPrev) / Math.max(dt, 1e-3); swayPrev = sway;
-      lagV += (-sv * 0.04 - lag) * 18 * dt; lagV *= 0.9; lag += lagV * dt * 10;
+      lagV += (-sv * 0.04 - gaze.x * 0.03 - lag) * 18 * dt; lagV *= 0.9; lag += lagV * dt * 10;
       for (const n of ['HairBack_1', 'HairBack_2']) turn(B[n], 0, 0, 1, lag * 0.6 + 0.02 * Math.sin(t * 1.3));
       turn(B.HairBack_1, 1, 0, 0, -0.015 * br);
       for (const sd of ['L', 'R']) {
@@ -132,7 +152,10 @@ export function makeRig(model) {
         turn(B['CoatTail_' + sd], 1, 0, 0, 0.03 * Math.sin(t * 0.9 + s) + lag * 0.3);
       }
       turn(B.CoatTail_B, 1, 0, 0, 0.03 * Math.sin(t * 0.8));
+
+      // Blink.
+      const bl = blinkAmount(t);
+      for (const [m, i] of blinkTargets) m.morphTargetInfluences[i] = bl;
     },
   };
-  return rig;
 }

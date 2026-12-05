@@ -1,6 +1,7 @@
 // DEV ONLY (needs @gltf-transform/core + extensions): node dev/tools/join-skinned.mjs in.glb out.glb
-// then: gltf-transform optimize out.glb commander.glb --compress quantize --texture-compress webp
-//   --texture-size 1024 --simplify true --simplify-ratio 0.5 --simplify-error 0.0005 --join false --flatten false
+// then (no quality loss): gltf-transform optimize out.glb base.glb --compress false --texture-compress false
+//   --simplify false --join false --flatten false --weld true
+// and: gltf-transform meshopt base.glb commander.glb --level medium
 // Merge all skinned primitives that share a skin into one mesh (one primitive per material).
 // Assumes the skinned nodes share one parent and transform (true for Blender exports under an Armature).
 import { NodeIO } from '@gltf-transform/core';

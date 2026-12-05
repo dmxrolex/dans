@@ -1,13 +1,15 @@
 // The shop host as a 3D model (web/assets/mira/commander.glb, optimised for phones).
 // Shows her upper half, framed from the waist up. Her skeleton is animated in
-// code (rig.js): breathing, sway, head follows the pointer, and now and then a
-// wave / salute / presenting the shop (tap her for one). Drag to turn her; she eases back.
+// code (rig.js): breathing, sway, blinking; on PC her eyes and head follow the
+// mouse, otherwise (phones, idle mouse) she looks around playfully.
+// Drag to turn her; she eases back. The file is meshopt-compressed.
 //
 //   const m = await mountMira(container);   // null if WebGL or the file fails
 //   m.start(); m.stop();
 
 import * as THREE from '../vendor/three.module.min.js';
 import { GLTFLoader } from '../vendor/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from '../vendor/libs/meshopt_decoder.module.js';
 import { makeRig } from './rig.js';
 
 export const MIRA_URL = 'assets/mira/commander.glb';
@@ -40,7 +42,7 @@ export async function mountMira(container, url = MIRA_URL) {
   scene.add(fill);
 
   let gltf;
-  try { gltf = await new GLTFLoader().loadAsync(url); } catch (e) { console.warn('Mira model failed to load', e); renderer.dispose(); return null; }
+  try { gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url); } catch (e) { console.warn('Mira model failed to load', e); renderer.dispose(); return null; }
   const model = gltf.scene;
   model.traverse((o) => {
     if (o.isMesh) {
@@ -52,7 +54,7 @@ export async function mountMira(container, url = MIRA_URL) {
 
   // Pose the skeleton before measuring, so the box is her relaxed pose, not the T-pose.
   const rig = makeRig(model);
-  if (rig) { rig.update(0); model.updateMatrixWorld(true); model.traverse((o) => { if (o.isSkinnedMesh) o.boundingBox = null; }); }
+  if (rig) { rig.update(0, null); model.updateMatrixWorld(true); model.traverse((o) => { if (o.isSkinnedMesh) o.boundingBox = null; }); }
 
   // Centre her on the turntable, feet at y = 0.
   const box = new THREE.Box3().setFromObject(model);
@@ -90,23 +92,24 @@ export async function mountMira(container, url = MIRA_URL) {
   let spin = 0, spinV = 0, drag = null, running = false, raf = 0, last = 0;
   const t0 = performance.now();
   const el = renderer.domElement;
-  el.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, s: spin, moved: false }; el.setPointerCapture(e.pointerId); });
-  el.addEventListener('pointermove', (e) => {
-    if (drag) { spin = drag.s + (e.clientX - drag.x) * 0.012; if (Math.abs(e.clientX - drag.x) > 6) drag.moved = true; }
-  });
-  const end = () => {
-    if (drag && !drag.moved && rig) rig.gesture(['wave', 'salute', 'present'][taps++ % 3]);
-    drag = null;
-  };
-  // Her eyes follow the pointer anywhere on the page.
-  let lookX = 0, lookY = 0, taps = 0;
+  el.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, s: spin }; el.setPointerCapture(e.pointerId); });
+  el.addEventListener('pointermove', (e) => { if (drag) spin = drag.s + (e.clientX - drag.x) * 0.012; });
+  const end = () => { drag = null; };
+  // A mouse moved recently: she follows it (from where her face is on screen).
+  // Touch never steers her gaze; she looks around by herself instead.
+  const look = { x: 0, y: 0 };
+  let lookSeen = -1e9;
   const onLook = (e) => {
-    const r = el.getBoundingClientRect();
-    const hx = r.left + r.width * 0.5, hy = r.top + r.height * 0.2;
-    lookX = Math.max(-1, Math.min(1, (e.clientX - hx) / (window.innerWidth * 0.5)));
-    lookY = Math.max(-1, Math.min(1, (e.clientY - hy) / (window.innerHeight * 0.6)));
+    if (e.pointerType !== 'mouse') return;
+    const r = el.getBoundingClientRect(), panel = container.parentElement.getBoundingClientRect();
+    const hx = panel.width ? panel.left + panel.width / 2 : r.left + r.width / 2;
+    const hy = r.top + r.height * 0.18;
+    look.x = Math.max(-1, Math.min(1, (e.clientX - hx) / (window.innerWidth * 0.45)));
+    look.y = Math.max(-1, Math.min(1, (e.clientY - hy) / (window.innerHeight * 0.55)));
+    lookSeen = performance.now();
   };
   window.addEventListener('pointermove', onLook, { passive: true });
+  document.addEventListener('mouseleave', () => { lookSeen = -1e9; });
   el.addEventListener('pointerup', end);
   el.addEventListener('pointercancel', end);
 
@@ -114,7 +117,7 @@ export async function mountMira(container, url = MIRA_URL) {
     if (!drag) { spinV += -spin * 0.06; spinV *= 0.84; spin += spinV; }
     if (rig) {
       holder.rotation.y = spin;
-      rig.update(t, lookX, lookY);
+      rig.update(t, performance.now() - lookSeen < 4000 ? look : null);
     } else {
       holder.rotation.y = spin + 0.12 * Math.sin(t * 0.6);
       holder.rotation.z = 0.012 * Math.sin(t * 0.9);
@@ -139,7 +142,6 @@ export async function mountMira(container, url = MIRA_URL) {
     renderer, scene, camera,
     renderAt(t) { pose(t); renderer.render(scene, camera); },
     rig,
-    gesture(name) { if (rig) rig.gesture(name); },
     start() { if (!running) { running = true; resize(); last = 0; raf = requestAnimationFrame(frame); } },
     stop() { running = false; cancelAnimationFrame(raf); },
   };
