@@ -136,7 +136,7 @@ Pixelify Sans and Lilita One (Juan Montoreano), both SIL Open Font License; lice
 
 Shop backdrop and card art (`web/assets/shop/`) were generated with AI image
 models: FLUX.1-schnell (Apache-2.0) on Hugging Face and Pollinations.ai.
-The 3D Mira model (`web/assets/mira/mira.glb`) was supplied by the project owner.
+The 3D shop character (`web/assets/mira/commander.glb`) was made by the project owner.
 
 ## Music credits
 

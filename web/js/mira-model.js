@@ -1,4 +1,4 @@
-// Captain Mira as a 3D model (web/assets/mira/mira.glb, optimised for phones).
+// The shop host as a 3D model (web/assets/mira/commander.glb, optimised for phones).
 // Shows her upper half, framed from the waist up, with a gentle idle sway.
 // Drag to turn her; she eases back to face the viewer.
 //
@@ -8,7 +8,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { GLTFLoader } from '../vendor/loaders/GLTFLoader.js';
 
-export const MIRA_URL = 'assets/mira/mira.glb';
+export const MIRA_URL = 'assets/mira/commander.glb';
 
 // Framing as a fraction of her height: from VIEW_FROM (about the waist) up to the top.
 const VIEW_FROM = 0.52;

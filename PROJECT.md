@@ -56,9 +56,10 @@ appears on their character, so every viewer becomes part of the show.
    juicy UI: **Lilita One** game font for numbers/titles, chunky cards with thick ink outlines
    and hard shadows, spinning rays, staggered pop-in, jelly press on every tap, synthesized
    UI sounds (`web/js/sfx.js`: one unified tap + unique sounds per button, set with
-   `data-sfx`), icon set `web/assets/icons.svg`, mascot **Mira** (3D model supplied by the owner, an armoured anime girl, optimised from 34 MB /
-   767k triangles to `web/assets/mira/mira.glb` at 1.7 MB / 46k triangles: glTF Transform simplify 5%,
-   quantize, 1024px WebP textures; shown by `web/js/mira-model.js` from the waist up with a soft
+   `data-sfx`), icon set `web/assets/icons.svg`, shop host (3D model made by the owner: an anime commander girl in a peaked cap, black/gold/purple
+   coat; was a T-pose without a rig, so the arms were rotated down at the shoulders and baked in;
+   optimised from 3.2 MB to `web/assets/mira/commander.glb` at 1.3 MB: flatten, join, simplify 50%,
+   quantize, 1024px WebP textures; replaces the earlier armoured girl); shown by `web/js/mira-model.js` from the waist up with a soft
    fade at the bottom, idle sway and drag to turn; no nameplate or text; loaded only when the shop
    opens on PC (hidden on phones in landscape to keep space for cards)).
 
@@ -87,7 +88,7 @@ Production will be a different bot later.
 | Bots | 22 deterministic `BOT`-tagged dancers with synced moves and chat lines (`web/js/bots.js`, `BOTS_ENABLED`) |
 | Economy | Two currencies (`web/assets/gold.svg`, `snow.svg`): **Gold**, a gold doubloon with an *original* skull & crossbones (not the One Piece jolly roger, which is copyrighted), the premium coin bought with Telegram Stars (+ some activities later); **Snow**, a snow-crystal emblem, the free currency earned by dancing etc. (earning not wired yet). Tables `balances`, `payments` (charge_id makes crediting idempotent). Spending is atomic (`buyWithGold`) |
 | Coins pill | Gold + Snow balances in a pill at the bottom-right of the screen; tap opens the shop on Gold |
-| Shop (`web/js/shop.js`) | v0.8 royal treasury: blurred anime kingdom backdrop (`web/assets/shop/kingdom.webp`), static (no rays/stripes), glass header/wallet/chips, gold title, sections with gold diamond + rule, cards with painted art (`web/assets/shop/*.webp`, ~100 KB total), glass name plate, pill tags, green check when owned, smooth fade-up stagger; characters/accessories show the real pixel avatar on a painted backdrop; Love Burst has SVG hearts; confirm pop-up is a glass card (art left, text + buttons right). Mira (3D) on the left on PC. Sections: Daily Pick (countdown), **Gold** (4 packs for Stars, tags +10%/POPULAR/BEST VALUE), **Characters** (Robot, Skeleton, Ninja, Alien), **Accessories** (Crown, Halo), **Emotes** (Love Burst, Fire Hype). Items cost gold; Stars only buy gold. **Test price 1 ⭐ per pack** (`TEST_PRICE_STARS`) |
+| Shop (`web/js/shop.js`) | v0.8 royal treasury: blurred anime kingdom backdrop (`web/assets/shop/kingdom.webp`), static (no rays/stripes), glass header/wallet/chips, gold title, sections with gold diamond + rule, cards with painted art (`web/assets/shop/*.webp`, ~100 KB total), glass name plate, pill tags, green check when owned, smooth fade-up stagger; characters/accessories show the real pixel avatar on a painted backdrop; Love Burst has SVG hearts; confirm pop-up is a glass card (art left, text + buttons right). Commander girl (3D) on the left on PC. Sections: Daily Pick (countdown), **Gold** (4 packs for Stars, tags +10%/POPULAR/BEST VALUE), **Characters** (Robot, Skeleton, Ninja, Alien), **Accessories** (Crown, Halo), **Emotes** (Love Burst, Fire Hype). Items cost gold; Stars only buy gold. **Test price 1 ⭐ per pack** (`TEST_PRICE_STARS`) |
 | Inventory (`web/js/inventory.js`) | v0.7: character dancing on a glowing pedestal (tap = new move) + a line of icon tabs (gifts, character, colour, hair, hair colour, top, top colour, pants, extras, emotes) with big tiles; locked items show price → shop confirm; dice = random; ✓ saves. Minimal text |
 | Settings (`web/js/settings.js`) | Gear top-right: music and sound-effect volume, screen shake, names, bot dancers, high quality. Saved on the phone |
 | Emotes | Owned emotes appear in the moves panel; using one bursts emojis above your dancer for everyone (sent via `sync`, `players.emote/emote_ts`) |
@@ -188,6 +189,7 @@ Telegram client ──Mini App (web/)──► Telegram.WebApp.Serverless.call('
 | 2026-12-02 | Popular songs / NCS refused for licensing reasons → CC BY dance tracks (Kevin MacLeod) + beat analysis driving auto camera, shakes and auto-dance. |
 | 2026-12-03 | Added this PROJECT.md as the handover guide for future sessions. |
 | 2026-12-05 | Disco ball rebuilt (`web/js/discoball.js`): ~500 mirror tiles with fake glass reflections (rainbow, glints, sparkles), 3 pin spots, reflected rays and light spots sweeping the room; light show modes dark/slow/fast/drop per section and bar, the club dims in blackout moments; new `ball` camera shot. |
+| 2026-12-05 | New shop character: the owner's own commander-girl model replaces the armoured girl (arms lowered from T-pose, 3.2 → 1.3 MB). |
 | 2026-12-05 | Free roaming: players enter walking (joystick + swipe-look on phones, WASD + mouse on PC, third-person camera) and join/exit the dance show with a button near the floor. New `players.state` column (migrate --safe). Portals on the walls planned next. |
 | 2026-12-05 | Start screen is just "TAP TO CONTINUE". Owner's rule: in-game profile picture = Telegram profile photo. |
 | 2026-12-04 | Shop v0.8: anime kingdom backdrop (blurred) and painted card art, made with free AI image tools (FLUX.1-schnell Space on Hugging Face; Pollinations.ai when the free GPU quota ran out). Less background animation. Weak art (crown, halo, hoard, hearts backdrop) can be regenerated later and dropped into `web/assets/shop/` with the same names. |
