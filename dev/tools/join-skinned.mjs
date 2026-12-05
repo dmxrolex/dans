@@ -2,12 +2,15 @@
 // then: gltf-transform optimize out.glb commander.glb --compress quantize --texture-compress webp
 //   --texture-size 1024 --simplify true --simplify-ratio 0.5 --simplify-error 0.0005 --join false --flatten false
 // Merge all skinned primitives that share a skin into one mesh (one primitive per material).
+// Assumes the skinned nodes share one parent and transform (true for Blender exports under an Armature).
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
 const doc = await io.read(process.argv[2]);
 const root = doc.getRoot(), buf = root.listBuffers()[0];
-const nodes = root.listNodes().filter((n) => n.getSkin() && n.getMesh());
+// Meshes with morph targets (e.g. blink shape keys) stay separate so the targets survive.
+const hasTargets = (m) => m.listPrimitives().some((p) => p.listTargets().length);
+const nodes = root.listNodes().filter((n) => n.getSkin() && n.getMesh() && !hasTargets(n.getMesh()));
 const groups = new Map();
 for (const n of nodes) for (const p of n.getMesh().listPrimitives()) {
   const m = p.getMaterial(); if (!groups.has(m)) groups.set(m, []); groups.get(m).push(p);
