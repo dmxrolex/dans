@@ -38,7 +38,7 @@ export class ShopUI {
     this.el.innerHTML = `
       <div class="bs-bg" aria-hidden="true"></div>
       <div class="bs-veil" aria-hidden="true"></div>
-      <div class="mira" data-sfx="select">
+      <div class="mira" aria-hidden="true">
         <div class="mira-glow" aria-hidden="true"></div>
         <div class="mira-fig" id="miraFig"></div>
       </div>

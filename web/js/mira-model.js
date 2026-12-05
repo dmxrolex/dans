@@ -2,7 +2,7 @@
 // Shows her upper half, framed from the waist up. Her skeleton is animated in
 // code (rig.js): breathing, sway, blinking; on PC her eyes and head follow the
 // mouse, otherwise (phones, idle mouse) she looks around playfully.
-// Drag to turn her; she eases back. The file is meshopt-compressed.
+// She is decoration only: no clicks, no dragging. The file is meshopt-compressed.
 //
 //   const m = await mountMira(container);   // null if WebGL or the file fails
 //   m.start(); m.stop();
@@ -14,8 +14,9 @@ import { makeRig } from './rig.js';
 
 export const MIRA_URL = 'assets/mira/commander.glb';
 
-// Framing as a fraction of her height: from VIEW_FROM (about the waist) up to the top.
-const VIEW_FROM = 0.52;
+// Framing as a fraction of her height: from VIEW_FROM (about the waist) up to the top;
+// VIEW_FROM_NARROW (about the chest) in narrow panels.
+const VIEW_FROM = 0.52, VIEW_FROM_NARROW = 0.66;
 
 export async function mountMira(container, url = MIRA_URL) {
   let renderer;
@@ -66,11 +67,35 @@ export async function mountMira(container, url = MIRA_URL) {
   scene.add(holder);
   container.append(renderer.domElement);
 
-  const H = size.y;
-  const y0 = H * VIEW_FROM, y1 = H * 1.03;
+  const H = size.y, top = H * 1.03;
 
-  // Fit her from the waist up; in a tall box keep the head at the top and let
-  // the bottom run out of the frame (the CSS fades that edge).
+  // Half-width of her posed vertices above a given height (cached), so the
+  // framing fits what is visible (shoulders, hair, coat) rather than the hem.
+  const samples = [];
+  {
+    model.updateMatrixWorld(true);
+    const v = new THREE.Vector3();
+    model.traverse((o) => {
+      if (!o.isMesh || !o.geometry.attributes.position) return;
+      const n = o.geometry.attributes.position.count;
+      for (let i = 0; i < n; i += 3) {
+        o.getVertexPosition(i, v).applyMatrix4(o.matrixWorld);
+        samples.push(v.y, Math.abs(v.x));
+      }
+    });
+  }
+  const widthCache = new Map();
+  function halfWidthAbove(y) {
+    if (widthCache.has(y)) return widthCache.get(y);
+    let m = 0;
+    for (let i = 0; i < samples.length; i += 2) if (samples[i] > y && samples[i + 1] > m) m = samples[i + 1];
+    m = m || size.x / 2;
+    widthCache.set(y, m);
+    return m;
+  }
+
+  // Fit her from the waist up so she is never cut at the sides; in a tall box keep
+  // the head at the top and let the bottom run out of the frame (the CSS fades it).
   function resize() {
     const w = container.clientWidth || 300, h = container.clientHeight || 400;
     renderer.setSize(w, h, false);
@@ -81,20 +106,19 @@ export async function mountMira(container, url = MIRA_URL) {
     const panel = container.parentElement, cb = container.getBoundingClientRect(), pb = panel.getBoundingClientRect();
     const pw = Math.min(w, pb.width || w), cx = pb.width ? pb.left + pb.width / 2 - cb.left : w / 2;
     camera.setViewOffset(w, h, w / 2 - cx, 0, w, h);
-    const fitH = y1 - y0, fitW = size.x * 1.12 * (w / pw);
-    const dist = Math.min(fitH / 2 / tanH, fitW / 2 / (tanH * camera.aspect));
+    // Narrow panels (phones) show her from the chest up, wider ones from the waist.
+    const y0 = H * (pw / h < 0.6 ? VIEW_FROM_NARROW : VIEW_FROM), y1 = top;
+    const fitH = y1 - y0, fitW = halfWidthAbove(y0) * 2 * 1.08 * (w / pw);
+    const dist = Math.max(fitH / 2 / tanH, fitW / 2 / (tanH * camera.aspect));
     const cy = y1 - dist * tanH;
     camera.position.set(0, cy, dist + size.z / 2);
     camera.lookAt(0, cy, 0);
     camera.updateProjectionMatrix();
   }
 
-  let spin = 0, spinV = 0, drag = null, running = false, raf = 0, last = 0;
+  let running = false, raf = 0, last = 0;
   const t0 = performance.now();
   const el = renderer.domElement;
-  el.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, s: spin }; el.setPointerCapture(e.pointerId); });
-  el.addEventListener('pointermove', (e) => { if (drag) spin = drag.s + (e.clientX - drag.x) * 0.012; });
-  const end = () => { drag = null; };
   // A mouse moved recently: she follows it (from where her face is on screen).
   // Touch never steers her gaze; she looks around by herself instead.
   const look = { x: 0, y: 0 };
@@ -110,16 +134,12 @@ export async function mountMira(container, url = MIRA_URL) {
   };
   window.addEventListener('pointermove', onLook, { passive: true });
   document.addEventListener('mouseleave', () => { lookSeen = -1e9; });
-  el.addEventListener('pointerup', end);
-  el.addEventListener('pointercancel', end);
 
   function pose(t) {
-    if (!drag) { spinV += -spin * 0.06; spinV *= 0.84; spin += spinV; }
     if (rig) {
-      holder.rotation.y = spin;
       rig.update(t, performance.now() - lookSeen < 4000 ? look : null);
     } else {
-      holder.rotation.y = spin + 0.12 * Math.sin(t * 0.6);
+      holder.rotation.y = 0.12 * Math.sin(t * 0.6);
       holder.rotation.z = 0.012 * Math.sin(t * 0.9);
       holder.position.y = H * 0.004 * Math.sin(t * 2.1);
     }
