@@ -358,6 +358,7 @@ const ui = new UI({
     }
   },
   getName: () => (state.me ? state.me.name : 'You'),
+  getPhoto: () => state.photo || '',
   onSetting(k, v) {
     if (k === 'music') { dj.volume = v; dj.setMuted(dj.muted); }
     if (k === 'hq') { scene.renderer.setPixelRatio(v ? Math.min(window.devicePixelRatio || 1, 2) : 1); scene.resize(); }
@@ -462,13 +463,15 @@ ui.onEnter(async () => {
     ui.setEnterBusy(false, 'Please update Telegram to the latest version to enter the club.');
     return;
   }
-  ui.setEnterBusy(true, 'Opening the doors…');
+  ui.setEnterBusy(true, '');
   goImmersive();
   dj.start(); // inside the tap so the browser allows audio
   await fontsReady;
   try {
     const r = await timedCall(clock, 'join', { room: state.room, look: lookToString(randomLook()) });
     const m = r.me;
+    const tgPhoto = tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.photo_url;
+    state.photo = m.photo || (typeof tgPhoto === 'string' && tgPhoto.startsWith('https://') ? tgPhoto : '');
     refreshShop(); // catalog + wallet
     let move = m.move;
     try {

@@ -262,7 +262,7 @@ export class UI {
 
   setEnterBusy(busy, hint) {
     $('enterBtn').disabled = busy;
-    if (hint) $('enterHint').textContent = hint;
+    if (hint != null) $('enterHint').textContent = hint;
   }
 
   hideEnter() { $('enter').classList.add('gone'); }

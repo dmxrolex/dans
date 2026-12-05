@@ -16,6 +16,8 @@ export default async function (input, ctx) {
   const now = Date.now();
   const room = cleanRoom(input.room);
   const name = displayName(user);
+  // The in-game profile picture is always the player's Telegram profile photo.
+  const photo = typeof user.photo_url === 'string' && /^https:\/\/[^\s"'<>]{1,500}$/.test(user.photo_url) ? user.photo_url : '';
 
   const existing = await db.get(sql`SELECT look, move FROM players WHERE tg_id = ${user.id}`);
   const owned = await ownedSet(user.id);
@@ -37,16 +39,16 @@ export default async function (input, ctx) {
   x = round4(x); y = round4(y);
 
   await db.run(sql`
-    INSERT INTO players (tg_id, name, look, room, x, y, move, last_seen, last_chat, created)
-    VALUES (${user.id}, ${name}, ${look}, ${room}, ${x}, ${y}, ${move}, ${now}, 0, ${now})
+    INSERT INTO players (tg_id, name, look, room, x, y, move, last_seen, last_chat, created, photo)
+    VALUES (${user.id}, ${name}, ${look}, ${room}, ${x}, ${y}, ${move}, ${now}, 0, ${now}, ${photo})
     ON CONFLICT(tg_id) DO UPDATE SET
-      name = excluded.name, room = excluded.room,
+      name = excluded.name, room = excluded.room, photo = excluded.photo,
       x = excluded.x, y = excluded.y, last_seen = excluded.last_seen
   `);
 
   return {
     t: Date.now(),
     room,
-    me: { id: user.id, name, look, x, y, move, isNew: !existing },
+    me: { id: user.id, name, photo, look, x, y, move, isNew: !existing },
   };
 }

@@ -128,6 +128,12 @@ export function initDb(schemaModule, file = ':memory:') {
       return d;
     });
     conn.exec(`CREATE TABLE IF NOT EXISTS "${t.name}" (${defs.join(', ')})`);
+    // Columns added to the schema later: add them to an existing dev database (like `migrate --safe`).
+    const have = new Set(conn.prepare(`PRAGMA table_info("${t.name}")`).all().map((r) => r.name));
+    for (const d of defs) {
+      const col = d.match(/^"([^"]+)"/)[1];
+      if (!have.has(col)) conn.exec(`ALTER TABLE "${t.name}" ADD COLUMN ${d}`);
+    }
     for (const ix of Object.values(t.extras)) {
       if (ix.kind !== 'index') continue;
       const cols = ix.cols.map((c) => `"${c.name}"`).join(', ');

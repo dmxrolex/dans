@@ -15,6 +15,7 @@ export const players = table('players', {
   gift:     text('gift').notNull().default(''), // worn Telegram gift (JSON) or ''
   emote:    text('emote').notNull().default(''),
   emoteTs:  integer('emote_ts').notNull().default(0),
+  photo:    text('photo').notNull().default(''), // Telegram profile photo URL (the in-game profile picture)
 }, (t) => ({
   roomSeenIdx: index('idx_players_room_seen').on(t.room, t.lastSeen),
 }));

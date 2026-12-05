@@ -250,24 +250,25 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; }
 .ghost { background: rgba(255, 255, 255, 0.08); border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; font-weight: 700; }
 .wide { flex: 1; }
 
-/* ---------- enter screen ---------- */
+/* ---------- enter screen: just "TAP TO CONTINUE", tap anywhere ---------- */
 #enter {
-  position: fixed; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px;
-  background: radial-gradient(ellipse at 50% 35%, rgba(124, 77, 255, 0.35), transparent 60%), rgba(7, 4, 15, 0.82);
-  transition: opacity 0.4s ease;
+  position: fixed; inset: 0; z-index: 40; background: rgba(7, 4, 15, 0.72);
+  -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); transition: opacity 0.6s ease;
 }
 #enter.gone { opacity: 0; pointer-events: none; }
-.logo {
-  font-family: 'Pixelify Sans', Rubik, sans-serif; font-weight: 700; font-size: clamp(58px, 19vw, 104px); line-height: 0.9;
-  color: #fff;
-  text-shadow: 0 0 10px var(--hot), 0 0 30px var(--hot), 0 0 60px #7c4dff;
-  animation: flicker 3s infinite;
+#enterBtn {
+  position: absolute; inset: 0; width: 100%; height: 100%; display: grid; place-items: center;
+  background: none; border: 0; padding: 0 24px; cursor: pointer; color: #fff;
 }
-@keyframes flicker { 0%, 100% { opacity: 1; } 92% { opacity: 1; } 93% { opacity: 0.55; } 94% { opacity: 1; } 96% { opacity: 0.7; } }
-.tag { color: var(--muted); max-width: 300px; margin: 16px auto 24px; line-height: 1.4; }
-.big { font-size: 18px; padding: 16px 28px; border-radius: 18px; box-shadow: 0 8px 30px rgba(255, 61, 127, 0.4); }
-.big:disabled { opacity: 0.6; }
-.hint { color: var(--muted); font-size: 13px; margin-top: 14px; }
+.tap-text {
+  font-family: 'Pixelify Sans', monospace; font-weight: 700; font-size: clamp(40px, 9vw, 120px); line-height: 1; letter-spacing: 0.04em;
+  text-shadow: 0 0 18px rgba(185, 163, 255, 0.55); animation: breathe 2.4s ease-in-out infinite;
+}
+#enterBtn:disabled .tap-text { animation: none; opacity: 0.35; transition: opacity 0.4s; }
+@keyframes breathe { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+.enter-hint { position: absolute; left: 0; right: 0; bottom: calc(var(--safe-bottom) + 28px); margin: 0; text-align: center;
+  font-family: 'Pixelify Sans', monospace; font-size: 16px; color: var(--muted); pointer-events: none; }
+.enter-hint:empty { display: none; }
 
 /* ---------- toast ---------- */
 #toast {
@@ -314,13 +315,10 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; }
   #wardrobe #preview { grid-column: 1; grid-row: 2 / 5; align-self: center; width: 140px; height: 140px; }
   #wardrobe .tabs, #wardrobe .options, #wardrobe .sheet-actions { grid-column: 2; }
   #wardrobe .options { overflow-y: auto; padding-bottom: 6px; }
-  .logo { font-size: clamp(40px, 16vh, 80px); }
-  .tag { margin: 8px auto 14px; }
-  .big { padding: 12px 24px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .logo { animation: none; }
+  .tap-text { animation: none; }
 }
 
 
@@ -590,8 +588,13 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; }
 .inv-fx span { position: absolute; bottom: 30%; font-size: 30px; animation: floatUp 1.6s ease-out both; }
 .inv-name {
   position: absolute; top: 4px; left: 50%; transform: translateX(-50%) rotate(-2deg); z-index: 3; max-width: 100%;
-  font: 22px var(--game); color: #fff; background: var(--ink); padding: 4px 14px; border-radius: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  display: flex; align-items: center; gap: 8px;
+  font: 22px var(--game); color: #fff; background: var(--ink); padding: 4px 14px 4px 4px; border-radius: 999px; white-space: nowrap;
 }
+.inv-name #invName { overflow: hidden; text-overflow: ellipsis; }
+.inv-pfp { flex: none; width: 34px; height: 34px; border-radius: 50%; overflow: hidden; display: grid; place-items: center;
+  font: 18px var(--game); color: #fff; background: linear-gradient(135deg, #ff7fb4, #7c4dff); border: 2px solid #ffcf3f; }
+.inv-pfp img { width: 100%; height: 100%; object-fit: cover; }
 .inv-actions { position: relative; z-index: 3; display: flex; gap: 10px; margin-top: 18px; }
 .inv-btn { width: 52px; height: 52px; padding: 9px; border-radius: 16px; border: 3px solid var(--ink); box-shadow: 0 5px 0 var(--ink); }
 .inv-btn.ok { width: 84px; background: linear-gradient(180deg, #7dff7a, #2ccf6b); }
@@ -651,7 +654,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; }
   .inv-label { font-size: 17px; margin-bottom: 4px; }
   .inv-tiles { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 9px; }
   .inv-btn { width: 46px; height: 46px; } .inv-btn.ok { width: 72px; }
-  .inv-name { font-size: 17px; }
+  .inv-name { font-size: 17px; } .inv-pfp { width: 28px; height: 28px; font-size: 15px; }
 }
 
 /* PC / big screens */

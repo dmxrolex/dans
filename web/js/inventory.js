@@ -40,7 +40,7 @@ export class InventoryUI {
         <canvas class="inv-char" id="invChar" width="320" height="320" data-sfx="select"></canvas>
         <div class="inv-pedestal" aria-hidden="true"></div>
         <div class="inv-fx" id="invFx" aria-hidden="true"></div>
-        <div class="inv-name" id="invName"></div>
+        <div class="inv-name"><span class="inv-pfp" id="invPfp" aria-hidden="true"></span><span id="invName"></span></div>
         <div class="inv-actions">
           <button class="inv-btn dice" id="invDice" data-sfx="select" aria-label="Random look">${icon('dice')}</button>
           <button class="inv-btn no" id="invClose" data-sfx="close" aria-label="Close">${icon('close')}</button>
@@ -148,6 +148,23 @@ export class InventoryUI {
     this.raf = requestAnimationFrame(() => this.loop());
   }
 
+  // Profile picture = the player's Telegram profile photo (initial as a fallback).
+  setPfp() {
+    const el = $('invPfp');
+    const url = this.h.getPhoto ? this.h.getPhoto() : '';
+    if (el.dataset.url === url && el.childElementCount + el.textContent.length) return;
+    el.dataset.url = url;
+    el.textContent = '';
+    const initial = () => { el.textContent = (this.h.getName() || '?').trim().charAt(0).toUpperCase(); };
+    if (!url) return initial();
+    const img = new Image();
+    img.alt = '';
+    img.referrerPolicy = 'no-referrer';
+    img.onerror = () => { img.remove(); initial(); };
+    img.src = url;
+    el.append(img);
+  }
+
   render() {
     const gifts = this.h.getGifts();
     const tabs = TABS.filter((t) => t.id !== 'gifts' || gifts === null || (gifts && gifts.length));
@@ -158,6 +175,7 @@ export class InventoryUI {
     const cur = TABS.find((t) => t.id === this.tab);
     $('invLabel').textContent = cur.name;
     $('invName').textContent = this.gift ? giftTitle(this.gift) : this.h.getName();
+    this.setPfp();
     const box = $('invTiles');
     box.textContent = '';
     box.classList.remove('stagger'); void box.offsetWidth; box.classList.add('stagger');

@@ -70,6 +70,8 @@ Production will be a different bot later.
 | Area | Status |
 |---|---|
 | Hosting | Telegram **Serverless** (backend endpoints + SQLite DB + static Mini App hosting) |
+| Start screen | Only big pixel text **TAP TO CONTINUE** over the dimmed, blurred club; tap anywhere enters (no logo, no tagline). Errors show as a small line at the bottom |
+| Profile picture | Telegram profile photo, shown next to the name in the wardrobe; stored in `players.photo` for later use (chat, spotlight, profiles) |
 | Venue (`web/js/venue.js`) | Closed club room (panelled walls, ceiling, polished floor, LED wall strips, columns with LED rings, bar with neon sign/bottles/stools at the back), neon **murals** of our own pixel characters on the side walls that glow with the music, lattice truss + towers + par cans, speaker stacks with pumping cones, hanging line arrays, stage with deck texture, scrolling LED skirt, stairs, crowd barricade, DJ riser. Bevelled geometry everywhere (no flat boxes) |
 | DJ setup | Desk with front screen (now playing, BPM, section, progress, live spectrum), two decks with spinning jog wheels + screens, mixer with knobs/moving faders, laptop (logo to crowd), booth monitors. DJ sprite stands on the riser far enough back to never clip into the desk |
 | Stage (Three.js) | Voxel EQ wall, DJ sprite, disco ball + light dots, LED pillars, wide + sharp sweeping beams, lasers on drops, neon rings, glowing checker floor with neon grid, confetti |
@@ -151,6 +153,9 @@ Telegram client ──Mini App (web/)──► Telegram.WebApp.Serverless.call('
 - **Secrets:** bot tokens and the tgcloud CLI token never go in the repo, notes
   or logs. Use `TGCLOUD_TOKEN` env var for the CLI. (`.tgcloud/` is gitignored.)
 - **Serverless limits:** pricing/quotas unpublished; keep `sync` cheap.
+- **Profile picture (owner's rule):** a player's in-game profile picture is always their
+  **Telegram profile photo** (`initData.user.photo_url`, saved as `players.photo` on join;
+  initial-letter circle only when Telegram gives no photo). No custom/uploaded avatars.
 
 ## 8. How to work on this (for a new session / new AI)
 
@@ -180,6 +185,7 @@ Telegram client ──Mini App (web/)──► Telegram.WebApp.Serverless.call('
 | 2026-12-02 | v0.3: bots (tagged), Stars shop, no player walking, move dock, chat bubble, camera views, punchier visuals/music. |
 | 2026-12-02 | Popular songs / NCS refused for licensing reasons → CC BY dance tracks (Kevin MacLeod) + beat analysis driving auto camera, shakes and auto-dance. |
 | 2026-12-03 | Added this PROJECT.md as the handover guide for future sessions. |
+| 2026-12-05 | Start screen is just "TAP TO CONTINUE". Owner's rule: in-game profile picture = Telegram profile photo. |
 | 2026-12-04 | Shop v0.8: anime kingdom backdrop (blurred) and painted card art, made with free AI image tools (FLUX.1-schnell Space on Hugging Face; Pollinations.ai when the free GPU quota ran out). Less background animation. Weak art (crown, halo, hoard, hearts backdrop) can be regenerated later and dropped into `web/assets/shop/` with the same names. |
 | 2026-12-04 | Mira is now the owner's own 3D model (armoured anime girl), optimised to 1.7 MB and shown waist-up in the shop with no text. The 2D SVG drawing was removed. |
 | 2026-12-04 | All 3D Mira work removed (VRM/TRELLIS/Tripo files, three-vrm, GLTFLoader). Owner wants Mira as a detailed 2D anime drawing instead; drawn as SVG by `dev/draw-mira.py`, reusable in other flows. |
