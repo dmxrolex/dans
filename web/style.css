@@ -675,7 +675,7 @@ body.roaming #moveDock, body.roaming #camBtn { display: none; }
   .bc-art { min-height: 60px; }
   .bc-art canvas { transform: scale(0.85); transform-origin: 50% 100%; }
   /* phones: a slim host panel on the left; the cards scroll beside her */
-  .mira { left: var(--safe-left); top: 4px; bottom: 0; height: auto; width: 23vw; max-width: none; }
+  .mira { left: calc(var(--safe-left) + 4px); top: 4px; bottom: 0; height: auto; width: 23vw; max-width: none; }
   .mira-glow { bottom: 6%; }
   .mira-fig { right: -45%; }
   .bs-head, .bs-chips { padding-left: calc(var(--safe-left) + 23vw + 4px); }

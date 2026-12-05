@@ -65,7 +65,7 @@ appears on their character, so every viewer becomes part of the show.
    Animated in code by `web/js/rig.js`: relaxed pose, breathing, sway, hair/coat follow-through,
    **smooth blinks** every 2.4–5 s (sometimes double); on PC her eyes, head and neck **follow the
    mouse**; on phones (or when the mouse is idle 4 s) she **looks around playfully** (glances aside,
-   up, peeks down, head tilts, little nods). Decoration only: not clickable, no tap bounce, no drag-rotate (owner's choice); framed so she is never cut off (fits her visible width; chest-up in narrow phone panels); shown by `web/js/mira-model.js` from the waist up with a soft
+   up, peeks down, head tilts, little nods). Decoration only: not clickable, no tap bounce, no drag-rotate (owner's choice); framed waist-up on PC and fully inside her slim panel on phones; long back hair hangs with gravity on a soft spring (floats, doesn't cut through the coat); preloaded after entering the club so the shop and she appear together; shown by `web/js/mira-model.js` from the waist up with a soft
    fade at the bottom, idle sway and drag to turn; no nameplate or text; loaded only when the shop
    opens on PC (hidden on phones in landscape to keep space for cards)).
 
@@ -195,6 +195,7 @@ Telegram client ──Mini App (web/)──► Telegram.WebApp.Serverless.call('
 | 2026-12-02 | Popular songs / NCS refused for licensing reasons → CC BY dance tracks (Kevin MacLeod) + beat analysis driving auto camera, shakes and auto-dance. |
 | 2026-12-03 | Added this PROJECT.md as the handover guide for future sessions. |
 | 2026-12-05 | Disco ball rebuilt (`web/js/discoball.js`): ~500 mirror tiles with fake glass reflections (rainbow, glints, sparkles), 3 pin spots, reflected rays and light spots sweeping the room; light show modes dark/slow/fast/drop per section and bar, the club dims in blackout moments; new `ball` camera shot. |
+| 2026-12-05 | Shop host: floating back hair (gravity + spring), preloaded so she opens with the shop, PC framing back to waist-up. |
 | 2026-12-05 | Shop host is not interactive (no tap bounce/sfx, no rotate) and is never cut off on phones. |
 | 2026-12-05 | Shop character v3 (eyes + blink shape keys): lossless meshopt compression (1.3 MB, no simplification); follows the mouse on PC, blinks, plays look-around on phones; gestures/tap emotes removed; now also shown on phones. |
 | 2026-12-05 | Shop character re-delivered with a skeleton: merged to one skinned mesh (1.4 MB), animated procedurally (`rig.js`): idle, pointer look, wave / present / salute. |

@@ -584,6 +584,7 @@ ui.onEnter(async () => {
     ui.addSystem(`Welcome, ${m.name}! Walk to the dance floor and join the show 🎶`);
     if (m.isNew) setTimeout(() => ui.openWardrobe(), 900);
     doSync();
+    setTimeout(() => ui.shop.preloadMira(), 1200); // 3D shop host, ready before the shop opens
   } catch (e) {
     console.error(e);
     const why = e && e.type === 'UNAUTHORIZED'

@@ -15,7 +15,7 @@ import { makeRig } from './rig.js';
 export const MIRA_URL = 'assets/mira/commander.glb';
 
 // Framing as a fraction of her height: from VIEW_FROM (about the waist) up to the top;
-// VIEW_FROM_NARROW (about the chest) in narrow panels.
+// VIEW_FROM_NARROW (about the chest) on phones.
 const VIEW_FROM = 0.52, VIEW_FROM_NARROW = 0.66;
 
 export async function mountMira(container, url = MIRA_URL) {
@@ -106,10 +106,15 @@ export async function mountMira(container, url = MIRA_URL) {
     const panel = container.parentElement, cb = container.getBoundingClientRect(), pb = panel.getBoundingClientRect();
     const pw = Math.min(w, pb.width || w), cx = pb.width ? pb.left + pb.width / 2 - cb.left : w / 2;
     camera.setViewOffset(w, h, w / 2 - cx, 0, w, h);
-    // Narrow panels (phones) show her from the chest up, wider ones from the waist.
-    const y0 = H * (pw / h < 0.6 ? VIEW_FROM_NARROW : VIEW_FROM), y1 = top;
-    const fitH = y1 - y0, fitW = halfWidthAbove(y0) * 2 * 1.08 * (w / pw);
-    const dist = Math.max(fitH / 2 / tanH, fitW / 2 / (tanH * camera.aspect));
+    // Phones: a slim panel at the screen edge, so fit her whole visible width
+    // (chest up) and never cut her. PC: waist-up, sized by height; the canvas
+    // runs wider than the panel there, so her coat may spread past it.
+    const phone = window.matchMedia('(orientation: landscape) and (max-height: 520px)').matches;
+    const y0 = H * (phone ? VIEW_FROM_NARROW : VIEW_FROM), y1 = top;
+    const fitH = y1 - y0;
+    const dist = phone
+      ? Math.max(fitH / 2 / tanH, (halfWidthAbove(y0) * 2 * 1.22 * (w / pw)) / 2 / (tanH * camera.aspect))
+      : Math.min(fitH / 2 / tanH, (size.x * 1.12 * (w / pw)) / 2 / (tanH * camera.aspect));
     const cy = y1 - dist * tanH;
     camera.position.set(0, cy, dist + size.z / 2);
     camera.lookAt(0, cy, 0);

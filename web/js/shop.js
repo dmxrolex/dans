@@ -62,10 +62,17 @@ export class ShopUI {
 
   get isOpen() { return !this.el.classList.contains('hidden'); }
 
-  open(tab) {
+  // Opens with the 3D host already in place: if she is still loading, wait for
+  // her (briefly) so the shop and the character appear together.
+  async open(tab) {
+    if (this.opening) return;
+    this.opening = true;
+    const load = this.preloadMira();
+    if (!this.mira && load) await Promise.race([load, new Promise((r) => setTimeout(r, 4000))]);
+    this.opening = false;
     this.render();
     this.el.classList.remove('hidden');
-    this.startMira();
+    if (this.mira) this.mira.start();
     this.el.classList.remove('opening'); void this.el.offsetWidth; this.el.classList.add('opening');
     play('shop');
     requestAnimationFrame(() => this.scrollTo(tab || 'featured', true));
@@ -80,18 +87,20 @@ export class ShopUI {
     if (this.mira) this.mira.stop();
   }
 
-  // Mira in 3D: loaded the first time the shop opens where she is visible (not on phones).
-  async startMira() {
-    if (getComputedStyle(this.el.querySelector('.mira')).display === 'none') return;
-    if (!this.miraTried) {
-      this.miraTried = true;
+  // The 3D host: loaded once in the background (call early, e.g. after entering
+  // the club) so she is ready the moment the shop opens.
+  preloadMira() {
+    if (this.miraLoad) return this.miraLoad;
+    if (getComputedStyle(this.el.querySelector('.mira')).display === 'none') return null;
+    this.miraLoad = (async () => {
       try {
         const { mountMira } = await import('./mira-model.js');
         this.mira = await mountMira($('miraFig'));
         if (this.mira) $('miraFig').classList.add('ready');
-      } catch (e) { console.warn('3D Mira unavailable', e); }
-    }
-    if (this.mira && this.isOpen) this.mira.start();
+        if (this.mira && this.isOpen) this.mira.start();
+      } catch (e) { console.warn('3D host unavailable', e); }
+    })();
+    return this.miraLoad;
   }
 
   setWallet(gold, snow) {

@@ -220,8 +220,9 @@ export class UI {
     this.close('moves');
     if (this.inv.isOpen) this.inv.close();
     const focus = focusId && this.shopItems().find((it) => it.id === focusId);
-    this.shop.open(tab || (focus ? focus.cat : null));
-    if (confirmItem || focus) setTimeout(() => this.shop.confirm({ item: confirmItem || focus }), 250);
+    this.shop.open(tab || (focus ? focus.cat : null)).then(() => {
+      if (confirmItem || focus) setTimeout(() => this.shop.confirm({ item: confirmItem || focus }), 250);
+    });
   }
 
   openWardrobe(tab) {

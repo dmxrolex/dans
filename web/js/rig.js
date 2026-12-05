@@ -68,6 +68,14 @@ export function makeRig(model) {
   // Blink timing.
   let blinkAt = 1.5, blinkStart = -10;
   let clock = 0, swayPrev = 0, lag = 0, lagV = 0;
+  // Long back hair: a soft spring per axis (yaw, pitch, tilt) so it floats and
+  // settles instead of swinging rigidly with the head into the coat.
+  const hair = { y: 0, vy: 0, p: 0, vp: 0, z: 0, vz: 0 };
+  const spring = (k, x, v, target, dt) => {
+    const a = 34 * (target - x) - 7.5 * v; // slightly under-damped: a gentle float
+    v += a * dt; x += v * dt;
+    return [x, v];
+  };
 
   function pickIdle(t) {
     const r = Math.random(), side = () => (Math.random() < 0.5 ? -1 : 1);
@@ -127,11 +135,14 @@ export function makeRig(model) {
 
       // Head and neck follow the gaze; a nod now and then.
       const nodK = t - idle.nod, nod = nodK < 0.8 ? Math.sin((nodK / 0.8) * Math.PI) * 0.1 : 0;
+      const headYaw = gaze.x * 0.34 + 0.025 * Math.sin(t * 0.8);
+      const headPitch = gaze.y * 0.18 + nod;
+      const headTilt = gaze.tilt + 0.03 * Math.sin(t * 0.45 + 1) + 0.025 * sway;
       turn(B.Neck, 0, 1, 0, gaze.x * 0.12);
       turn(B.Neck, 1, 0, 0, gaze.y * 0.05);
-      turn(B.Head, 0, 1, 0, gaze.x * 0.22 + 0.025 * Math.sin(t * 0.8));
-      turn(B.Head, 1, 0, 0, gaze.y * 0.13 + nod);
-      turn(B.Head, 0, 0, 1, gaze.tilt + 0.03 * Math.sin(t * 0.45 + 1) + 0.025 * sway);
+      turn(B.Head, 0, 1, 0, headYaw - gaze.x * 0.12);
+      turn(B.Head, 1, 0, 0, headPitch - gaze.y * 0.05);
+      turn(B.Head, 0, 0, 1, headTilt);
 
       // Eyes lead the head.
       for (const e of [B.Eye_L, B.Eye_R]) {
@@ -144,8 +155,23 @@ export function makeRig(model) {
       // Secondary motion: hair and coat trail the body's sway and head turns.
       const sv = (sway - swayPrev) / Math.max(dt, 1e-3); swayPrev = sway;
       lagV += (-sv * 0.04 - gaze.x * 0.03 - lag) * 18 * dt; lagV *= 0.9; lag += lagV * dt * 10;
-      for (const n of ['HairBack_1', 'HairBack_2']) turn(B[n], 0, 0, 1, lag * 0.6 + 0.02 * Math.sin(t * 1.3));
-      turn(B.HairBack_1, 1, 0, 0, -0.015 * br);
+      // Back hair hangs with gravity: it mostly cancels the head's turn, tilt and
+      // nod (so it doesn't sweep through the coat), reaches that through a soft
+      // spring (it floats and settles), and rests a little away from the back.
+      if (dt > 0) {
+        const sub = Math.max(1, Math.ceil(dt / 0.016)), h = dt / sub;
+        for (let i = 0; i < sub; i++) {
+          [hair.y, hair.vy] = spring(0, hair.y, hair.vy, -headYaw * 0.75, h);
+          [hair.p, hair.vp] = spring(0, hair.p, hair.vp, -headPitch * 0.8, h);
+          [hair.z, hair.vz] = spring(0, hair.z, hair.vz, -headTilt * 0.85 + lag * 0.5, h);
+        }
+      }
+      turn(B.HairBack_1, 0, 1, 0, hair.y);
+      turn(B.HairBack_1, 0, 0, 1, hair.z + 0.012 * Math.sin(t * 1.3));
+      turn(B.HairBack_1, 1, 0, 0, hair.p + 0.07 - 0.012 * br);
+      // the lower half trails the upper half's motion a bit more
+      turn(B.HairBack_2, 0, 0, 1, -hair.vz * 0.04 + 0.015 * Math.sin(t * 1.1 + 0.6));
+      turn(B.HairBack_2, 1, 0, 0, 0.03 - hair.vp * 0.03);
       for (const sd of ['L', 'R']) {
         const s = sd === 'L' ? 1 : -1;
         turn(B['CoatWing_' + sd], 0, 0, 1, lag * 0.5 + s * 0.015 * Math.sin(t * 1.1 + s));
