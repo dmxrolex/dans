@@ -57,9 +57,12 @@ appears on their character, so every viewer becomes part of the show.
    and hard shadows, spinning rays, staggered pop-in, jelly press on every tap, synthesized
    UI sounds (`web/js/sfx.js`: one unified tap + unique sounds per button, set with
    `data-sfx`), icon set `web/assets/icons.svg`, shop host (3D model made by the owner: an anime commander girl in a peaked cap, black/gold/purple
-   coat; was a T-pose without a rig, so the arms were rotated down at the shoulders and baked in;
-   optimised from 3.2 MB to `web/assets/mira/commander.glb` at 1.3 MB: flatten, join, simplify 50%,
-   quantize, 1024px WebP textures; replaces the earlier armoured girl); shown by `web/js/mira-model.js` from the waist up with a soft
+   coat, rigged with a 58-bone humanoid skeleton incl. fingers, hair, coat wings/tails; the 113 skinned
+   parts are merged into one mesh (one draw per material, `dev/tools/join-skinned.mjs`) and optimised from 4.2 MB to
+   `web/assets/mira/commander.glb` at 1.4 MB: simplify 50%, quantize, 1024px WebP textures). Animated
+   in code by `web/js/rig.js` (no baked clips): relaxed pose from the T-pose, breathing, sway, head
+   follows the pointer, hair/coat trail the body, and every ~7–11 s (or on tap) a gesture: **wave**,
+   **present** (open palm towards the items), **salute**; shown by `web/js/mira-model.js` from the waist up with a soft
    fade at the bottom, idle sway and drag to turn; no nameplate or text; loaded only when the shop
    opens on PC (hidden on phones in landscape to keep space for cards)).
 
@@ -189,6 +192,7 @@ Telegram client ──Mini App (web/)──► Telegram.WebApp.Serverless.call('
 | 2026-12-02 | Popular songs / NCS refused for licensing reasons → CC BY dance tracks (Kevin MacLeod) + beat analysis driving auto camera, shakes and auto-dance. |
 | 2026-12-03 | Added this PROJECT.md as the handover guide for future sessions. |
 | 2026-12-05 | Disco ball rebuilt (`web/js/discoball.js`): ~500 mirror tiles with fake glass reflections (rainbow, glints, sparkles), 3 pin spots, reflected rays and light spots sweeping the room; light show modes dark/slow/fast/drop per section and bar, the club dims in blackout moments; new `ball` camera shot. |
+| 2026-12-05 | Shop character re-delivered with a skeleton: merged to one skinned mesh (1.4 MB), animated procedurally (`rig.js`): idle, pointer look, wave / present / salute. |
 | 2026-12-05 | New shop character: the owner's own commander-girl model replaces the armoured girl (arms lowered from T-pose, 3.2 → 1.3 MB). |
 | 2026-12-05 | Free roaming: players enter walking (joystick + swipe-look on phones, WASD + mouse on PC, third-person camera) and join/exit the dance show with a button near the floor. New `players.state` column (migrate --safe). Portals on the walls planned next. |
 | 2026-12-05 | Start screen is just "TAP TO CONTINUE". Owner's rule: in-game profile picture = Telegram profile photo. |
