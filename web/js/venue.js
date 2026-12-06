@@ -7,6 +7,7 @@
 
 import * as THREE from '../vendor/three.module.min.js';
 import { getSheet, frameRect } from './sprites.js';
+import { box, circle } from './collide.js';
 
 const FONT = '"Pixelify Sans", Rubik, system-ui, sans-serif';
 const ROOM = { x: 17, zBack: -13, zFront: 22, h: 17 };
@@ -169,6 +170,8 @@ export class Venue {
     this.opts = opts;
     this.anim = [];
     this.trussMembers = [];
+    this.colliders = [];   // floor shapes people can't walk through (collide.js)
+    this.onFrontWall = []; // hidden in the top-down view (the front wall is cut away there)
     this.build();
   }
 
@@ -267,6 +270,7 @@ export class Venue {
     this.colRings = [];
     for (const x of [-15.4, 15.4]) for (const z of [-2, 9, 18]) {
       this.add(new THREE.Mesh(roundedBox(1.1, ROOM.h, 1.1, 0.12), metal), x, ROOM.h / 2, z);
+      this.colliders.push(box(x - 0.55, z - 0.55, x + 0.55, z + 0.55));
       for (let k = 0; k < 4; k++) {
         const mat = new THREE.MeshBasicMaterial({ color: '#ffffff', fog: false });
         const ring = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.1, 1.2), mat);
@@ -479,9 +483,10 @@ export class Venue {
     // ---- bar at the back of the room
     const counter = this.add(new THREE.Mesh(roundedBox(11, 1.15, 1.3, 0.1), darkMetal), 0, 0.575, ROOM.zFront - 1.6);
     counter.userData.solid = true;
+    this.colliders.push(box(-5.5, ROOM.zFront - 2.25, 5.5, ROOM.zFront - 0.95));
     this.add(new THREE.Mesh(roundedBox(11.4, 0.08, 1.6, 0.03), metal), 0, 1.19, ROOM.zFront - 1.6);
     this.add(new THREE.Mesh(new THREE.BoxGeometry(11, 0.06, 0.05), this.neonMat2), 0, 0.15, ROOM.zFront - 2.27);
-    for (let k = 0; k < 2; k++) this.add(new THREE.Mesh(roundedBox(11, 0.08, 0.5, 0.02), metal), 0, 2.4 + k * 1.1, ROOM.zFront - 0.3);
+    for (let k = 0; k < 2; k++) this.onFrontWall.push(this.add(new THREE.Mesh(roundedBox(11, 0.08, 0.5, 0.02), metal), 0, 2.4 + k * 1.1, ROOM.zFront - 0.3));
     const bottleGeo = new THREE.CylinderGeometry(0.09, 0.11, 0.55, 8);
     const bottles = new THREE.InstancedMesh(bottleGeo, new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.85, fog: false }), 60);
     const bm = new THREE.Matrix4();
@@ -491,6 +496,7 @@ export class Venue {
       bottles.setColorAt(i, hsl(i * 37, 0.8, 0.6));
     }
     this.S.add(bottles);
+    this.onFrontWall.push(bottles);
     this.barSign = new THREE.MeshBasicMaterial({
       map: canvasTex(512, 128, (x, w, h) => {
         x.font = `700 92px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle';
@@ -500,13 +506,14 @@ export class Venue {
     });
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.5), this.barSign);
     sign.rotation.y = Math.PI;
-    this.add(sign, 0, 5.4, ROOM.zFront - 0.1);
+    this.onFrontWall.push(this.add(sign, 0, 5.4, ROOM.zFront - 0.1));
     for (let i = 0; i < 6; i++) {
       const stool = new THREE.Group();
       stool.add(new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.1, 16), new THREE.MeshLambertMaterial({ color: '#ff3d7f' })));
       const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.85, 8), barMat);
       leg.position.y = -0.45; stool.add(leg);
       this.add(stool, -4.5 + i * 1.8, 0.92, ROOM.zFront - 3.0);
+      this.colliders.push(circle(-4.5 + i * 1.8, ROOM.zFront - 3.0, 0.32));
     }
   }
 

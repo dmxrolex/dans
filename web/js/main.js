@@ -11,6 +11,7 @@ import { loadIcons } from './icons.js';
 import { installUiJuice, play } from './sfx.js';
 import { loadSettings } from './settings.js';
 import { Controls } from './controls.js';
+import { resolve } from './collide.js';
 
 loadIcons();
 installUiJuice();
@@ -23,6 +24,7 @@ const GLIDE_SPEED = 0.3; // how fast avatars slide into their spot (floor units 
 const RUN_SPEED = 5.2;   // walking around the club (world units per second)
 // Where you can walk (world units): the club minus the stage.
 const WALK = { x0: -15.6, x1: 15.6, z0: 0.4, z1: 20.8 };
+const PLAYER_R = 0.35;    // walker radius for collisions (world units)
 // Close enough to the dance floor to join the show (floor fractions).
 const JOIN_ZONE = { x0: -0.1, x1: 1.1, y0: -0.12, y1: 1.18 };
 const ST_SHOW = 1, ST_WALK = 2, ST_LEFT = 4; // sync state bits (tgcloud/lib/config.js)
@@ -63,7 +65,6 @@ const state = {
   bass: { avg: 0, hit: 0 },
   zoom: 1,
   mode: 'roam',           // 'roam' = walking around, 'show' = joined the show (dancing)
-  cam: { yaw: 0, pitch: 0.42 },
   shop: { items: [], owned: [] },
   lastTrackId: null,
   lastSection: null,
@@ -506,7 +507,7 @@ function setMode(mode, quiet) {
   } else {
     me.x += me.ox || 0; me.y += me.oy || 0; me.ox = 0; me.oy = 0;
     me.tx = me.x; me.ty = me.y; me.show = false;
-    state.cam.yaw = 0; state.cam.pitch = 0.42; state.zoom = 1;
+    state.zoom = 1;
     scene.roamSnap = true;
     controls.setEnabled(true);
     ui.setShowButton(null);
@@ -516,24 +517,20 @@ function setMode(mode, quiet) {
 }
 
 function moveMe(dt) {
-  const me = state.me, cam = state.cam;
-  const look = controls.takeLook();
+  const me = state.me;
+  // Top-down view: the joystick / keys move on screen axes (up = towards the stage).
   const inp = controls.read();
-  cam.yaw -= look.dx * 0.0065 + inp.turn * dt * 2.2;
-  cam.pitch = Math.min(0.92, Math.max(0.08, cam.pitch + look.dy * 0.004));
-  // joystick is relative to the camera: up = forward (into the screen)
-  const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw);
-  const rx = Math.cos(cam.yaw), rz = -Math.sin(cam.yaw);
-  const vx = rx * inp.x + fx * inp.y, vz = rz * inp.x + fz * inp.y;
+  const vx = inp.x, vz = -inp.y;
   const sp = Math.hypot(vx, vz);
   let wx = FLOOR.x0 + me.x * SX, wz = FLOOR.z0 + me.y * SY;
   if (sp > 0.01) {
     const step = RUN_SPEED * Math.min(1, sp) * dt;
     wx = Math.min(WALK.x1, Math.max(WALK.x0, wx + (vx / sp) * step));
     wz = Math.min(WALK.z1, Math.max(WALK.z0, wz + (vz / sp) * step));
+    [wx, wz] = resolve(wx, wz, PLAYER_R, scene.venue.colliders);
     me.dirX = vx / sp; me.dirZ = vz / sp;
     me.walkPhase += step * 2.4;
-    me.facing = me.dirX * rx + me.dirZ * rz < 0 ? -1 : 1;
+    me.facing = me.dirX < 0 ? -1 : 1;
     if (!me.walking) syncSoon(); // tell others right away that I started running
     me.walking = true;
   } else {
@@ -692,7 +689,7 @@ function frame() {
     spotlight: state.spotlight,
     autoCamera: state.autoCamera && state.mode === 'show',
     camMode: state.camMode,
-    roam: state.me && state.mode === 'roam' ? { x: state.me.x, y: state.me.y, yaw: state.cam.yaw, pitch: state.cam.pitch } : null,
+    roam: state.me && state.mode === 'roam' ? { x: state.me.x, y: state.me.y } : null,
     zoom: state.zoom,
     shake: !REDUCED_MOTION && settings.shake,
     spectrum: spec,

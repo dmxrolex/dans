@@ -7,7 +7,7 @@
 // live audio spectrum, so all phones see the same show.
 
 import * as THREE from '../vendor/three.module.min.js';
-import { getSheet, poseFrame, frameRect, DJ_LOOK } from './sprites.js';
+import { getSheet, poseFrame, frameRect, DJ_LOOK, FH, VIEW_ANIMS } from './sprites.js';
 import { DJ_NAME } from './music.js';
 import { Venue } from './venue.js';
 import { DiscoBall } from './discoball.js';
@@ -20,6 +20,23 @@ const FONT = '"Pixelify Sans", Rubik, system-ui, sans-serif';
 // Dance-floor area in world units (fx/fy 0..1 map onto this).
 export const FLOOR = { x0: -7.4, x1: 7.4, z0: 0.5, z1: 9.4 };
 const CHAR_H = 2.0;            // crowd sprite height (world units)
+const PIXEL_LINES = 270;       // height of the low-res world image (pixel-art look)
+const LAYER_UI = 1;            // names, bubbles: drawn sharp over the pixel image
+// Top-down camera while walking around: orthographic, fixed angle (radians
+// below the horizon), follows my character. Without the pixel look it shows
+// `view` world units top to bottom; with it, one sprite pixel = one screen pixel.
+const TOPDOWN = { pitch: 0.95, view: 13, ahead: 1.0, cut: 7 };
+const PIX = CHAR_H / FH;       // world units per sprite pixel
+
+// Characters are upright cards that turn to face the camera (not camera-facing
+// sprites), so with a steep camera they still stand in front of what is behind
+// them. Origin at the bottom centre; scale = (width, height).
+const CARD_GEO = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
+function card(map, opts = {}) {
+  const m = new THREE.Mesh(CARD_GEO, new THREE.MeshBasicMaterial({ map, alphaTest: 0.5, side: THREE.DoubleSide, ...opts }));
+  m.rotation.order = 'YXZ';
+  return m;
+}
 const EQ_COLS = 22, EQ_ROWS = 15;
 
 export function floorToWorld(fx, fy) {
@@ -69,15 +86,24 @@ function wrapText(ctx, text, maxW, maxLines) {
 export class Stage3D {
   constructor(canvas) {
     this.canvas = canvas;
-    // Experiment: ?pixel=N renders at 1/N resolution with crisp upscaling (pixel-art look).
-    const px = Math.max(1, Math.min(8, Number(new URLSearchParams(location.search).get('pixel')) || 1));
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: px === 1, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(px > 1 ? 1 / px : Math.min(window.devicePixelRatio || 1, 2));
-    if (px > 1) canvas.style.imageRendering = 'pixelated';
+    // Pixel-art look (on by default): the 3D world is drawn into a small image
+    // (about PIXEL_LINES tall) and scaled up by a whole number with no smoothing;
+    // names and chat bubbles are drawn afterwards at full resolution so they stay
+    // sharp. ?pixel=0 turns it off, ?pixel=N sets the number of lines (120..720).
+    const q = new URLSearchParams(location.search).get('pixel');
+    this.pixelLines = q === '0' ? 0 : Math.max(120, Math.min(720, Number(q) || PIXEL_LINES));
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !this.pixelLines, powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
 
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(50, 1, 0.1, 140);
+    this.ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.5, 80);
+    this.camera.layers.enableAll(); this.ortho.layers.enableAll();
+    this.activeCam = this.camera;
+    this.roamFocus = new THREE.Vector3();
+    this.cutPlanes = [new THREE.Plane(new THREE.Vector3(0, -1, 0), TOPDOWN.cut)];
+    this.snap = { dx: 0, dy: 0 };
     this.camPos = new THREE.Vector3(0, 6, 16);
     this.camLook = new THREE.Vector3(0, 3, -1);
     this.raycaster = new THREE.Raycaster();
@@ -88,6 +114,8 @@ export class Stage3D {
     this.particles = [];
     this.eqHeights = new Float32Array(EQ_COLS);
     this.camRight = new THREE.Vector3(1, 0, 0);
+    this.cardYaw = 0; this.cardStretch = 1;
+    if (this.pixelLines) this.initPixel();
 
     this.build();
     this.resize();
@@ -161,8 +189,7 @@ export class Stage3D {
     // DJ sprite
     const djSheet = getSheet(DJ_LOOK);
     this.djTex = this.makeSheetTexture(djSheet);
-    this.dj = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.djTex, alphaTest: 0.5 }));
-    this.dj.center.set(0.5, 0);
+    this.dj = card(this.djTex);
     // DJ stands on the riser behind the desk; far enough back that the
     // billboard sprite never cuts into the booth, even from side angles.
     this.dj.position.set(0, this.venue.djFloorY, this.venue.djZ);
@@ -292,6 +319,90 @@ export class Stage3D {
     this.confettiGeo = new THREE.PlaneGeometry(0.12, 0.07);
   }
 
+  // ------------------------------------------------------------ pixel render
+  initPixel() {
+    this.pix = {
+      rt: new THREE.WebGLRenderTarget(4, 4, {
+        type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter,
+        generateMipmaps: false, depthBuffer: true,
+      }),
+      k: 1, lw: 4, lh: 4, W: 4, H: 4,
+      cam: new THREE.OrthographicCamera(0, 1, 1, 0, -1, 1),
+      scene: new THREE.Scene(),
+    };
+    const m = new THREE.MeshBasicMaterial({ map: this.pix.rt.texture, depthTest: false, depthWrite: false });
+    this.pix.quad = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), m);
+    this.pix.quad.position.set(0.5, 0.5, 0);
+    this.pix.scene.add(this.pix.quad);
+  }
+
+  hiddenFromAbove() {
+    if (!this.aboveList) {
+      this.aboveList = [
+        ...this.lasers, ...this.beams.map((b) => b.group), ...this.sharp.map((b) => b.group),
+        ...this.disco.rays.map((r) => r.mesh), this.glow, this.ringGlow, ...this.venue.onFrontWall,
+      ];
+    }
+    return this.aboveList;
+  }
+
+  // Size the low-res image: a whole-number scale k of the drawing buffer, so
+  // every world pixel is k x k screen pixels. It has a 1-pixel margin all round
+  // so the follow camera can move it by fractions of a pixel (smooth, no shimmer).
+  sizePixel(zoom = 1) {
+    const P = this.pix, size = this.renderer.getDrawingBufferSize(new THREE.Vector2());
+    const k = Math.max(1, Math.round(size.y / (this.pixelLines * zoom)));
+    if (k === P.k && size.x === P.W && size.y === P.H) return;
+    P.W = size.x; P.H = size.y; P.k = k;
+    P.lw = Math.ceil(P.W / k) + 2; P.lh = Math.ceil(P.H / k) + 2;
+    P.rt.setSize(P.lw, P.lh);
+  }
+
+  renderFrame() {
+    const r = this.renderer, cam = this.activeCam, P = this.pix;
+    // Walking around, the ceiling, lights and pillar tops would hang between the
+    // camera and the floor: cut the room off above head height (a dollhouse view).
+    const top = cam === this.ortho;
+    r.clippingPlanes = top ? this.cutPlanes : [];
+    // the orthographic camera sits far back: no distance fog from up there
+    this.scene.fog.near = top ? 500 : 30; this.scene.fog.far = top ? 900 : 95;
+    // Light shows made for the side-on show cameras would streak across the
+    // floor from above; the top-down view leaves them out (the floor spots stay).
+    const hide = top ? this.hiddenFromAbove() : [];
+    for (const o of hide) { o.userData.wasVisible = o.visible; o.visible = false; }
+    const unhide = () => { for (const o of hide) o.visible = o.userData.wasVisible; };
+    if (!P) { r.render(this.scene, cam); r.clippingPlanes = []; unhide(); return; }
+    // 1. the world, low-res, with the camera snapped to whole pixels. The view
+    //    covers the image's whole-pixel size (plus the margin) so it lines up
+    //    exactly with the sharp pass below.
+    const snapped = top && this.snap.pos;
+    const truePos = snapped ? cam.position.clone() : null;
+    if (snapped) cam.position.copy(this.snap.pos);
+    cam.layers.disable(LAYER_UI);
+    cam.setViewOffset(P.W, P.H, -P.k, -P.k, P.lw * P.k, P.lh * P.k);
+    r.setRenderTarget(P.rt);
+    r.render(this.scene, cam);
+    r.setRenderTarget(null);
+    cam.clearViewOffset();
+    if (snapped) cam.position.copy(truePos);
+    r.clippingPlanes = [];
+    unhide();
+    // 2. scale it up with hard pixels, shifted by the camera's sub-pixel offset
+    const tex = P.rt.texture, sx = snapped ? this.snap.dx : 0, sy = snapped ? this.snap.dy : 0;
+    tex.repeat.set(P.W / P.k / P.lw, P.H / P.k / P.lh);
+    tex.offset.set((1 + sx) / P.lw, 1 - (1 + P.H / P.k - sy) / P.lh);
+    r.render(P.scene, P.cam);
+    // 3. names and bubbles on top, full resolution
+    cam.layers.set(LAYER_UI);
+    const bg = this.scene.background;
+    this.scene.background = null;
+    r.autoClear = false;
+    r.render(this.scene, cam);
+    r.autoClear = true;
+    this.scene.background = bg;
+    cam.layers.enableAll();
+  }
+
   makeSheetTexture(sheet) {
     const t = sheet.image instanceof HTMLCanvasElement ? new THREE.CanvasTexture(sheet.image) : new THREE.Texture(sheet.image);
     t.magFilter = THREE.NearestFilter;
@@ -337,6 +448,7 @@ export class Stage3D {
     const h = 0.62;
     s.scale.set((h * c.width) / c.height, h, 1);
     s.renderOrder = 10;
+    s.layers.set(LAYER_UI);
     s.userData.aspect = c.width / c.height;
     return s;
   }
@@ -378,6 +490,7 @@ export class Stage3D {
     const h = (c.height / 100) * 0.55;
     s.scale.set((h * c.width) / c.height, h, 1);
     s.renderOrder = 11;
+    s.layers.set(LAYER_UI);
     s.userData.base = { x: s.scale.x, y: s.scale.y };
     return s;
   }
@@ -413,8 +526,7 @@ export class Stage3D {
         }
         v.gr = r;
         v.isGift = true;
-        v.sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: r.tex, alphaTest: 0.06 }));
-        v.sprite.center.set(0.5, 0);
+        v.sprite = card(r.tex, { alphaTest: 0.06 });
         v.group.add(v.sprite);
         return this.viewLabels(v, a);
       }
@@ -426,8 +538,7 @@ export class Stage3D {
       const tex = base.clone();
       tex.needsUpdate = true;
       v.sheet = sheet;
-      v.sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, alphaTest: 0.5 }));
-      v.sprite.center.set(0.5, 0);
+      v.sprite = card(tex);
       v.group.add(v.sprite);
       v.look = a.look;
     }
@@ -478,7 +589,7 @@ export class Stage3D {
   toFloor(clientX, clientY) {
     const rect = this.canvas.getBoundingClientRect();
     const ndc = new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
-    this.raycaster.setFromCamera(ndc, this.camera);
+    this.raycaster.setFromCamera(ndc, this.activeCam);
     const p = new THREE.Vector3();
     if (!this.raycaster.ray.intersectPlane(this.floorPlane, p)) return null;
     if (p.z < FLOOR.z0 - 1.2) return null;
@@ -495,6 +606,7 @@ export class Stage3D {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.aspect = w / h;
+    if (this.pix) { this.pix.k = 0; this.sizePixel(); }
   }
 
   // Emote: emojis burst up from a dancer for a couple of seconds (everyone sees it).
@@ -563,10 +675,23 @@ export class Stage3D {
     this.updateBeams(tl, hue, t);
     this.updateLasers(tl, hue, t);
 
+    // Camera first: the character cards turn to face it.
+    this.updateCamera(S, tl, t, dt);
+    const cam = this.activeCam;
+    const faceCam = (o, x, z) => {
+      if (cam === this.ortho) { o.rotation.y = 0; return; }
+      o.rotation.y = Math.atan2(cam.position.x - x, cam.position.z - z);
+    };
+    // Seen from above an upright card looks squashed; stretch it back (up to a point).
+    const lookDown = cam === this.ortho ? TOPDOWN.pitch : Math.atan2(cam.position.y - 1, Math.hypot(cam.position.x - this.camLook.x, cam.position.z - this.camLook.z));
+    const st = clamp(1 / Math.cos(clamp(lookDown, 0, 1.2)), 1, 1.75);
+
     // DJ
     const djMove = tl.isDrop ? 1 : tl.section.name === 'build' ? 4 : 0;
     this.setFrame(this.dj, this.djSheet, poseFrame(djMove, tl.beatF, e, false, 0), false, 2.9);
+    this.dj.scale.y *= st;
     this.dj.position.y = this.venue.djFloorY;
+    faceCam(this.dj, 0, this.venue.djZ);
     this.venue.update(tl, hue, t, dt, S.spectrum, tl.track.title);
 
     // crowd
@@ -580,7 +705,7 @@ export class Stage3D {
       const v = this.viewFor(a);
       const [wx, wz] = floorToWorld(a.x + (a.ox || 0), a.y + (a.oy || 0));
       // walking around: idle when standing, run when moving; dancing only in the show
-      const pf = poseFrame(a.show === false ? 0 : a.move, tl.beatF + (a.id % 3) * 0.0, e, a.walking, a.walkPhase);
+      let pf = poseFrame(a.show === false ? 0 : a.move, tl.beatF + (a.id % 3) * 0.0, e, a.walking, a.walkPhase);
       const scale = clamp(a.alpha, 0.01, 1);
       if (v.isGift) {
         // Gift dancer: bounce, squash and tilt on the beat.
@@ -588,17 +713,37 @@ export class Stage3D {
         if (v.gr.version !== v.gr.texVersion) { v.gr.tex.needsUpdate = true; v.gr.texVersion = v.gr.version; }
         const H = CHAR_H * 0.95 * scale;
         const sw = Math.sin(tl.beatF * Math.PI);
-        v.sprite.scale.set(H * (pf.sx || 1), H * (pf.sy || 1), 1);
-        v.sprite.material.rotation = sw * (a.move === 2 || a.move === 5 ? 0.22 : 0.1) * (0.5 + e);
+        v.sprite.scale.set(H * (pf.sx || 1), H * (pf.sy || 1) * st, 1);
+        v.sprite.rotation.z = sw * (a.move === 2 || a.move === 5 ? 0.22 : 0.1) * (0.5 + e);
       } else {
-        // Runners face the way they move on screen; dancers use their own facing.
-        const flip = a.walking && (a.dirX || a.dirZ) ? a.dirX * this.camRight.x + a.dirZ * this.camRight.z < 0 : a.facing < 0;
+        // Walking around, characters face the way they go on screen: front,
+        // back, or side (mirrored for left), and keep that view when they stop.
+        // Dancers face the camera and use their own facing.
+        let flip;
+        if (a.show === false) {
+          if (a.walking && (a.dirX || a.dirZ)) {
+            const across = a.dirX * this.camRight.x + a.dirZ * this.camRight.z;
+            const away = a.dirX * this.camRight.z - a.dirZ * this.camRight.x;
+            v.dir = Math.abs(across) > Math.abs(away) * 0.9 ? 'side' : away > 0 ? 'up' : 'down';
+            v.left = across < 0;
+          } else if (v.dir === undefined) {
+            v.dir = 'down'; v.left = a.facing < 0;
+          }
+          const views = VIEW_ANIMS[v.dir];
+          if (views && views[pf.anim]) pf = { ...pf, anim: views[pf.anim] };
+          flip = v.left;
+        } else {
+          v.dir = undefined;
+          flip = a.walking && (a.dirX || a.dirZ) ? a.dirX * this.camRight.x + a.dirZ * this.camRight.z < 0 : a.facing < 0;
+        }
         this.setFrame(v.sprite, v.sheet, pf, flip, CHAR_H * scale);
+        v.sprite.scale.y *= st;
       }
       v.group.position.set(wx, 0, wz);
+      faceCam(v.sprite, wx, wz);
       v.group.visible = blockZ === null || S.spotlight.avatar.id === a.id || !(wz > blockZ + 0.15 && Math.abs(wx - blockX) < 1.7);
-      v.sprite.position.y = pf.dy * CHAR_H;
-      const top = CHAR_H * scale + pf.dy * CHAR_H;
+      v.sprite.position.y = pf.dy * CHAR_H * st;
+      const top = (CHAR_H * scale + pf.dy * CHAR_H) * st;
       v.label.position.y = top + 0.04;
       // During a comment zoom only the speaker keeps their name, so nothing covers them.
       const focus = S.spotlight && S.spotlight.avatar && S.autoCamera;
@@ -637,8 +782,7 @@ export class Stage3D {
       }
     }
 
-    this.updateCamera(S, tl, t, dt);
-    this.renderer.render(this.scene, this.camera);
+    this.renderFrame();
   }
 
   updateCamera(S, tl, t, dt) {
@@ -649,25 +793,8 @@ export class Stage3D {
     if (this.camera.fov !== fov) { this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
     const drift = Math.sin(t * 0.08) * (portrait ? 1.2 : 2.2);
     let goalPos, goalLook;
-    if (S.roam) {
-      // Walking around: third-person camera behind my character. yaw 0 looks at the stage.
-      const r = S.roam;
-      const [wx, wz] = floorToWorld(r.x, r.y);
-      const dist = 6.2 * (S.zoom || 1), h = 1.2 + 4.4 * r.pitch;
-      goalPos = new THREE.Vector3(wx + Math.sin(r.yaw) * dist, h + 1.4, wz + Math.cos(r.yaw) * dist);
-      goalPos.x = clamp(goalPos.x, -16.2, 16.2);
-      goalPos.z = clamp(goalPos.z, -12.5, 21.6);
-      goalLook = new THREE.Vector3(wx - Math.sin(r.yaw) * 3, 1.5 + (1 - r.pitch) * 1.2, wz - Math.cos(r.yaw) * 3);
-      // snappy follow so steering feels direct
-      const k = 1 - Math.exp(-dt * (this.roamSnap ? 60 : 9));
-      this.roamSnap = false;
-      this.camPos.lerp(goalPos, k);
-      this.camLook.lerp(goalLook, k);
-      this.camera.position.copy(this.camPos);
-      this.camera.lookAt(this.camLook);
-      this.camRight.set(Math.cos(r.yaw), 0, -Math.sin(r.yaw));
-      return;
-    }
+    if (S.roam) { this.topDown(S, dt); return; }
+    this.activeCam = this.camera;
     if (S.spotlight && S.spotlight.avatar && S.autoCamera) {
       // Close-up that keeps the head and the comment on it in frame.
       const a = S.spotlight.avatar;
@@ -727,6 +854,48 @@ export class Stage3D {
     this.camera.lookAt(this.camLook);
     const m = this.camera.matrixWorld.elements;
     this.camRight.set(m[0], 0, m[2]).normalize();
+  }
+
+  // Walking around: a fixed top-down view (orthographic) that follows me, kept
+  // inside the room where it can be. With the pixel look the camera is snapped
+  // to whole world pixels and the leftover fraction is applied when the image
+  // is scaled up, so edges never shimmer and the follow stays smooth.
+  topDown(S, dt) {
+    const cam = this.ortho, P = this.pix, p = TOPDOWN.pitch;
+    const zoom = S.zoom || 1;
+    let halfH;
+    if (P) {
+      this.sizePixel(zoom);
+      halfH = (P.H / P.k) * PIX / 2;
+    } else {
+      halfH = (TOPDOWN.view * zoom) / 2;
+    }
+    const halfW = halfH * this.aspect;
+    cam.left = -halfW; cam.right = halfW; cam.top = halfH; cam.bottom = -halfH;
+    cam.updateProjectionMatrix();
+    this.activeCam = cam;
+
+    const [wx, wz] = floorToWorld(S.roam.x, S.roam.y);
+    // keep the walls at the screen edges where the room is wider than the view
+    const roomX = 17, mx = Math.max(0, roomX - halfW + 1.2);
+    const depth = halfH / Math.sin(p);   // floor distance from the centre to the bottom edge
+    const goal = new THREE.Vector3(clamp(wx, -mx, mx), 0.9, Math.min(wz - TOPDOWN.ahead, 22 - depth + 0.4));
+    const k = this.roamSnap ? 1 : 1 - Math.exp(-dt * 8);
+    this.roamSnap = false;
+    this.roamFocus.lerp(goal, k);
+    const D = 40, f = this.roamFocus;
+    cam.position.set(f.x, f.y + Math.sin(p) * D, f.z + Math.cos(p) * D);
+    cam.lookAt(f);
+    cam.updateMatrixWorld();
+    this.camRight.set(1, 0, 0);
+    if (P) {
+      // camera position in its own right/up axes, rounded to whole world pixels
+      const up = new THREE.Vector3(0, Math.cos(p), -Math.sin(p));
+      const a = cam.position.x, b = cam.position.dot(up);
+      const a2 = Math.round(a / PIX) * PIX, b2 = Math.round(b / PIX) * PIX;
+      this.snap.pos = cam.position.clone().add(new THREE.Vector3(a2 - a, 0, 0)).addScaledVector(up, b2 - b);
+      this.snap.dx = (a - a2) / PIX; this.snap.dy = (b - b2) / PIX;
+    }
   }
 
   // Auto camera director: picks a shot from the music structure. Shots change at
