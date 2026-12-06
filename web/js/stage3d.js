@@ -1,6 +1,7 @@
 // The club in 3D (Three.js): voxel equalizer wall, stage + DJ, light beams,
-// lasers, neon rings, a light-up checker floor and the crowd (pixel-sprite
-// cards for now, 3D characters planned) with big names and speech bubbles.
+// lasers, neon rings, a light-up checker floor and the crowd (3D anime
+// characters, see characters.js / humanoid.js; Telegram-gift wearers are animated
+// gift cards) with big names and speech bubbles.
 // Walking around uses a high Brawl Stars-style follow camera; in the show a
 // cinematic camera drifts around the stage and flies in on whoever just
 // commented (the "spotlight").
@@ -9,7 +10,8 @@
 // live audio spectrum, so all phones see the same show.
 
 import * as THREE from '../vendor/three.module.min.js';
-import { getSheet, poseFrame, frameRect, DJ_LOOK, VIEW_ANIMS } from './sprites.js';
+import { getSheet, poseFrame, frameRect, DJ_LOOK, VIEW_ANIMS, parseLook } from './sprites.js';
+import { characterIndex, makeCharacter, isCharacterLoaded, preloadCharacters } from './characters.js';
 import { DJ_NAME } from './music.js';
 import { Venue } from './venue.js';
 import { DiscoBall } from './discoball.js';
@@ -22,6 +24,8 @@ const FONT = '"Pixelify Sans", Rubik, system-ui, sans-serif';
 // Dance-floor area in world units (fx/fy 0..1 map onto this).
 export const FLOOR = { x0: -7.4, x1: 7.4, z0: 0.5, z1: 9.4 };
 const CHAR_H = 2.0;            // crowd sprite height (world units)
+const CHAR3D_SCALE = 1.6;      // 3D characters: metres in the model -> world units (big, Brawl Stars-like)
+const DJ_CHARACTER = 1;        // the DJ is a 3D character too (index in CHARACTERS)
 // Walking around: a Brawl Stars-style camera, high and a little behind me,
 // looking down at `pitch` radians, fixed (no turning). Distance scales with zoom.
 // Everything above `cut` metres is cut away so the room reads like a dollhouse.
@@ -107,6 +111,7 @@ export class Stage3D {
 
     this.build();
     this.resize();
+    preloadCharacters();
   }
 
   // ------------------------------------------------------------ build
@@ -443,6 +448,8 @@ export class Stage3D {
       }
       v.giftKey = giftKey;
       v.look = a.look;
+      if (v.char) { v.group.remove(v.char.root); v.char = null; }
+      v.charIndex = a.gift ? -1 : characterIndex(parseLook(a.look));
       if (a.gift) {
         // Wearing a Telegram gift: the animated gift is the character.
         const r = giftRenderer(a.gift);
@@ -498,6 +505,7 @@ export class Stage3D {
       if (!(s === v.sprite && v.isGift)) s.material.map.dispose();
       s.material.dispose();
     }
+    if (v.char) v.group.remove(v.char.root); // geometry/materials are shared: nothing to free
     this.scene.remove(v.group);
     this.views.delete(id);
   }
@@ -613,10 +621,21 @@ export class Stage3D {
 
     // DJ
     const djMove = tl.isDrop ? 1 : tl.section.name === 'build' ? 4 : 0;
-    this.setFrame(this.dj, this.djSheet, poseFrame(djMove, tl.beatF, e, false, 0), false, 2.9);
-    this.dj.scale.y *= st;
-    this.dj.position.y = this.venue.djFloorY;
-    faceCam(this.dj, 0, this.venue.djZ);
+    if (!this.djChar && isCharacterLoaded(DJ_CHARACTER)) {
+      this.djChar = makeCharacter(DJ_CHARACTER);
+      this.djChar.root.scale.setScalar(CHAR3D_SCALE * 1.15);
+      this.djChar.root.position.set(0, this.venue.djFloorY, this.venue.djZ);
+      this.scene.add(this.djChar.root);
+      this.dj.visible = false;
+    }
+    if (this.djChar) {
+      this.djChar.anim.update(dt, { t, beatF: tl.beatF, energy: e, move: djMove, show: true, joy: tl.isDrop });
+    } else {
+      this.setFrame(this.dj, this.djSheet, poseFrame(djMove, tl.beatF, e, false, 0), false, 2.9);
+      this.dj.scale.y *= st;
+      this.dj.position.y = this.venue.djFloorY;
+      faceCam(this.dj, 0, this.venue.djZ);
+    }
     this.venue.update(tl, hue, t, dt, S.spectrum, tl.track.title);
 
     // crowd
@@ -632,7 +651,33 @@ export class Stage3D {
       // walking around: idle when standing, run when moving; dancing only in the show
       let pf = poseFrame(a.show === false ? 0 : a.move, tl.beatF + (a.id % 3) * 0.0, e, a.walking, a.walkPhase);
       const scale = clamp(a.alpha, 0.01, 1);
-      if (v.isGift) {
+      if (!v.isGift && !v.char && isCharacterLoaded(v.charIndex)) {
+        v.char = makeCharacter(v.charIndex);
+        v.group.add(v.char.root);
+        v.sprite.visible = false;
+        v.px = wx; v.pz = wz;
+        v.yaw = a.show === false ? 0 : Math.atan2(cam.position.x - wx, cam.position.z - wz);
+      }
+      if (v.char) {
+        // 3D: turn towards where they walk (keep it when they stop); dancers face the camera.
+        const walking = a.show === false && a.walking && (a.dirX || a.dirZ);
+        let goal = v.yaw;
+        if (walking) goal = Math.atan2(a.dirX, a.dirZ);
+        else if (a.show !== false) goal = Math.atan2(cam.position.x - wx, cam.position.z - wz);
+        let d = goal - v.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
+        v.yaw += d * Math.min(1, dt * 12);
+        const k = dt > 0 ? 1 / dt : 0;
+        const vx = (wx - v.px) * k, vz = (wz - v.pz) * k;
+        v.px = wx; v.pz = wz;
+        const c = v.char;
+        c.root.rotation.y = v.yaw;
+        c.root.scale.setScalar(CHAR3D_SCALE * (this.topView ? 1 : 0.8) * scale);
+        c.anim.update(dt, {
+          t: t + (a.id % 7) * 0.37, beatF: tl.beatF, energy: e, move: a.move, walking: !!walking,
+          walkPhase: a.walkPhase, show: a.show !== false, joy: tl.isDrop, vx, vz, yaw: v.yaw,
+        });
+        pf = { dy: 0 };
+      } else if (v.isGift) {
         // Gift dancer: bounce, squash and tilt on the beat.
         v.gr.lastUse = S.now;
         if (v.gr.version !== v.gr.texVersion) { v.gr.tex.needsUpdate = true; v.gr.texVersion = v.gr.version; }
@@ -668,7 +713,7 @@ export class Stage3D {
       faceCam(v.sprite, wx, wz);
       v.group.visible = blockZ === null || S.spotlight.avatar.id === a.id || !(wz > blockZ + 0.15 && Math.abs(wx - blockX) < 1.7);
       v.sprite.position.y = pf.dy * CHAR_H * st;
-      const top = (CHAR_H * scale + pf.dy * CHAR_H) * st;
+      const top = v.char ? (v.char.height * v.char.root.scale.y + 0.12) : (CHAR_H * scale + pf.dy * CHAR_H) * st;
       v.label.position.y = top + 0.04;
       // During a comment zoom only the speaker keeps their name, so nothing covers them.
       const focus = S.spotlight && S.spotlight.avatar && S.autoCamera;
@@ -682,7 +727,7 @@ export class Stage3D {
         const k2 = spot ? 1.25 : 1;
         v.bubble.scale.set(base.x * k2, base.y * k2, 1);
         // close-up: on the forehead of pixel characters, above the name for gifts
-        v.bubble.position.y = spot && !v.isGift ? top - 0.55 : top + 0.72;
+        v.bubble.position.y = spot && !v.isGift && !v.char ? top - 0.55 : top + 0.72;
       }
       v.shadow.scale.setScalar(1 - Math.min(0.5, pf.dy));
     }

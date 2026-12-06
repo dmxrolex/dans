@@ -139,6 +139,15 @@ models: FLUX.1-schnell (Apache-2.0) on Hugging Face and Pollinations.ai.
 The 3D shop character (`web/assets/mira/commander.glb`) was made by the project owner.
 The 3D model is compressed with meshoptimizer (MIT, decoder in `web/vendor/libs/`).
 
+The 3D crowd characters (`web/assets/characters/`) are made from **VRoid sample avatars
+released under CC0** (pixiv Inc. / VRoid Project; files from the
+[madjin/vrm-samples](https://github.com/madjin/vrm-samples) collection; the CC0 licence is
+stored inside each source file and checked by the converter): Kaito ← Sakurada Fumiriya,
+Ren ← HairSample_Male, Sora ← HairSample_Male (recoloured), Vita ← Vita,
+Shibu ← Darkness Shibu, Rubi ← Victoria Rubin, Shino ← Sendagaya Shino. They were
+simplified, re-textured into one atlas and renamed by `dev/tools/build-characters.sh`.
+CC0 needs no attribution; we credit them anyway. `SkeletonUtils.js` is from three.js (MIT).
+
 ## Music credits
 
 The test playlist uses tracks by Kevin MacLeod (incompetech.com), licensed under

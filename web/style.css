@@ -142,7 +142,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; }
   font-size: 12px; line-height: 1.3; overflow-wrap: anywhere;
   animation: pop 0.25s ease-out;
 }
-.msg .face { width: 22px; height: 22px; border-radius: 7px; background: rgba(255, 255, 255, 0.1); image-rendering: pixelated; flex: none; }
+.msg .face { width: 22px; height: 22px; border-radius: 7px; background: rgba(255, 255, 255, 0.14); object-fit: cover; flex: none; }
 .msg b { color: var(--accent); margin-right: 0; font-weight: 700; font-family: 'Pixelify Sans', Rubik, sans-serif; }
 .msg.me { border-color: rgba(255, 216, 74, 0.35); }
 .msg.me b { color: #ffd84a; }
@@ -604,6 +604,8 @@ body.roaming #moveDock, body.roaming #camBtn { display: none; }
   animation: spinRays 18s linear infinite;
 }
 .inv-char { position: relative; z-index: 2; width: min(240px, 52vh); height: min(240px, 52vh); image-rendering: pixelated; cursor: pointer; margin-bottom: -26px; }
+.inv-char.hidden { display: none; }
+.inv-char3d { image-rendering: auto; width: min(220px, 48vh); height: min(290px, 64vh); margin-bottom: -22px; }
 .inv-pedestal {
   position: relative; z-index: 1; width: 78%; height: 46px; border-radius: 50%;
   background: radial-gradient(ellipse at 50% 35%, #ffffff 0%, #b9a3ff 35%, #5b2bd1 70%); border: 4px solid var(--ink);
@@ -640,6 +642,10 @@ body.roaming #moveDock, body.roaming #camBtn { display: none; }
 }
 .inv-tiles.stagger .tile { animation: popIn 0.42s var(--pop) both; animation-delay: calc(var(--i) * 28ms); }
 .tile canvas { width: 92%; height: 92%; image-rendering: pixelated; }
+.tile.char3d { padding: 0; overflow: hidden; }
+.tile.char3d img { width: 100%; height: 100%; object-fit: cover; border-radius: 15px; }
+.tile .cname { position: absolute; bottom: 3px; left: 50%; transform: translateX(-50%); font: 12px var(--game); color: #fff; -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; white-space: nowrap; }
+.tile .tick { z-index: 1; }
 .tile.on { background: linear-gradient(170deg, #fff6b0, #ffcf3f); box-shadow: 0 4px 0 var(--ink), 0 0 0 3px #fff, 0 0 18px rgba(255, 207, 63, 0.9); }
 .tile .orb {
   width: 74%; height: 74%; border-radius: 50%; border: 3px solid var(--ink);

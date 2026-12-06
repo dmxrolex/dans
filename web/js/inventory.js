@@ -1,28 +1,36 @@
-// Inventory: your character on a glowing pedestal + a row of icon tabs
-// (gifts, character, skin, hair, hair colour, top, top colour, pants, extras,
-// emotes) and big tiles. Less text, more icons. Changes preview live; ✓ saves.
+// Inventory: your 3D character dancing on a glowing pedestal + a row of icon tabs
+// (gifts, character, emotes) and big tiles. Less text, more icons. Changes preview
+// live; ✓ saves. A look's species picks the 3D character (characters.js); the other
+// look numbers are from the pixel era and are kept as they are.
 
-import {
-  LOOK_PARTS, drawPreview, poseFrame, parseLook, randomLook, lookToString, toneColors, GENERATED_SPECIES, MOVES,
-} from './sprites.js';
+import { parseLook, randomLook, lookToString, MOVES } from './sprites.js';
+import { CHARACTERS, FIRST_3D_SPECIES, characterIndex } from './characters.js';
+import { makeCharPreview } from './charpreview.js';
 import { giftRenderer, tickGifts, rarityOf, toWorn, giftTitle } from './giftanim.js';
 import { icon } from './icons.js';
 import { play, jelly } from './sfx.js';
 
 const $ = (id) => document.getElementById(id);
+
+// Portrait images of the 3D characters (web/assets/characters/<id>.webp), cached.
+const portraits = new Map();
+export function portrait(i) {
+  let img = portraits.get(i);
+  if (!img) {
+    img = new Image();
+    img.alt = '';
+    img.decoding = 'async';
+    img.src = `assets/characters/${CHARACTERS[i].id}.webp`;
+    portraits.set(i, img);
+  }
+  return img;
+}
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // tab id -> look part index (null for gifts / emotes)
 const TABS = [
   { id: 'gifts', ic: 'gift', name: 'My Gifts', part: null },
   { id: 'char', ic: 'char', name: 'Character', part: 0 },
-  { id: 'skin', ic: 'skin', name: 'Colour', part: 1 },
-  { id: 'hair', ic: 'hair', name: 'Hair', part: 2 },
-  { id: 'haircolor', ic: 'haircolor', name: 'Hair colour', part: 3 },
-  { id: 'top', ic: 'top', name: 'Top', part: 4 },
-  { id: 'topcolor', ic: 'topcolor', name: 'Top colour', part: 5 },
-  { id: 'pants', ic: 'pants', name: 'Pants', part: 6 },
-  { id: 'acc', ic: 'acc', name: 'Extras', part: 7 },
   { id: 'emotes', ic: 'emote', name: 'Emotes', part: null },
 ];
 
@@ -38,6 +46,7 @@ export class InventoryUI {
       <section class="inv-stage">
         <div class="inv-rays" aria-hidden="true"></div>
         <canvas class="inv-char" id="invChar" width="320" height="320" data-sfx="select"></canvas>
+        <canvas class="inv-char inv-char3d hidden" id="invChar3d" data-sfx="select"></canvas>
         <div class="inv-pedestal" aria-hidden="true"></div>
         <div class="inv-fx" id="invFx" aria-hidden="true"></div>
         <div class="inv-name"><span class="inv-pfp" id="invPfp" aria-hidden="true"></span><span id="invName"></span></div>
@@ -55,10 +64,13 @@ export class InventoryUI {
     $('invClose').addEventListener('click', () => this.close());
     $('invSave').addEventListener('click', () => this.save());
     $('invDice').addEventListener('click', () => this.randomize());
-    $('invChar').addEventListener('click', () => {
+    const nextMove = (el) => {
       this.previewMove = (this.previewMove + 1 + Math.floor(Math.random() * (MOVES.length - 1))) % MOVES.length;
-      jelly($('invChar'));
-    });
+      jelly(el);
+    };
+    $('invChar').addEventListener('click', () => nextMove($('invChar')));
+    $('invChar3d').addEventListener('click', () => nextMove($('invChar3d')));
+    this.pv = null; // 3D preview, made on first open
   }
 
   get isOpen() { return !this.el.classList.contains('hidden'); }
@@ -70,7 +82,11 @@ export class InventoryUI {
 
   open(tab) {
     this.look = parseLook(this.h.getLook());
-    if (this.look[0] >= GENERATED_SPECIES) this.look[0] %= GENERATED_SPECIES;
+    // show the 3D character this look already gets in the club
+    this.look[0] = FIRST_3D_SPECIES + characterIndex(this.look);
+    // pixel-era extras that are no longer sold (and not owned) are dropped
+    for (let p = 1; p < this.look.length; p++) if (this.lockedParts(this.look).some((it) => it.part === p)) this.look[p] = 0;
+    if (!this.pv) this.pv = makeCharPreview($('invChar3d'));
     this.gift = this.h.getWornGift();
     this.previewMove = this.h.getMove();
     const gifts = this.h.getGifts();
@@ -113,12 +129,15 @@ export class InventoryUI {
   randomize() {
     for (let i = 0; i < 60; i++) {
       this.look = randomLook();
+      this.look[0] = FIRST_3D_SPECIES + Math.floor(Math.random() * CHARACTERS.length);
       if (!this.lockedParts(this.look).length) break;
     }
     this.gift = null;
-    jelly($('invChar'));
+    jelly(this.pv ? $('invChar3d') : $('invChar'));
     this.render();
   }
+
+  charIndex() { return characterIndex(this.look); }
 
   // ---- preview loop: dancing character (or gift) on the pedestal ----
   loop() {
@@ -131,14 +150,22 @@ export class InventoryUI {
     const now = performance.now();
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.clearRect(0, 0, cv.width, cv.height);
-    if (this.gift) {
+    const use3d = !this.gift && this.pv;
+    cv.classList.toggle('hidden', !!use3d);
+    $('invChar3d').classList.toggle('hidden', !use3d);
+    if (use3d) {
+      this.pv.set(this.charIndex(), this.previewMove);
+      this.pv.render(tl);
+    } else if (this.gift) {
       const r = giftRenderer(this.gift);
       const bob = Math.abs(Math.sin(tl.beatF * Math.PI)) * 10 * dpr;
       const s = cv.width * 0.86;
       c.drawImage(r.canvas, (cv.width - s) / 2, cv.height - s - 6 * dpr - bob, s, s);
     } else {
-      const pf = poseFrame(this.previewMove, tl.beatF, Math.max(0.6, tl.energy), false, 0);
-      drawPreview(c, lookToString(this.look), pf.anim, pf.i, cv.width / 2, cv.height - 6 * dpr - pf.dy * cv.height * 0.5, cv.height * 0.92);
+      // no WebGL: the portrait, bobbing on the beat
+      const img = portrait(this.charIndex());
+      const bob = Math.abs(Math.sin(tl.beatF * Math.PI)) * 8 * dpr;
+      if (img.complete && img.naturalWidth) c.drawImage(img, cv.width * 0.07, cv.height * 0.07 - bob, cv.width * 0.86, cv.width * 0.86);
     }
     for (const t of this.giftTiles || []) {
       const r = giftRenderer(t.g);
@@ -182,7 +209,7 @@ export class InventoryUI {
     this.giftTiles = [];
     if (cur.id === 'gifts') return this.renderGifts(box, gifts);
     if (cur.id === 'emotes') return this.renderEmotes(box);
-    this.renderPart(box, cur.part);
+    this.renderChars(box);
   }
 
   tile(i, cls = '') {
@@ -193,50 +220,33 @@ export class InventoryUI {
     return b;
   }
 
-  renderPart(box, part) {
-    const def = LOOK_PARTS[part];
-    const colors = def.colors || (def.toneColors ? toneColors(this.look[0]) : null);
-    const count = colors ? colors.length : (def.count || def.names.length);
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    for (let v = 0; v < count; v++) {
-      const item = this.itemFor(part, v);
-      const locked = item && !this.owns(item.id);
-      const on = !this.gift && this.look[part] === v;
-      const t = this.tile(v, (colors ? 'orb' : 'pic') + (on ? ' on' : '') + (locked ? ' locked' : ''));
-      if (colors) {
-        t.innerHTML = `<span class="orb" style="--c:${colors[v]}"></span>`;
-      } else {
-        const cv = document.createElement('canvas');
-        cv.width = cv.height = 72 * dpr;
-        const look = [...this.look];
-        look[part] = v;
-        drawPreview(cv.getContext('2d'), lookToString(look), 'idle', 0, cv.width / 2, cv.height - 2 * dpr, cv.height * 0.95);
-        t.append(cv);
-        t.setAttribute('aria-label', def.names[v]);
-      }
+  // The 3D characters as portrait tiles (all free).
+  renderChars(box) {
+    const curIdx = this.charIndex();
+    CHARACTERS.forEach((ch, v) => {
+      const on = !this.gift && curIdx === v;
+      const t = this.tile(v, 'pic char3d' + (on ? ' on' : ''));
+      t.append(portrait(v).cloneNode());
+      t.insertAdjacentHTML('beforeend', `<span class="cname">${esc(ch.name)}</span>`);
       if (on) t.insertAdjacentHTML('beforeend', `<span class="tick">${icon('check')}</span>`);
-      if (locked) t.insertAdjacentHTML('beforeend', `<span class="lockic">${icon('lock')}</span><span class="price"><img src="assets/gold.svg" alt="">${item.gold}</span>`);
+      t.setAttribute('aria-label', ch.name);
       t.addEventListener('click', () => {
-        if (locked) { this.close(); this.ui.openShop(item.id, null, item); return; }
-        this.look[part] = v;
+        this.look[0] = FIRST_3D_SPECIES + v;
         this.gift = null;
-        jelly($('invChar'));
+        jelly(this.pv ? $('invChar3d') : $('invChar'));
         this.render();
       });
       box.append(t);
-    }
+    });
   }
 
   renderGifts(box, gifts) {
     if (gifts === null) { box.innerHTML = '<div class="inv-empty">Loading your Telegram gifts…</div>'; return; }
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const off = this.tile(0, 'pic' + (!this.gift ? ' on' : ''));
-    const cv0 = document.createElement('canvas');
-    cv0.width = cv0.height = 72 * dpr;
-    drawPreview(cv0.getContext('2d'), lookToString(this.look), 'idle', 0, cv0.width / 2, cv0.height - 2 * dpr, cv0.height * 0.95);
-    off.append(cv0);
+    const off = this.tile(0, 'pic char3d' + (!this.gift ? ' on' : ''));
+    off.append(portrait(this.charIndex()).cloneNode());
     if (!this.gift) off.insertAdjacentHTML('beforeend', `<span class="tick">${icon('check')}</span>`);
-    off.setAttribute('aria-label', 'Pixel character');
+    off.setAttribute('aria-label', CHARACTERS[this.charIndex()].name);
     off.addEventListener('click', () => { this.gift = null; this.render(); });
     box.append(off);
     gifts.forEach((g, i) => {

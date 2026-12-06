@@ -32,6 +32,10 @@ export const CHAT_KEEP_MS = 6 * 60 * 60 * 1000;
 // packs listed in web/avatars/packs.json.
 // Keep in sync with LOOK_SIZES in web/js/sprites.js.
 export const LOOK_SIZES = [16, 8, 6, 8, 4, 10, 8, 8];
+// Species 8..14 are the 3D characters (web/js/characters.js CHARACTERS); 0-7 are
+// pixel-era looks, still valid (the client shows them as one of the 3D characters).
+export const FIRST_3D_SPECIES = 8;
+export const CHARACTERS_3D = 7;
 
 // Number of dance moves (keep in sync with MOVES in web/js/sprites.js).
 export const MOVES = 8;
@@ -57,13 +61,15 @@ export function packStars(pack) { return TEST_PRICE_STARS == null ? pack.stars :
 
 // Items bought with gold. part/value = which look option they unlock
 // (0 = character type, 7 = extra). Emotes have no part.
+// retired: pixel-era items (the crowd is 3D now). Kept so owned items and old looks
+// still resolve, but no longer listed in the shop.
 export const SHOP_ITEMS = [
-  { id: 'char_robot',    cat: 'character', part: 0, value: 4, name: 'Robot',    gold: 150 },
-  { id: 'char_skeleton', cat: 'character', part: 0, value: 5, name: 'Skeleton', gold: 150 },
-  { id: 'char_ninja',    cat: 'character', part: 0, value: 6, name: 'Ninja',    gold: 300 },
-  { id: 'char_alien',    cat: 'character', part: 0, value: 7, name: 'Alien',    gold: 300 },
-  { id: 'acc_crown',     cat: 'accessory', part: 7, value: 6, name: 'Crown',    gold: 600 },
-  { id: 'acc_halo',      cat: 'accessory', part: 7, value: 7, name: 'Halo',     gold: 450 },
+  { id: 'char_robot',    cat: 'character', part: 0, value: 4, name: 'Robot',    gold: 150, retired: true },
+  { id: 'char_skeleton', cat: 'character', part: 0, value: 5, name: 'Skeleton', gold: 150, retired: true },
+  { id: 'char_ninja',    cat: 'character', part: 0, value: 6, name: 'Ninja',    gold: 300, retired: true },
+  { id: 'char_alien',    cat: 'character', part: 0, value: 7, name: 'Alien',    gold: 300, retired: true },
+  { id: 'acc_crown',     cat: 'accessory', part: 7, value: 6, name: 'Crown',    gold: 600, retired: true },
+  { id: 'acc_halo',      cat: 'accessory', part: 7, value: 7, name: 'Halo',     gold: 450, retired: true },
   { id: 'emote_hearts',  cat: 'emote', emote: 'hearts', name: 'Love Burst', gold: 120 },
   { id: 'emote_fire',    cat: 'emote', emote: 'fire',   name: 'Fire Hype',  gold: 200 },
 ];

@@ -177,7 +177,7 @@ export class ShopUI {
     for (const [cat, title] of [['character', 'Characters'], ['accessory', 'Accessories'], ['emote', 'Emotes']]) {
       const cards = section(cat, title);
       for (const it of (s.items || []).filter((x) => x.cat === cat)) cards.append(this.itemCard(it, n++));
-      if (cat !== 'character') cards.append(this.soonCard(n++));
+      cards.append(this.soonCard(n++));
     }
     this.tickTimer();
   }

@@ -14,7 +14,7 @@ Last updated: 2026-12-06 (direction changed to full 3D; big plan: island, creato
 
 A **Telegram Mini App 3D social island**: a big island seen from a high,
 slightly-behind camera (Brawl Stars style) with the **neon concert stage** at its
-centre, where everyone's 3D chibi character dances in sync to a live DJ set. Around it: a shop,
+centre, where everyone's 3D anime character dances in sync to a live DJ set. Around it: a shop,
 game stalls, portals and **creator rooms** (channel owners run their own stage
 and audience, earn from gifts). A world chat, profiles and friends tie it together;
 free coin drops, items, gifting and later trading give people reasons to come back.
@@ -104,13 +104,13 @@ Production will be a different bot later.
 | Start screen | Only big pixel text **TAP TO CONTINUE** over the dimmed, blurred club; tap anywhere enters (no logo, no tagline). Errors show as a small line at the bottom |
 | Profile picture | Telegram profile photo, shown next to the name in the wardrobe; stored in `players.photo` for later use (chat, spotlight, profiles) |
 | Venue (`web/js/venue.js`) | Closed club room (panelled walls, ceiling, polished floor, LED wall strips, columns with LED rings, bar with neon sign/bottles/stools at the back), neon **murals** of our own pixel characters on the side walls that glow with the music, lattice truss + towers + par cans, speaker stacks with pumping cones, hanging line arrays, stage with deck texture, scrolling LED skirt, stairs, crowd barricade, DJ riser. Bevelled geometry everywhere (no flat boxes) |
-| DJ setup | Desk with front screen (now playing, BPM, section, progress, live spectrum), two decks with spinning jog wheels + screens, mixer with knobs/moving faders, laptop (logo to crowd), booth monitors. DJ sprite stands on the riser far enough back to never clip into the desk |
-| Stage (Three.js) | Voxel EQ wall, DJ sprite, mirror disco ball (glass glints, pin spots, reflected rays, light spots; dark/slow/fast/drop light shows), LED pillars, wide + sharp sweeping beams, lasers on drops, neon rings, glowing checker floor with neon grid, confetti |
-| Crowd | **Placeholder until 3D characters (Phase 0b).** Original **generated pixel-art sprites**: 8 character types (human, cat, bunny, frog, robot, skeleton, ninja, alien) × colours, hair, tops, extras (shades, cap, headphones, star shades, flower, crown, halo). Drawn in code as paper-doll layers (legs, top, arms, head, face, hair, extra), in three views: front, back, side (`sprites.js` `drawCharacter(view)`; sheet rows `idleUp/runUp/idleSide/runSide`). Sheets use the Stream Avatars row layout so licensed packs can drop in (`web/avatars/packs.json`; packs without direction rows fall back to front) |
-| Names / chat | Feed lines show the sender's pixel face + a colour per name; big pixel-font names; comment → pixel bubble on the speaker + camera zoom (other labels hide); TikTok-style feed bottom-left; chat bubble button opens keyboard, Enter sends |
+| DJ setup | Desk with front screen (now playing, BPM, section, progress, live spectrum), two decks with spinning jog wheels + screens, mixer with knobs/moving faders, laptop (logo to crowd), booth monitors. The DJ is a 3D character (Ren, a bit taller) on the riser |
+| Stage (Three.js) | Voxel EQ wall, 3D DJ, mirror disco ball (glass glints, pin spots, reflected rays, light spots; dark/slow/fast/drop light shows), LED pillars, wide + sharp sweeping beams, lasers on drops, neon rings, glowing checker floor with neon grid, confetti |
+| Crowd | **3D anime characters** (Phase 0b, 2026-12-06): 7 characters, 3 male (Kaito, Ren, Sora) and 4 female (Vita, Shibu, Rubi, Shino), made from **CC0 VRoid sample avatars** (licence checked inside each file) by `dev/tools/build-characters.sh` → `web/assets/characters/<id>.glb` (~250 KB each, 8.5–11k triangles, 3 draw calls, WebP atlas) + `<id>.webp` portraits. Loaded by `web/js/characters.js` (toon shading, one clone per dancer), animated by `web/js/humanoid.js` (procedural, no clips): relaxed pose, idle, run cycle, all 8 dances on the beat, blinking, smiling on drops, hair/skirt follow-through. Look species 8–14 = the 3D characters; older pixel looks (0–7) map to one of them, so everyone is 3D. Bots and new players get a 3D character. They turn towards where they walk and face the camera in the show. Gift wearers stay animated gift cards. The pixel sprite code (`sprites.js`) is now only a fallback card while a model loads, and the wall murals |
+| Names / chat | Feed lines show the sender's character portrait + a colour per name; big pixel-font names; comment → pixel bubble on the speaker + camera zoom (other labels hide); TikTok-style feed bottom-left; chat bubble button opens keyboard, Enter sends |
 | Crowd spacing | Dancers keep personal space (≈ a body-width when few, shrinking as the floor fills); server spawns new players in the emptiest spot; dance area spans the whole floor |
 | Roaming (`web/js/controls.js`) | Players spawn at the club entrance and **walk around freely** with the walking camera below. Phone: floating joystick wherever the thumb lands. PC: WASD/arrows. Directions are screen directions (up = towards the stage). Characters show **front / back / side (mirrored)** views and keep the last one when they stop. **Collisions** (`web/js/collide.js`): walkers are circles pushed out of shapes the venue registers (bar counter, stools, columns). Near the dance floor a **♪ JOIN THE SHOW** button appears; joining switches to the show (dancing, moves dock, auto-director camera) and shows **⟵ EXIT**, which goes back to roaming. Others see roaming players running in real time (`players.state` bits: SHOW=1, WALK=2) |
-| Walking camera (`stage3d.js` `topDown`) | Full-resolution 3D (no pixel filter). Brawl Stars-style: high and a little behind you (pitch 0.9 rad ≈ 52°, FOV 38°, 17 m back; `TOPDOWN`), fixed, follows you and stays inside the room. The room is cut away above 7 m (dollhouse view) and show-only light effects (beams, lasers, disco rays, front-wall bar shelves) are hidden from above. Until the 3D characters exist, characters are the pixel sprites on upright cards (they face straight ahead in the walking view, the camera in the show) |
+| Walking camera (`stage3d.js` `topDown`) | Full-resolution 3D (no pixel filter). Brawl Stars-style: high and a little behind you (pitch 0.9 rad ≈ 52°, FOV 38°, 17 m back; `TOPDOWN`), fixed, follows you and stays inside the room. The room is cut away above 7 m (dollhouse view) and show-only light effects (beams, lasers, disco rays, front-wall bar shelves) are hidden from above. 3D characters are drawn 1.6× life size while walking (readable from this high camera) and 1.28× in the show |
 | Moves | 8 dance moves locked to the beat; right-side dock with 3 quick moves + arrow for all moves (LRU swap); **Auto-dance** toggle (moves follow song sections) |
 | Camera | 🎬 **Auto director** (default: cuts by section/phrase: wide on drops, push-in on builds, DJ/top on breaks), plus Stage / Close-up / From above; pinch & wheel zoom |
 | Music | Shared playlist synced by server time. Currently **6 CC BY 4.0 tracks by Kevin MacLeod** (credited in-app). `dev/analyze-tracks.mjs` detects BPM, beat offset, per-bar energy and sections → `web/music/tracks.json`. Fallback: built-in synthesized 8-bit/EDM tracks |
@@ -119,8 +119,8 @@ Production will be a different bot later.
 | Bots | 22 deterministic `BOT`-tagged dancers with synced moves and chat lines (`web/js/bots.js`, `BOTS_ENABLED`) |
 | Economy | Two currencies (`web/assets/gold.svg`, `snow.svg`): **Gold**, a gold doubloon with an *original* skull & crossbones (not the One Piece jolly roger, which is copyrighted), the premium coin bought with Telegram Stars (+ some activities later); **Snow**, a snow-crystal emblem, the free currency earned by dancing etc. (earning not wired yet). Tables `balances`, `payments` (charge_id makes crediting idempotent). Spending is atomic (`buyWithGold`) |
 | Coins pill | Gold + Snow balances in a pill at the bottom-right of the screen; tap opens the shop on Gold |
-| Shop (`web/js/shop.js`) | v0.8 royal treasury: blurred anime kingdom backdrop (`web/assets/shop/kingdom.webp`), static (no rays/stripes), glass header/wallet/chips, gold title, sections with gold diamond + rule, cards with painted art (`web/assets/shop/*.webp`, ~100 KB total), glass name plate, pill tags, green check when owned, smooth fade-up stagger; characters/accessories show the real pixel avatar on a painted backdrop; Love Burst has SVG hearts; confirm pop-up is a glass card (art left, text + buttons right). Commander girl (3D) on the left (slim panel on phones). Sections: Daily Pick (countdown), **Gold** (4 packs for Stars, tags +10%/POPULAR/BEST VALUE), **Characters** (Robot, Skeleton, Ninja, Alien), **Accessories** (Crown, Halo), **Emotes** (Love Burst, Fire Hype). Items cost gold; Stars only buy gold. **Test price 1 ⭐ per pack** (`TEST_PRICE_STARS`) |
-| Inventory (`web/js/inventory.js`) | v0.7: character dancing on a glowing pedestal (tap = new move) + a line of icon tabs (gifts, character, colour, hair, hair colour, top, top colour, pants, extras, emotes) with big tiles; locked items show price → shop confirm; dice = random; ✓ saves. Minimal text |
+| Shop (`web/js/shop.js`) | v0.8 royal treasury: blurred anime kingdom backdrop (`web/assets/shop/kingdom.webp`), static (no rays/stripes), glass header/wallet/chips, gold title, sections with gold diamond + rule, cards with painted art (`web/assets/shop/*.webp`, ~100 KB total), glass name plate, pill tags, green check when owned, smooth fade-up stagger; Love Burst has SVG hearts; confirm pop-up is a glass card (art left, text + buttons right). Commander girl (3D) on the left (slim panel on phones). Sections: Daily Pick (countdown), **Gold** (4 packs for Stars, tags +10%/POPULAR/BEST VALUE), **Characters** and **Accessories** (empty for now: the pixel-era Robot, Skeleton, Ninja, Alien, Crown and Halo are `retired` in `SHOP_ITEMS`, no longer listed or sold; 3D wardrobe items come in Phase 2), **Emotes** (Love Burst, Fire Hype). Items cost gold; Stars only buy gold. **Test price 1 ⭐ per pack** (`TEST_PRICE_STARS`) |
+| Inventory (`web/js/inventory.js`) | v0.9: your **3D character dancing on a glowing pedestal** (own small WebGL canvas, `web/js/charpreview.js`; tap = new move) + icon tabs (gifts, character, emotes). Character tab = portrait tiles of the 7 characters (all free); dice = random character; ✓ saves. The pixel-era tabs (colour, hair, top, pants, extras) are gone |
 | Settings (`web/js/settings.js`) | Gear top-right: music and sound-effect volume, screen shake, names, bot dancers, high quality. Saved on the phone |
 | Emotes | Owned emotes appear in the moves panel; using one bursts emojis above your dancer for everyone (sent via `sync`, `players.emote/emote_ts`) |
 | Phones | Telegram fullscreen on open; landscape lock; "turn your phone sideways" screen in portrait |
@@ -158,16 +158,20 @@ Telegram client ──Mini App (web/)──► Telegram.WebApp.Serverless.call('
   not realistic.
 - **Camera:** walking: high and a little behind the shoulder (Brawl Stars), fixed, no
   turning; mostly top-down so you see around you. Concert: the cinematic show cameras.
-- **Characters: 3D chibi.** One rigged **base body** (shared skeleton and shared animation
-  set: idle, walk, run, the dances, emotes) with **swappable parts** on the same skeleton:
-  head/face, hair, top, bottom, shoes, hat, accessory. Colours by material tint. A costume
-  = one small glTF part, not a new character. Budget per character on screen: ~1.5–3k
-  triangles, one shared texture atlas, GPU skinning; far-away people drawn simpler (LOD).
+- **Characters: 3D anime** (owner's request 2026-12-06: "cool anime characters from open
+  source"). Whole characters for now, from **CC0 VRoid avatars**, converted by our own
+  pipeline (`dev/tools/vrm-to-character.mjs`): VRM bone names kept, so **one procedural
+  animator drives every character**; hidden skin under clothes removed, body/hair simplified,
+  one WebP atlas, 3 draw calls, ~9–11k triangles, ~250 KB. Recolours via the converter's
+  `dye` option (Sora = recoloured Ren). Swappable costume parts on the shared VRM skeleton
+  are the Phase 2 plan. If 30 dancers are too heavy on mid-range phones: LOD (simpler far
+  characters) or fewer triangles via the converter's `hair`/`body` ratios.
 - **How we get the models:** first try to build them ourselves (code or Blender scripts);
   if that isn't good enough, the owner uses third-party tools (AI image-to-3D such as
   Meshy/Tripo, VRoid, auto-rigging such as Mixamo). CC0 bases (e.g. Quaternius, Kenney)
-  are allowed as a starting point. Every model goes through the lossless glTF pipeline
-  (`dev/tools/join-skinned.mjs` + meshopt), like the shop host.
+  are allowed as a starting point. Characters go through `dev/tools/build-characters.sh`
+  (VRM → game GLB + meshopt; refuses any file whose own licence isn't CC0); other models
+  through the lossless pipeline (`dev/tools/join-skinned.mjs` + meshopt), like the shop host.
 - **UI and portraits:** anime illustration (shop art, the 3D anime shop host). Rule of thumb:
   *anime in the UI, stylised 3D in the world.*
 - **Dropped (2026-12-06):** pixel-art world, sprite sheets as the final characters, and
@@ -184,16 +188,16 @@ Telegram client ──Mini App (web/)──► Telegram.WebApp.Serverless.call('
 | Backend | Telegram Serverless (accounts, economy, payments, chat, rooms, friends, leaderboards) |
 | Realtime | Polling `sync` (~1.5 s). Enough: games are solo with leaderboards (no realtime server) |
 | Payouts | Ledger in what actually came in (Stars), converted to TON at payout; 21-day lock |
-| Budget | Mid-range Android in Telegram: ~100 draw calls, ~30 fully drawn nearby players |
+| Budget | Mid-range Android in Telegram: ~100 draw calls, ~30 fully drawn nearby players (measured 2026-12-06: 24 dancers ≈ 300k triangles in the whole frame, 72 character draw calls, ~2 ms/frame animating them in a desktop VM) |
 
 ### Roadmap
 
 | Phase | Build | Why here |
 |---|---|---|
 | **0a. Camera + collisions** ✅ (2026-12-06) | Brawl Stars-style walking camera, screen-direction controls, flat 2D collisions (bar, stools, columns), dollhouse cut-away | Walking feels right before anything else |
-| **0b. 3D character base** (next) | Rigged chibi base body + shared animations (idle, walk, run, 8 dances, emotes), 2–3 swappable parts to prove the system, loaded and synced for everyone; replaces the pixel sprites (gifts stay wearable); performance test with 30 characters on a mid-range phone | Locks the look and performance before building more |
+| **0b. 3D characters** ✅ (2026-12-06) | 7 CC0 VRoid anime characters through our own VRM → game pipeline, one shared procedural animator (idle, run, 8 dances, blink, smile), whole crowd + DJ in 3D, wardrobe picker with live 3D preview; gifts stay wearable. Still to do: check 30 dancers on a real mid-range phone | Locks the look and performance before building more |
 | **1. Social core** | World chat slide-up (100 msgs, no bots), profiles, friends, report/block/mute + rate limits | Social glue; moderation from day one |
-| **2. Characters v1** | 4 characters, costume parts, 3D wardrobe, gifting items | Gives the economy something to earn and buy |
+| **2. Characters v1** | More characters, costume parts (swap on the shared VRM skeleton), paid wardrobe items, gifting items | Gives the economy something to earn and buy |
 | **3. Island v1** | Bigger island with the stage at the centre, collisions on all assets, free drop boxes at concerts, shop as a place | Free walking with things to find |
 | **4. Creator rooms** | Create a room, invite links (`startapp`), rooms list, room/world chat switch, gifts → 70/30 ledger in TON with 21-day lock | Each creator brings an audience |
 | **5. Game stalls** | 4 solo games with friends' scores and leaderboards (server-checked scores) | Daily reason to play |
@@ -211,6 +215,8 @@ decision, licensed music, polling load test).
   for apps/games). CC BY tracks must be credited (shown in-app + README).
 - **Art:** no Stream Avatars default/Workshop avatars and no Nintendo/game
   characters without written permission. Our sprites are generated originals.
+  3D characters only from files whose **own embedded licence is CC0** (VRM meta), credited
+  in the README; the converter refuses anything else.
 - **Payments:** digital goods only via **Telegram Stars**. No paid random prizes
   (gambling risk); prizes must be skill/activity based.
 - **Creator earnings (owner's rule):** creators get 70%, we keep 30%, paid in TON, held
@@ -253,6 +259,7 @@ decision, licensed music, polling load test).
 | 2026-12-02 | Popular songs / NCS refused for licensing reasons → CC BY dance tracks (Kevin MacLeod) + beat analysis driving auto camera, shakes and auto-dance. |
 | 2026-12-03 | Added this PROJECT.md as the handover guide for future sessions. |
 | 2026-12-05 | Disco ball rebuilt (`web/js/discoball.js`): ~500 mirror tiles with fake glass reflections (rainbow, glints, sparkles), 3 pin spots, reflected rays and light spots sweeping the room; light show modes dark/slow/fast/drop per section and bar, the club dims in blackout moments; new `ball` camera shot. |
+| 2026-12-06 | **Phase 0b: 3D anime crowd.** Owner asked for 3–4 male and female anime characters from open source. Picked CC0 VRoid sample avatars (madjin/vrm-samples; licence read from each file's VRM meta, AvatarSample_C left out because its terms couldn't be verified): Kaito, Ren, Sora (recoloured Ren), Vita, Shibu, Rubi, Shino. Own converter (`dev/tools/vrm-to-character.mjs`) + procedural animator (`humanoid.js`); whole crowd, DJ, wardrobe and chat faces now 3D. Chibi base + parts idea replaced by whole anime characters for now; pixel-era shop items retired (not sold, still valid if owned). |
 | 2026-12-06 | **Direction change: full 3D, no pixel art.** After playing the pixel prototype the owner chose 3D: pixel filter removed, walking camera now perspective, high and a little behind (Brawl Stars). Characters will be 3D chibi (rigged base + swappable parts); pixel sprites stay only until then. Art direction, stack and roadmap (§6) rewritten; Phase 0 split into 0a (camera + collisions, done) and 0b (3D character base, next). |
 | 2026-12-06 | **Phase 0 built (pixel version, superseded the same day):** pixel look on by default (world at ~270 lines, whole-number upscale, sharp names/bubbles in a second pass); top-down orthographic walk camera with pixel snapping, dollhouse cut above 7 m, show light effects hidden from above; front/back/side character views; screen-direction joystick (no more swipe-look / Q-E turning); 2D collisions registered by the venue. Characters became upright camera-turning cards instead of sprites. |
 | 2026-12-06 | **Big plan agreed:** pixel-art world (proposed: low-res 3D + pixel sprites, crisp UI), top-down camera, chibi paper-doll characters, solo games with leaderboards (no realtime server), creator rooms with 70/30 split paid in TON after a 21-day lock, world chat + friends, island with collisions, drops, gifting, later trading. Roadmap phases 0–6 in §6. |

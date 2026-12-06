@@ -1,0 +1,363 @@
+// DEV ONLY: turn a VRM 0.x avatar (VRoid etc.) into a light game character GLB.
+//
+//   needs: npm i @gltf-transform/cli   (brings core, extensions, sharp, meshoptimizer)
+//   node vrm-to-character.mjs in.vrm out.glb '{"hair":0.3,"body":0.5,"atlas":1024,"hue":0}'
+//   then: gltf-transform meshopt out.glb final.glb --level medium
+//
+// What it does (so every character works with web/js/humanoid.js):
+//   - renames the humanoid bones to the VRM names (hips, spine, chest, upperChest, neck,
+//     head, leftUpperArm, ...), so one procedural animator drives every character
+//   - turns the model to face +Z (VRM 0.x faces -Z), baked into the data, no extra node
+//   - keeps only the blink / a (mouth open) / joy shape keys, as morph targets
+//     named blink, a, joy
+//   - crops the part of each texture that is actually used, packs all crops into one
+//     WebP atlas (base colour only; normal/matcap/shade maps are dropped: we shade in toon)
+//   - merges everything into one skinned mesh with up to 3 primitives
+//     (cutout, cutout double-sided, transparent) = 3 draw calls
+//   - simplifies body and hair (face kept as is: it carries the blink shapes)
+//   - stores the hair/skirt spring chains in the scene extras for the runtime
+//   - optional "hue" (degrees, with "hueMatch") or "dye" ({"materialRegExp": [r,g,b,lift]})
+//     to make recoloured variants
+
+import fs from 'node:fs';
+import { NodeIO } from '@gltf-transform/core';
+import { ALL_EXTENSIONS, EXTTextureWebP } from '@gltf-transform/extensions';
+import { prune } from '@gltf-transform/functions';
+import { MeshoptSimplifier } from 'meshoptimizer';
+import sharp from 'sharp';
+
+const [, , IN, OUT, optsJson] = process.argv;
+const opts = { atlas: 1024, hair: 0.15, body: 0.5, hairError: 0.08, bodyError: 0.012, hue: 0, hueMatch: '', faceBoost: 1.7, hideDist: 0.06, ...JSON.parse(optsJson || '{}') };
+await MeshoptSimplifier.ready;
+
+// ---- read: our own parse of the JSON for the VRM extension, gltf-transform for the rest
+const raw = fs.readFileSync(IN);
+const J = JSON.parse(raw.subarray(20, 20 + raw.readUInt32LE(12)).toString());
+const V = J.extensions && J.extensions.VRM;
+if (!V) throw new Error('not a VRM 0.x file');
+// licence gate: only CC0 avatars go into the game (checked in the file's own meta)
+if (V.meta.licenseName !== 'CC0' && !opts.allowLicense) throw new Error(`licence is ${V.meta.licenseName}, not CC0: refusing`);
+const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
+const doc = await io.readBinary(new Uint8Array(raw));
+const root = doc.getRoot();
+const nodes = root.listNodes(), meshes = root.listMeshes(), materials = root.listMaterials();
+const buffer = root.listBuffers()[0];
+if (nodes.length !== J.nodes.length) throw new Error('node order mismatch');
+
+// ---- 1. humanoid bone names
+for (const hb of V.humanoid.humanBones) nodes[hb.node].setName(hb.bone);
+
+// ---- 2. spring chains (hair, skirt, ribbons)
+const springs = [];
+for (const g of (V.secondaryAnimation && V.secondaryAnimation.boneGroups) || []) {
+  for (const b of g.bones) {
+    springs.push({
+      root: nodes[b].getName(), stiffness: g.stiffiness, drag: g.dragForce,
+      gravity: (g.gravityPower || 0), radius: g.hitRadius || 0.02,
+    });
+  }
+}
+
+// ---- 3. shape keys to keep
+const KEEP = { blink: [], a: [], joy: [] };
+for (const grp of V.blendShapeMaster.blendShapeGroups) {
+  const k = grp.presetName;
+  if (KEEP[k]) for (const b of grp.binds) KEEP[k].push({ mesh: b.mesh, index: b.index, weight: b.weight / 100 });
+}
+const TARGETS = Object.keys(KEEP);
+
+// ---- material facts from MToon
+const mtoon = new Map((V.materialProperties || []).map((m) => [m.name, m]));
+function matInfo(mat) {
+  const p = mtoon.get(mat.getName()) || { keywordMap: {}, floatProperties: {} };
+  const blend = !!p.keywordMap._ALPHABLEND_ON || mat.getAlphaMode() === 'BLEND';
+  const double = p.floatProperties._CullMode === 0 || mat.getDoubleSided();
+  return { blend, double, group: blend ? 'blend' : double ? 'double' : 'solid' };
+}
+
+// ---- 4. gather primitives (compacted to the vertices they use), rotated to face +Z
+const skinNodes = nodes.filter((n) => n.getMesh() && n.getSkin());
+const skin = skinNodes[0].getSkin();
+const joints = skin.listJoints();
+const jointIndex = new Map(joints.map((j, i) => [j, i]));
+const prims = [];
+for (const n of skinNodes) {
+  const mesh = n.getMesh(), meshJsonIndex = meshes.indexOf(mesh);
+  const isFace = /face/i.test(mesh.getName()) || KEEP.blink.some((b) => b.mesh === meshJsonIndex);
+  const isHair = /hair/i.test(mesh.getName());
+  const remapJ = n.getSkin().listJoints().map((j) => {
+    if (!jointIndex.has(j)) { jointIndex.set(j, joints.length); joints.push(j); }
+    return jointIndex.get(j);
+  });
+  for (const prim of mesh.listPrimitives()) {
+    const src = prim.getIndices().getArray();
+    const used = new Map(); const order = [];
+    for (const v of src) if (!used.has(v)) { used.set(v, order.length); order.push(v); }
+    let idx = Uint32Array.from(src, (v) => used.get(v));
+    const get = (sem, size) => {
+      const a = prim.getAttribute(sem); if (!a) return null;
+      const out = new Float32Array(order.length * size), el = [];
+      order.forEach((v, i) => { a.getElement(v, el); for (let k = 0; k < size; k++) out[i * size + k] = el[k]; });
+      return out;
+    };
+    const pos = get('POSITION', 3), nrm = get('NORMAL', 3), uv = get('TEXCOORD_0', 2);
+    const jnt = get('JOINTS_0', 4), wgt = get('WEIGHTS_0', 4);
+    for (let i = 0; i < jnt.length; i++) jnt[i] = remapJ[jnt[i]];
+    // kept shape keys (zeros when this primitive has none of them)
+    const targets = TARGETS.map((name) => {
+      const out = new Float32Array(order.length * 3);
+      for (const b of KEEP[name]) {
+        if (b.mesh !== meshJsonIndex) continue;
+        const t = prim.listTargets()[b.index]; if (!t) continue;
+        const a = t.getAttribute('POSITION'), el = [];
+        order.forEach((v, i) => { a.getElement(v, el); for (let k = 0; k < 3; k++) out[i * 3 + k] += el[k] * b.weight; });
+      }
+      return out;
+    });
+    // face +Z: rotate 180 degrees about Y
+    for (const arr of [pos, nrm, ...targets]) if (arr) for (let i = 0; i < arr.length; i += 3) { arr[i] = -arr[i]; arr[i + 2] = -arr[i + 2]; }
+    prims.push({ key: meshJsonIndex + ':' + materials.indexOf(prim.getMaterial()), mat: prim.getMaterial(), idx, pos, nrm, uv, jnt, wgt, targets, isFace, isHair });
+  }
+}
+
+
+// merge the primitives of one mesh that share a material (VRoid splits hair into
+// dozens of strands), weld exact duplicates, then simplify body and hair (never the face)
+const parts = [];
+for (const key of [...new Set(prims.map((r) => r.key))]) {
+  const rs = prims.filter((r) => r.key === key), f = rs[0];
+  const keyOf = new Map(); const map = []; let n = 0;
+  const P = [], N = [], U = [], Jn = [], Wt = [], Tg = TARGETS.map(() => []);
+  const idx = [];
+  for (const r of rs) {
+    const vc = r.pos.length / 3, local = new Int32Array(vc);
+    for (let v = 0; v < vc; v++) {
+      const k = [r.pos[v*3], r.pos[v*3+1], r.pos[v*3+2], r.uv[v*2], r.uv[v*2+1], r.nrm[v*3], r.nrm[v*3+1], r.nrm[v*3+2]].map((x) => x.toFixed(5)).join(',');
+      let id = keyOf.get(k);
+      if (id === undefined) {
+        id = n++; keyOf.set(k, id);
+        P.push(r.pos[v*3], r.pos[v*3+1], r.pos[v*3+2]); N.push(r.nrm[v*3], r.nrm[v*3+1], r.nrm[v*3+2]);
+        U.push(r.uv[v*2], r.uv[v*2+1]);
+        for (let c = 0; c < 4; c++) { Jn.push(r.jnt[v*4+c]); Wt.push(r.wgt[v*4+c]); }
+        r.targets.forEach((t, ti) => Tg[ti].push(t[v*3], t[v*3+1], t[v*3+2]));
+      }
+      local[v] = id;
+    }
+    for (const i of r.idx) idx.push(local[i]);
+  }
+  const part = { mat: f.mat, isFace: f.isFace, idx: Uint32Array.from(idx), pos: Float32Array.from(P), nrm: Float32Array.from(N),
+    uv: Float32Array.from(U), jnt: Float32Array.from(Jn), wgt: Float32Array.from(Wt), targets: Tg.map((t) => Float32Array.from(t)) };
+  part.ratio = f.isFace ? 1 : f.isHair ? opts.hair : opts.body;
+  part.isHair = f.isHair;
+  parts.push(part);
+}
+
+// hidden skin: drop body-skin triangles that sit right under opaque clothing. They are
+// never seen, and once the clothes are simplified they would poke through.
+{
+  const isSkin = (p) => /_SKIN/i.test(p.mat.getName()) && !p.isFace;
+  const occluders = parts.filter((p) => /_CLOTH/i.test(p.mat.getName()) && !matInfo(p.mat).blend);
+  const CELL = 0.04, grid = new Map(), tris = [];
+  const cellKey = (x, y, z) => `${Math.floor(x / CELL)},${Math.floor(y / CELL)},${Math.floor(z / CELL)}`;
+  for (const p of occluders) for (let t = 0; t < p.idx.length; t += 3) {
+    const v = [0, 1, 2].map((k) => { const i = p.idx[t + k] * 3; return [p.pos[i], p.pos[i + 1], p.pos[i + 2]]; });
+    const id = tris.push(v) - 1;
+    const lo = [0, 1, 2].map((a) => Math.floor(Math.min(v[0][a], v[1][a], v[2][a]) / CELL));
+    const hi = [0, 1, 2].map((a) => Math.floor(Math.max(v[0][a], v[1][a], v[2][a]) / CELL));
+    for (let x = lo[0]; x <= hi[0]; x++) for (let y = lo[1]; y <= hi[1]; y++) for (let z = lo[2]; z <= hi[2]; z++) {
+      const k = `${x},${y},${z}`; if (!grid.has(k)) grid.set(k, []); grid.get(k).push(id);
+    }
+  }
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  // does a ray from o along d hit a cloth triangle within maxD?
+  function covered(o, d, maxD) {
+    const seen = new Set();
+    for (let s2 = 0; s2 <= maxD; s2 += CELL / 2) {
+      const k = cellKey(o[0] + d[0] * s2, o[1] + d[1] * s2, o[2] + d[2] * s2);
+      for (const id of grid.get(k) || []) {
+        if (seen.has(id)) continue; seen.add(id);
+        const [a, b, c] = tris[id], e1 = sub(b, a), e2 = sub(c, a), pv = cross(d, e2), det = dot(e1, pv);
+        if (Math.abs(det) < 1e-12) continue;
+        const tv = sub(o, a), u = dot(tv, pv) / det; if (u < 0 || u > 1) continue;
+        const qv = cross(tv, e1), v = dot(d, qv) / det; if (v < 0 || u + v > 1) continue;
+        const t = dot(e2, qv) / det; if (t > 0 && t <= maxD) return true;
+      }
+    }
+    return false;
+  }
+  for (const p of parts.filter(isSkin)) {
+    const keep = [];
+    for (let t = 0; t < p.idx.length; t += 3) {
+      const v = [0, 1, 2].map((k) => { const i = p.idx[t + k] * 3; return [p.pos[i], p.pos[i + 1], p.pos[i + 2]]; });
+      let n = cross(sub(v[1], v[0]), sub(v[2], v[0])); const L = Math.hypot(...n) || 1; n = n.map((x) => x / L);
+      const c = [0, 1, 2].map((a) => (v[0][a] + v[1][a] + v[2][a]) / 3);
+      const samples = [c, ...v.map((w) => w.map((x, a) => x * 0.8 + c[a] * 0.2))];
+      const hidden = samples.every((o) => covered(o, n, opts.hideDist));
+      if (!hidden) keep.push(p.idx[t], p.idx[t + 1], p.idx[t + 2]);
+    }
+    if (process.env.DEBUG) console.log('hidden skin', p.idx.length / 3, '->', keep.length / 3);
+    p.idx = Uint32Array.from(keep);
+  }
+}
+
+for (const part of parts) {
+  if (part.ratio < 1 && part.idx.length > 300) {
+    const [s2] = MeshoptSimplifier.simplify(part.idx, part.pos, 3, Math.floor((part.idx.length * part.ratio) / 3) * 3, part.isHair ? opts.hairError : opts.bodyError, opts.flags || []);
+    if (process.env.DEBUG) console.log(part.mat.getName(), part.idx.length / 3, '->', s2.length / 3);
+    if (s2.length >= 3) part.idx = s2;
+  }
+}
+
+// ---- 5. texture atlas: crop what each material uses, pack, bake colour factor
+const matList = [...new Set(parts.map((p) => p.mat))];
+const cells = [];
+for (const mat of matList) {
+  const tex = mat.getBaseColorTexture();
+  const ps = parts.filter((p) => p.mat === mat);
+  let u0 = 1, v0 = 1, u1 = 0, v1 = 0;
+  for (const p of ps) for (const i of p.idx) {
+    const u = p.uv[i * 2], v = p.uv[i * 2 + 1];
+    if (u < u0) u0 = u; if (u > u1) u1 = u; if (v < v0) v0 = v; if (v > v1) v1 = v;
+  }
+  u0 = Math.max(0, u0); v0 = Math.max(0, v0); u1 = Math.min(1, u1); v1 = Math.min(1, v1);
+  let img = null, W = 4, H = 4;
+  if (tex) {
+    img = sharp(Buffer.from(tex.getImage()));
+    const m = await img.metadata(); W = m.width; H = m.height;
+  }
+  const L = Math.floor(u0 * W), T = Math.floor(v0 * H);
+  const cw = Math.max(1, Math.ceil(u1 * W) - L), ch = Math.max(1, Math.ceil(v1 * H) - T);
+  const boost = ps.some((p) => p.isFace) ? opts.faceBoost : 1;
+  cells.push({ mat, img, W, H, L, T, cw, ch, boost, info: matInfo(mat) });
+}
+const PAD = 4, A = opts.atlas;
+function pack(scale) {
+  let x = 0, y = 0, rowH = 0;
+  const sorted = [...cells].sort((a, b) => b.ch * b.boost - a.ch * a.boost);
+  for (const c of sorted) {
+    c.w = Math.max(4, Math.round(c.cw * scale * c.boost)); c.h = Math.max(4, Math.round(c.ch * scale * c.boost));
+    if (x + c.w + PAD * 2 > A) { x = 0; y += rowH; rowH = 0; }
+    if (c.w + PAD * 2 > A) return false;
+    c.x = x + PAD; c.y = y + PAD;
+    x += c.w + PAD * 2; rowH = Math.max(rowH, c.h + PAD * 2);
+  }
+  return y + rowH <= A;
+}
+let lo = 0.001, hi = 4;
+for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (pack(m)) lo = m; else hi = m; }
+pack(lo);
+const hueRe = opts.hueMatch ? new RegExp(opts.hueMatch, 'i') : null;
+const layers = [];
+for (const c of cells) {
+  const f = c.mat.getBaseColorFactor();
+  let im;
+  if (c.img) {
+    im = c.img.clone().extract({ left: c.L, top: c.T, width: c.cw, height: c.ch }).resize(c.w, c.h, { fit: 'fill' }).ensureAlpha();
+  } else {
+    im = sharp({ create: { width: c.w, height: c.h, channels: 4, background: { r: 255, g: 255, b: 255, alpha: 1 } } });
+  }
+  let rgba = await im.raw().toBuffer();
+  // bake the material colour factor (linear) into the sRGB pixels: s' = s * f^(1/2.2)
+  const g = [0, 1, 2].map((k) => Math.pow(f[k], 1 / 2.2));
+  for (let i = 0; i < rgba.length; i += 4) {
+    rgba[i] = Math.round(rgba[i] * g[0]); rgba[i + 1] = Math.round(rgba[i + 1] * g[1]);
+    rgba[i + 2] = Math.round(rgba[i + 2] * g[2]); rgba[i + 3] = Math.round(rgba[i + 3] * f[3]);
+  }
+  // dye: {"materialRegExp": [r, g, b, lift]} recolours by brightness (works on white and black)
+  for (const [re, col] of Object.entries(opts.dye || {})) {
+    if (!new RegExp(re, 'i').test(c.mat.getName())) continue;
+    const lift = col[3] || 0;
+    for (let i = 0; i < rgba.length; i += 4) {
+      const l = lift + (1 - lift) * (0.299 * rgba[i] + 0.587 * rgba[i + 1] + 0.114 * rgba[i + 2]) / 255;
+      for (let k = 0; k < 3; k++) rgba[i + k] = Math.min(255, Math.round(255 * l * col[k]));
+    }
+  }
+  let s = sharp(rgba, { raw: { width: c.w, height: c.h, channels: 4 } });
+  if (opts.hue && (!hueRe || hueRe.test(c.mat.getName()))) s = s.modulate({ hue: opts.hue, saturation: opts.sat || 1, brightness: opts.bright || 1 });
+  // pad by repeating the edge pixels so filtering never bleeds in a neighbour
+  const buf = await s.extend({ top: PAD, bottom: PAD, left: PAD, right: PAD, extendWith: 'copy' }).png().toBuffer();
+  layers.push({ input: buf, left: c.x - PAD, top: c.y - PAD });
+}
+const atlasBuf = await sharp({ create: { width: A, height: A, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
+  .composite(layers).webp({ quality: 88, alphaQuality: 90, effort: 6 }).toBuffer();
+const cellOf = new Map(cells.map((c) => [c.mat, c]));
+for (const p of parts) {
+  const c = cellOf.get(p.mat);
+  for (let i = 0; i < p.uv.length; i += 2) {
+    const px = (p.uv[i] * c.W - c.L) / c.cw, py = (p.uv[i + 1] * c.H - c.T) / c.ch;
+    p.uv[i] = (c.x + Math.min(1, Math.max(0, px)) * c.w) / A;
+    p.uv[i + 1] = (c.y + Math.min(1, Math.max(0, py)) * c.h) / A;
+  }
+}
+
+// ---- 6. build the merged mesh (one primitive per group)
+doc.createExtension(EXTTextureWebP).setRequired(true);
+const atlas = doc.createTexture('atlas').setImage(new Uint8Array(atlasBuf)).setMimeType('image/webp');
+const mats = {
+  solid: doc.createMaterial('solid').setAlphaMode('MASK').setAlphaCutoff(0.5),
+  double: doc.createMaterial('double').setAlphaMode('MASK').setAlphaCutoff(0.5).setDoubleSided(true),
+  blend: doc.createMaterial('blend').setAlphaMode('BLEND').setDoubleSided(true),
+};
+for (const m of Object.values(mats)) m.setBaseColorTexture(atlas).setMetallicFactor(0).setRoughnessFactor(1);
+const outMesh = doc.createMesh('Character');
+outMesh.setExtras({ targetNames: TARGETS });
+for (const group of ['solid', 'double', 'blend']) {
+  const ps = parts.filter((p) => cellOf.get(p.mat).info.group === group);
+  if (!ps.length) continue;
+  const vc = ps.reduce((s, p) => s + p.pos.length / 3, 0), ic = ps.reduce((s, p) => s + p.idx.length, 0);
+  const cat = (key, size, T = Float32Array) => {
+    const out = new T(vc * size); let o = 0;
+    for (const p of ps) { out.set(key(p), o); o += (p.pos.length / 3) * size; }
+    return out;
+  };
+  const acc = (arr, type) => doc.createAccessor().setType(type).setArray(arr).setBuffer(buffer);
+  const prim = doc.createPrimitive().setMaterial(mats[group])
+    .setAttribute('POSITION', acc(cat((p) => p.pos, 3), 'VEC3'))
+    .setAttribute('NORMAL', acc(cat((p) => p.nrm, 3), 'VEC3'))
+    .setAttribute('TEXCOORD_0', acc(cat((p) => p.uv, 2), 'VEC2'))
+    .setAttribute('JOINTS_0', acc(cat((p) => p.jnt, 4, Uint16Array), 'VEC4'))
+    .setAttribute('WEIGHTS_0', acc(cat((p) => p.wgt, 4), 'VEC4'));
+  const idx = new Uint32Array(ic); let io2 = 0, vo = 0;
+  for (const p of ps) { for (const i of p.idx) idx[io2++] = i + vo; vo += p.pos.length / 3; }
+  prim.setIndices(acc(idx, 'SCALAR'));
+  TARGETS.forEach((name, ti) => {
+    const t = doc.createPrimitiveTarget(name).setAttribute('POSITION', acc(cat((p) => p.targets[ti], 3), 'VEC3'));
+    prim.addTarget(t);
+  });
+  outMesh.addPrimitive(prim);
+}
+outMesh.setWeights(TARGETS.map(() => 0));
+
+// ---- 7. replace the old meshes, rotate the skeleton to face +Z
+for (const n of skinNodes) n.setMesh(null).setSkin(null);
+const holder = skinNodes[0].setName('Character');
+holder.setMesh(outMesh).setSkin(skin);
+for (const j of joints) if (!skin.listJoints().includes(j)) skin.addJoint(j);
+for (const n of nodes) {
+  const t = n.getTranslation(), r = n.getRotation();
+  n.setTranslation([-t[0], t[1], -t[2]]).setRotation([-r[0], r[1], -r[2], r[3]]);
+}
+const ibm = skin.getInverseBindMatrices();
+if (ibm) {
+  const a = ibm.getArray().slice(), sgn = [-1, 1, -1, 1];
+  for (let m = 0; m < a.length; m += 16) for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) a[m + c * 4 + r] *= sgn[r] * sgn[c];
+  ibm.setArray(a);
+}
+// drop everything that is no longer used (old meshes, textures, VRM-only nodes stay harmless)
+for (const m of meshes) m.dispose();
+for (const m of materials) m.dispose();
+for (const t of root.listTextures()) if (t !== atlas) t.dispose();
+for (const n of nodes) if (!n.getMesh() && n.getSkin()) n.setSkin(null);
+
+// ---- 8. facts for the runtime
+let minY = Infinity, maxY = -Infinity;
+for (const p of parts) for (let i = 1; i < p.pos.length; i += 3) { minY = Math.min(minY, p.pos[i]); maxY = Math.max(maxY, p.pos[i]); }
+const tris = parts.reduce((s, p) => s + p.idx.length / 3, 0);
+root.listScenes()[0].setExtras({
+  character: { height: maxY - minY, springs, title: V.meta.title, author: V.meta.author, license: V.meta.licenseName, tris },
+});
+await doc.transform(prune({ keepLeaves: true, keepAttributes: false }));
+await io.write(OUT, doc);
+console.log(`${V.meta.title}: ${tris} tris, ${outMesh.listPrimitives().length} draw calls, ${joints.length} joints, ${springs.length} spring chains, atlas ${(atlasBuf.length / 1024).toFixed(0)} KB`);

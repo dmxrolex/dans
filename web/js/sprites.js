@@ -65,8 +65,13 @@ export function parseLook(s) {
   return a;
 }
 export const lookToString = (a) => a.join('.');
+// New looks get one of the 3D characters (species 8..14, see characters.js).
+export const RANDOM_SPECIES = [8, 15];
 export function randomLook() {
-  return LOOK_SIZES.map((n, i) => Math.floor(Math.random() * (i === 0 ? GENERATED_SPECIES : n)));
+  const L = LOOK_SIZES.map((n) => Math.floor(Math.random() * n));
+  L[0] = RANDOM_SPECIES[0] + Math.floor(Math.random() * (RANDOM_SPECIES[1] - RANDOM_SPECIES[0]));
+  if (L[7] >= 6) L[7] = 0; // retired extras
+  return L;
 }
 
 // ---------- colour helpers ----------

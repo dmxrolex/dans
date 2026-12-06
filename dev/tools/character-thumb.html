@@ -1,0 +1,23 @@
+<!doctype html>
+<!-- DEV ONLY: renders a wardrobe portrait of ?f=<glb url>; used by character-thumbs.cjs --><html><body style="margin:0;background:transparent"><canvas id=c width=512 height=512></canvas>
+<script type=module>
+import * as THREE from '../../web/vendor/three.module.min.js';
+import { GLTFLoader } from '../../web/vendor/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from '../../web/vendor/libs/meshopt_decoder.module.js';
+const f = new URLSearchParams(location.search).get('f');
+const r = new THREE.WebGLRenderer({canvas:c, antialias:true, alpha:true, preserveDrawingBuffer:true}); r.outputColorSpace=THREE.SRGBColorSpace; r.setClearColor(0,0);
+const sc = new THREE.Scene();
+sc.add(new THREE.HemisphereLight(0xffffff,0x8888aa,2.6));
+const d = new THREE.DirectionalLight(0xffffff, 1.2); d.position.set(-1,2,3); sc.add(d);
+const g = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(f);
+const m = g.scene; sc.add(m); m.rotation.y = 0.35;
+m.traverse(o=>{ if(o.isMesh) o.frustumCulled=false; });
+const L = m.getObjectByName('leftUpperArm'), R = m.getObjectByName('rightUpperArm');
+L.rotation.z = -1.22; R.rotation.z = 1.22;
+m.getObjectByName('head').rotation.set(0.05, -0.15, 0.06);
+m.updateMatrixWorld(true);
+const hp = new THREE.Vector3(); m.getObjectByName('head').getWorldPosition(hp);
+const cam = new THREE.PerspectiveCamera(20, 1, 0.1, 100);
+cam.position.set(0, hp.y + 0.06, 1.8); cam.lookAt(0, hp.y - 0.02, 0);
+r.render(sc,cam); document.title='done';
+</script></body></html>

@@ -15,7 +15,7 @@ export async function wallet(tgId) {
 
 export function catalog() {
   return {
-    items: SHOP_ITEMS.map((it) => ({ id: it.id, cat: it.cat, part: it.part, value: it.value, emote: it.emote, name: it.name, gold: it.gold })),
+    items: SHOP_ITEMS.filter((it) => !it.retired).map((it) => ({ id: it.id, cat: it.cat, part: it.part, value: it.value, emote: it.emote, name: it.name, gold: it.gold })),
     packs: GOLD_PACKS.map((p) => ({ id: p.id, gold: p.gold, name: p.name, tag: p.tag || '', stars: packStars(p) })),
   };
 }
