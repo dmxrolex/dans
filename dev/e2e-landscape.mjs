@@ -46,14 +46,18 @@ for (const name of ['Mila', 'Kai', 'Noor']) {
   players.push(page);
 }
 for (const p of players) { await p.click('#enterBtn'); await p.waitForTimeout(300); }
-await players[0].waitForTimeout(1300);
-for (const p of players) await p.evaluate(() => document.getElementById('invClose').click());
+// The wardrobe opens by itself once the join answer arrives (slow with software WebGL):
+// wait for it, then close it. closeInv() also runs before steps that tap the HUD.
+const closeInv = (p) => p.evaluate(() => { const i = document.getElementById('inv'); if (i && !i.classList.contains('hidden')) document.getElementById('invClose').click(); });
+for (const p of players) await p.waitForFunction(() => !document.getElementById('inv').classList.contains('hidden'), null, { timeout: 20000 }).catch(() => {});
+for (const p of players) await closeInv(p);
 // Players spawn roaming at the entrance: join the show (as the JOIN button does).
 for (const p of players) await p.evaluate(() => window.__club.setMode('show'));
 await players[0].waitForTimeout(2500);
 await players[0].screenshot({ path: `${OUT}/L1-drop.png` });
 
 // Quick move dock + expand
+for (const p of players) await closeInv(p);
 await players[1].locator('.dock-move').nth(1).click();
 await players[1].click('.dock-more');
 await players[1].waitForTimeout(400);
@@ -71,6 +75,7 @@ const spotText = await players[0].textContent('#spotCard');
 
 // Camera views
 await players[0].waitForTimeout(3500);
+await closeInv(players[0]);
 await players[0].click('#camBtn');
 await players[0].waitForTimeout(2200);
 await players[0].screenshot({ path: `${OUT}/L4-close.png` });
@@ -84,21 +89,24 @@ await players[0].waitForTimeout(800);
 await players[0].screenshot({ path: `${OUT}/L6-shop.png` });
 const shopCards = await players[0].$$eval('.bc .bc-name', (els) => els.map((e) => e.textContent));
 
+const audio = await players[0].evaluate(() => {
+  const c = window.__club;
+  const spec = c && c.dj.spectrum();
+  return { running: !!(c && c.dj.running), loudness: spec ? Math.round(spec.reduce((a, b) => a + b, 0) / spec.length) : null, track: c && c.track() };
+});
+// Software WebGL is slow with a 3D crowd: close the phones before the desktop check.
+for (const p of players) await p.context().close();
+
 // Desktop
 const wide = await browser.newContext({ viewport: { width: 1280, height: 720 } });
 const wp = await wide.newPage();
 wp.on('pageerror', (e) => errors.push('desktop: ' + e.message));
 await wp.goto(URL + '?dev=Desk&shift=' + shift, { waitUntil: 'domcontentloaded', timeout: 60000 });
 await wp.click('#enterBtn', { force: true });
-await wp.waitForTimeout(1200);
-await wp.evaluate(() => document.getElementById('invClose').click());
+await wp.waitForFunction(() => !document.getElementById('inv').classList.contains('hidden'), null, { timeout: 20000 }).catch(() => {});
+await closeInv(wp);
 await wp.waitForTimeout(2500);
-await wp.screenshot({ path: `${OUT}/L7-desktop.png` });
+await wp.screenshot({ path: `${OUT}/L7-desktop.png`, timeout: 90000 });
 
-const audio = await players[0].evaluate(() => {
-  const c = window.__club;
-  const spec = c && c.dj.spectrum();
-  return { running: !!(c && c.dj.running), loudness: spec ? Math.round(spec.reduce((a, b) => a + b, 0) / spec.length) : null, track: c && c.track() };
-});
 console.log(JSON.stringify({ rotateShown, dropTrack, audio, slots, spotText, shopCards, errors }, null, 2));
 await browser.close();
