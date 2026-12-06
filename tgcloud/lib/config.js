@@ -38,7 +38,7 @@ export const FIRST_3D_SPECIES = 8;
 export const CHARACTERS_3D = 7;
 
 // Number of dance moves (keep in sync with MOVES in web/js/sprites.js).
-export const MOVES = 8;
+export const MOVES = 18;
 
 // ---------------- Economy ----------------
 // Two currencies:

@@ -152,8 +152,23 @@ for (const key of [...new Set(prims.map((r) => r.key))]) {
   parts.push(part);
 }
 
-// hidden skin: drop body-skin triangles that sit right under opaque clothing. They are
+// hidden skin: drop body-skin triangles that sit right under solid clothing. They are
 // never seen, and once the clothes are simplified they would poke through.
+// "Solid" is read from the cloth texture's alpha where the ray hits: VRoid often uses
+// long cut-out sleeves that are mostly transparent, with gloves or tights painted on
+// the skin underneath (Vita), so geometry alone is not enough.
+const alphaOf = new Map(); // material -> (u, v) => alpha 0..1
+for (const p of parts) {
+  if (alphaOf.has(p.mat) || !/_CLOTH/i.test(p.mat.getName())) continue;
+  const tex = p.mat.getBaseColorTexture(), fa = p.mat.getBaseColorFactor()[3];
+  if (!tex) { alphaOf.set(p.mat, () => fa); continue; }
+  const { data, info } = await sharp(Buffer.from(tex.getImage())).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  alphaOf.set(p.mat, (u, v) => {
+    const x = Math.min(info.width - 1, Math.floor((u - Math.floor(u)) * info.width));
+    const y = Math.min(info.height - 1, Math.floor((v - Math.floor(v)) * info.height));
+    return (data[(y * info.width + x) * 4 + 3] / 255) * fa;
+  });
+}
 {
   const isSkin = (p) => /_SKIN/i.test(p.mat.getName()) && !p.isFace;
   const occluders = parts.filter((p) => /_CLOTH/i.test(p.mat.getName()) && !matInfo(p.mat).blend);
@@ -161,6 +176,8 @@ for (const key of [...new Set(prims.map((r) => r.key))]) {
   const cellKey = (x, y, z) => `${Math.floor(x / CELL)},${Math.floor(y / CELL)},${Math.floor(z / CELL)}`;
   for (const p of occluders) for (let t = 0; t < p.idx.length; t += 3) {
     const v = [0, 1, 2].map((k) => { const i = p.idx[t + k] * 3; return [p.pos[i], p.pos[i + 1], p.pos[i + 2]]; });
+    v.uv = [0, 1, 2].map((k) => { const i = p.idx[t + k] * 2; return [p.uv[i], p.uv[i + 1]]; });
+    v.alpha = alphaOf.get(p.mat);
     const id = tris.push(v) - 1;
     const lo = [0, 1, 2].map((a) => Math.floor(Math.min(v[0][a], v[1][a], v[2][a]) / CELL));
     const hi = [0, 1, 2].map((a) => Math.floor(Math.max(v[0][a], v[1][a], v[2][a]) / CELL));
@@ -178,11 +195,15 @@ for (const key of [...new Set(prims.map((r) => r.key))]) {
       const k = cellKey(o[0] + d[0] * s2, o[1] + d[1] * s2, o[2] + d[2] * s2);
       for (const id of grid.get(k) || []) {
         if (seen.has(id)) continue; seen.add(id);
-        const [a, b, c] = tris[id], e1 = sub(b, a), e2 = sub(c, a), pv = cross(d, e2), det = dot(e1, pv);
+        const T = tris[id], [a, b, c] = T, e1 = sub(b, a), e2 = sub(c, a), pv = cross(d, e2), det = dot(e1, pv);
         if (Math.abs(det) < 1e-12) continue;
         const tv = sub(o, a), u = dot(tv, pv) / det; if (u < 0 || u > 1) continue;
         const qv = cross(tv, e1), v = dot(d, qv) / det; if (v < 0 || u + v > 1) continue;
-        const t = dot(e2, qv) / det; if (t > 0 && t <= maxD) return true;
+        const t = dot(e2, qv) / det;
+        if (!(t > 0 && t <= maxD)) continue;
+        // only solid cloth covers: look up the texture alpha at the hit point
+        const w = 1 - u - v, U = T.uv;
+        if (T.alpha(w * U[0][0] + u * U[1][0] + v * U[2][0], w * U[0][1] + u * U[1][1] + v * U[2][1]) >= 0.5) return true;
       }
     }
     return false;

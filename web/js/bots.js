@@ -53,12 +53,15 @@ export function makeBots() {
 
 // Moves that fit each part of the song.
 const MOVES_FOR = {
-  drop: [1, 3, 4, 5, 6],      // hands up, jump, pump, spin, shuffle
-  build: [4, 0, 1],           // pump, bounce, hands up
-  break: [2, 7, 0],           // sway, wave, bounce
-  groove: [0, 2, 6, 7, 4],
-  intro: [0, 2, 7],
-  outro: [2, 7, 0],
+  // 0 bounce 1 hands up 2 sway 3 jump 4 pump 5 spin 6 shuffle 7 wave 8 disco point
+  // 9 hustle 10 bump 11 twist 12 step clap 13 robot 14 floss 15 charleston
+  // 16 cabbage patch 17 sprinkler
+  drop: [1, 3, 4, 5, 6, 14, 8, 16],
+  build: [4, 0, 1, 12, 9],
+  break: [2, 7, 0, 13, 17, 11],
+  groove: [0, 2, 6, 7, 4, 8, 9, 10, 11, 15, 16, 17],
+  intro: [0, 2, 7, 12, 10],
+  outro: [2, 7, 0, 11, 15],
 };
 
 // Auto-dance: switch move at every section change and every 4 bars, picking a

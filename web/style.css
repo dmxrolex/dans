@@ -181,12 +181,12 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; }
 }
 .sheet.hidden { transform: translateY(20px); opacity: 0; pointer-events: none; }
 .sheet.tall { bottom: calc(var(--safe-bottom) + 8px); max-height: calc(100% - var(--safe-top-full) - 60px); overflow-y: auto; }
-#moves { left: auto; right: calc(var(--safe-right) + 76px); top: 50%; bottom: auto; transform: translateY(-50%); width: min(420px, 70vw); }
+#moves { left: auto; right: calc(var(--safe-right) + 76px); top: 50%; bottom: auto; transform: translateY(-50%); width: min(520px, 72vw); }
 #moves.hidden { transform: translateY(-50%) translateX(16px); }
 .sheet-head { display: flex; justify-content: space-between; align-items: center; }
 .sheet-title { font-weight: 800; font-size: 15px; margin-bottom: 10px; }
 .muted { color: var(--muted); font-weight: 500; font-size: 12px; }
-.move-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.move-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; max-height: min(62vh, 360px); overflow-y: auto; }
 .move {
   background: rgba(255, 255, 255, 0.06); border: 1px solid var(--line); border-radius: 14px;
   padding: 8px 4px; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; font-weight: 600;
@@ -292,6 +292,8 @@ body.roaming #moveDock, body.roaming #camBtn { display: none; }
 .show-btn.exit { top: calc(var(--safe-top-full) + 46px); bottom: auto; padding: 6px 16px; font-size: 16px;
   background: rgba(18, 10, 36, 0.7); box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.25); }
 .sb-ic { font-size: 1.1em; }
+/* the all-moves sheet sits where EXIT is: hide EXIT while it is open */
+body:has(#moves:not(.hidden)) .show-btn.exit { opacity: 0; pointer-events: none; }
 @keyframes showPop { from { opacity: 0; transform: translateX(-50%) translateY(14px) scale(0.9); } }
 @keyframes showPulse { 50% { box-shadow: 0 6px 0 #6a0f35, 0 0 44px rgba(255, 61, 127, 0.85); transform: translateX(-50%) scale(1.04); } }
 @media (prefers-reduced-motion: reduce) { .show-btn.join { animation: none; } }

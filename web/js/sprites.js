@@ -53,6 +53,17 @@ export const MOVES = [
   { name: 'Spin', icon: '🌀' },
   { name: 'Shuffle', icon: '👟' },
   { name: 'Wave', icon: '👋' },
+  // the disco set (3D only; the pixel fallback card just bounces)
+  { name: 'Disco Point', icon: '👆' },
+  { name: 'Hustle', icon: '🔄' },
+  { name: 'Bump', icon: '🍑' },
+  { name: 'Twist', icon: '🌪️' },
+  { name: 'Step Clap', icon: '👏' },
+  { name: 'Robot', icon: '🤖' },
+  { name: 'Floss', icon: '🧵' },
+  { name: 'Charleston', icon: '🎩' },
+  { name: 'Cabbage Patch', icon: '🥬' },
+  { name: 'Sprinkler', icon: '💦' },
 ];
 
 export const DJ_LOOK = '0.0.3.6.1.7.2.3';

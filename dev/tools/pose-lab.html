@@ -1,0 +1,41 @@
+<!doctype html>
+<!-- DEV ONLY: check the procedural dances and hand shapes. Serve the repo root (python3 -m http.server 8798),
+     open /dev/tools/pose-lab.html?c=0&moves=0,1,2&phases=0,0.25,0.5,0.75[&cam=hand|face][&yaw=0.35][&hands=fist,point]
+     Rows = moves, columns = beat phases (beatF), all with the real humanoid.js. -->
+<html><head><base href="../../web/"><meta charset="utf-8"></head>
+<body style="margin:0;background:#2a2238"><canvas id="c"></canvas>
+<script type="module">
+import * as THREE from './vendor/three.module.min.js';
+import { loadCharacter, makeCharacter } from './js/characters.js';
+const q = new URLSearchParams(location.search);
+const ci = +(q.get('c') || 0), moves = (q.get('moves') || '0').split(',').map(Number);
+const phases = (q.get('phases') || '0,0.25,0.5,0.75').split(',').map(Number), cam = q.get('cam') || 'full';
+const W = 260, H = cam === 'full' ? 340 : 260;
+const cv = document.getElementById('c');
+const r = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+r.setSize(W * phases.length, H * moves.length); r.outputColorSpace = THREE.SRGBColorSpace; r.setScissorTest(true);
+const scene = new THREE.Scene();
+scene.add(new THREE.HemisphereLight('#fff', '#8a7ab8', 2.6));
+const key = new THREE.DirectionalLight('#fff', 1.6); key.position.set(-1.5, 3, 4); scene.add(key);
+await loadCharacter(ci);
+const camera = new THREE.PerspectiveCamera(26, W / H, 0.05, 50);
+for (let row = 0; row < moves.length; row++) for (let col = 0; col < phases.length; col++) {
+  const c = makeCharacter(ci); scene.add(c.root);
+  c.root.rotation.y = +(q.get('yaw') || 0.35);
+  // run the animator a little so springs settle, ending at the wanted beat
+  const bf = 8 + phases[col];
+  for (let i = 30; i >= 0; i--) c.anim.update(1 / 30, { t: 10, beatF: bf - (i / 30) * 0.5, energy: 0.8, move: moves[row], show: q.get('walk') !== '1', walking: q.get('walk') === '1', walkPhase: phases[col] * Math.PI * 2, hands: q.get('hands') ? q.get('hands').split(',') : undefined });
+  c.root.updateMatrixWorld(true);
+  const h = c.height, look = new THREE.Vector3();
+  if (cam === 'hand') { c.anim.bones.rightHand.getWorldPosition(look); camera.position.copy(look).add(new THREE.Vector3(0.05, 0.08, 0.45)); }
+  else if (cam === 'face') { c.anim.bones.head.getWorldPosition(look); look.y += 0.05; camera.position.copy(look).add(new THREE.Vector3(0, 0, 0.9)); }
+  else { look.set(0, h * 0.53, 0); camera.position.set(0, h * 0.56, (h * 1.45) / 2 / Math.tan((camera.fov * Math.PI) / 360)); }
+  camera.lookAt(look); camera.updateProjectionMatrix();
+  const y = (moves.length - 1 - row) * H;
+  r.setViewport(col * W, y, W, H); r.setScissor(col * W, y, W, H);
+  r.setClearColor(row % 2 ? '#2f2640' : '#3a2f50'); r.clear();
+  r.render(scene, camera);
+  scene.remove(c.root);
+}
+document.title = 'done';
+</script></body></html>
