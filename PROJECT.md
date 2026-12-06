@@ -6,15 +6,15 @@
 > changes, **update this file in the same commit** and add a line to the
 > [Decision log](#9-decision-log).
 
-Last updated: 2026-12-06 (big plan: pixel island, creators, social, solo games) · Working title: **Club Neon** (repo: `dmxrolex/dans`)
+Last updated: 2026-12-06 (direction changed to full 3D; big plan: island, creators, social, solo games) · Working title: **Club Neon** (repo: `dmxrolex/dans`)
 
 ---
 
 ## 1. One-line vision
 
-A **Telegram Mini App pixel-art social island**: a big flat island seen top-down
-(Brawl-Stars-style camera) with the **neon concert stage** at its centre, where
-everyone's pixel character dances in sync to a live DJ set. Around it: a shop,
+A **Telegram Mini App 3D social island**: a big island seen from a high,
+slightly-behind camera (Brawl Stars style) with the **neon concert stage** at its
+centre, where everyone's 3D chibi character dances in sync to a live DJ set. Around it: a shop,
 game stalls, portals and **creator rooms** (channel owners run their own stage
 and audience, earn from gifts). A world chat, profiles and friends tie it together;
 free coin drops, items, gifting and later trading give people reasons to come back.
@@ -58,7 +58,8 @@ free coin drops, items, gifting and later trading give people reasons to come ba
   (FreqReact-style motion: things pulse to bass/kick/hats), Geometry-Dash-like
   energy, *something interesting every second*, loud, punchy dance music.
 - **The owner rejected** an early flat cartoon 2D version as "nonsense". The 3D
-  stage + pixel crowd direction (v0.2+) is the accepted direction.
+  stage + pixel crowd direction (v0.2+) was accepted; on 2026-12-06 the owner chose
+  to go fully 3D (3D chibi characters, no pixel art) after trying a pixel prototype.
 
 ## 3. Product principles
 
@@ -105,11 +106,11 @@ Production will be a different bot later.
 | Venue (`web/js/venue.js`) | Closed club room (panelled walls, ceiling, polished floor, LED wall strips, columns with LED rings, bar with neon sign/bottles/stools at the back), neon **murals** of our own pixel characters on the side walls that glow with the music, lattice truss + towers + par cans, speaker stacks with pumping cones, hanging line arrays, stage with deck texture, scrolling LED skirt, stairs, crowd barricade, DJ riser. Bevelled geometry everywhere (no flat boxes) |
 | DJ setup | Desk with front screen (now playing, BPM, section, progress, live spectrum), two decks with spinning jog wheels + screens, mixer with knobs/moving faders, laptop (logo to crowd), booth monitors. DJ sprite stands on the riser far enough back to never clip into the desk |
 | Stage (Three.js) | Voxel EQ wall, DJ sprite, mirror disco ball (glass glints, pin spots, reflected rays, light spots; dark/slow/fast/drop light shows), LED pillars, wide + sharp sweeping beams, lasers on drops, neon rings, glowing checker floor with neon grid, confetti |
-| Crowd | Original **generated pixel-art sprites**: 8 character types (human, cat, bunny, frog, robot, skeleton, ninja, alien) × colours, hair, tops, extras (shades, cap, headphones, star shades, flower, crown, halo). Drawn in code as paper-doll layers (legs, top, arms, head, face, hair, extra), in three views: front, back, side (`sprites.js` `drawCharacter(view)`; sheet rows `idleUp/runUp/idleSide/runSide`). Sheets use the Stream Avatars row layout so licensed packs can drop in (`web/avatars/packs.json`; packs without direction rows fall back to front) |
+| Crowd | **Placeholder until 3D characters (Phase 0b).** Original **generated pixel-art sprites**: 8 character types (human, cat, bunny, frog, robot, skeleton, ninja, alien) × colours, hair, tops, extras (shades, cap, headphones, star shades, flower, crown, halo). Drawn in code as paper-doll layers (legs, top, arms, head, face, hair, extra), in three views: front, back, side (`sprites.js` `drawCharacter(view)`; sheet rows `idleUp/runUp/idleSide/runSide`). Sheets use the Stream Avatars row layout so licensed packs can drop in (`web/avatars/packs.json`; packs without direction rows fall back to front) |
 | Names / chat | Feed lines show the sender's pixel face + a colour per name; big pixel-font names; comment → pixel bubble on the speaker + camera zoom (other labels hide); TikTok-style feed bottom-left; chat bubble button opens keyboard, Enter sends |
 | Crowd spacing | Dancers keep personal space (≈ a body-width when few, shrinking as the floor fills); server spawns new players in the emptiest spot; dance area spans the whole floor |
-| Roaming (`web/js/controls.js`) | Players spawn at the club entrance and **walk around freely** in a fixed **top-down view** (orthographic, ~54° down, follows you, kept inside the room; the room is cut away above head height and show-only light effects are hidden from above). Phone: floating joystick wherever the thumb lands. PC: WASD/arrows. Directions are screen directions (up = towards the stage). Characters show **front / back / side (mirrored)** views and keep the last one when they stop. **Collisions** (`web/js/collide.js`): walkers are circles pushed out of shapes the venue registers (bar counter, stools, columns). Near the dance floor a **♪ JOIN THE SHOW** button appears; joining switches to the show (dancing, moves dock, auto-director camera) and shows **⟵ EXIT**, which goes back to roaming. Others see roaming players running in real time (`players.state` bits: SHOW=1, WALK=2) |
-| Pixel look (`stage3d.js`) | **On by default.** The 3D world renders into a small image (~270 lines; `PIXEL_LINES`) scaled up by a whole number with hard pixels; names and chat bubbles are drawn afterwards at full resolution so they stay sharp. In the top-down view one sprite pixel = one world pixel, and the camera is snapped to whole pixels with the leftover fraction applied in the upscale (smooth follow, no shimmer). Characters are upright cards turning to face the camera (not camera-facing sprites), so they never sink into what stands behind them. `?pixel=0` turns the look off, `?pixel=N` sets the number of lines |
+| Roaming (`web/js/controls.js`) | Players spawn at the club entrance and **walk around freely** with the walking camera below. Phone: floating joystick wherever the thumb lands. PC: WASD/arrows. Directions are screen directions (up = towards the stage). Characters show **front / back / side (mirrored)** views and keep the last one when they stop. **Collisions** (`web/js/collide.js`): walkers are circles pushed out of shapes the venue registers (bar counter, stools, columns). Near the dance floor a **♪ JOIN THE SHOW** button appears; joining switches to the show (dancing, moves dock, auto-director camera) and shows **⟵ EXIT**, which goes back to roaming. Others see roaming players running in real time (`players.state` bits: SHOW=1, WALK=2) |
+| Walking camera (`stage3d.js` `topDown`) | Full-resolution 3D (no pixel filter). Brawl Stars-style: high and a little behind you (pitch 0.9 rad ≈ 52°, FOV 38°, 17 m back; `TOPDOWN`), fixed, follows you and stays inside the room. The room is cut away above 7 m (dollhouse view) and show-only light effects (beams, lasers, disco rays, front-wall bar shelves) are hidden from above. Until the 3D characters exist, characters are the pixel sprites on upright cards (they face straight ahead in the walking view, the camera in the show) |
 | Moves | 8 dance moves locked to the beat; right-side dock with 3 quick moves + arrow for all moves (LRU swap); **Auto-dance** toggle (moves follow song sections) |
 | Camera | 🎬 **Auto director** (default: cuts by section/phrase: wide on drops, push-in on builds, DJ/top on breaks), plus Stage / Close-up / From above; pinch & wheel zoom |
 | Music | Shared playlist synced by server time. Currently **6 CC BY 4.0 tracks by Kevin MacLeod** (credited in-app). `dev/analyze-tracks.mjs` detects BPM, beat offset, per-bar energy and sections → `web/music/tracks.json`. Fallback: built-in synthesized 8-bit/EDM tracks |
@@ -151,32 +152,34 @@ Telegram client ──Mini App (web/)──► Telegram.WebApp.Serverless.call('
 
 ### Art direction
 
-- **Pixel art everywhere in the world** (owner's choice: cheaper, lighter, consistent).
-  Proposed way to do it (to confirm with a prototype): keep the **3D world** (stage, island,
-  lights, disco ball) but **render it at low resolution with crisp upscaling** and pixel-art
-  textures, so it reads as pixel art while keeping depth, lighting and the light show.
-  Characters are **pixel sprites**. Names, chat and UI stay crisp (not pixelated).
-  **Built in Phase 0** (on by default; `?pixel=0` turns it off).
-- **Camera:** fixed angled top-down while walking; closer view only at the concert.
-- **Characters:** chibi proportions; **one sprite template** (same frames and directions
-  for everyone) with **paper-doll layers**: body, face, hair, top, bottom, shoes, hat,
-  accessory. Colours by palette swap. A costume = one small layer sheet, not a new character.
-  Directions: front, back, side (mirrored). Animation set shared by all: idle, walk, run,
-  dances, emotes.
+- **Full 3D, no pixel filter** (owner's decision 2026-12-06, after playing the pixel
+  prototype). The world (island, stage, lights, disco ball) stays real-time 3D at full
+  resolution; stylised, bright, low-poly with clean shapes (Brawl Stars / Fall Guys feel),
+  not realistic.
+- **Camera:** walking: high and a little behind the shoulder (Brawl Stars), fixed, no
+  turning; mostly top-down so you see around you. Concert: the cinematic show cameras.
+- **Characters: 3D chibi.** One rigged **base body** (shared skeleton and shared animation
+  set: idle, walk, run, the dances, emotes) with **swappable parts** on the same skeleton:
+  head/face, hair, top, bottom, shoes, hat, accessory. Colours by material tint. A costume
+  = one small glTF part, not a new character. Budget per character on screen: ~1.5–3k
+  triangles, one shared texture atlas, GPU skinning; far-away people drawn simpler (LOD).
+- **How we get the models:** first try to build them ourselves (code or Blender scripts);
+  if that isn't good enough, the owner uses third-party tools (AI image-to-3D such as
+  Meshy/Tripo, VRoid, auto-rigging such as Mixamo). CC0 bases (e.g. Quaternius, Kenney)
+  are allowed as a starting point. Every model goes through the lossless glTF pipeline
+  (`dev/tools/join-skinned.mjs` + meshopt), like the shop host.
 - **UI and portraits:** anime illustration (shop art, the 3D anime shop host). Rule of thumb:
-  *anime in the UI, pixel art in the world.*
-- **Tools to try:** `danielwh2/sprite-stacking` (MIT; fake-3D pixel props from 4 views,
-  bakes 16-direction sheets), `0x0funky/agent-sprite-forge` (MIT; full sprite sets from one
-  still via image + image-to-video models we don't have connected yet; good for NPCs and
-  hero characters), `wrong-nebula/forma` (GPL-3.0; headless 3D modelling for agents; tool
-  only, never shipped in the game).
+  *anime in the UI, stylised 3D in the world.*
+- **Dropped (2026-12-06):** pixel-art world, sprite sheets as the final characters, and
+  the sprite tools (`sprite-stacking`, `agent-sprite-forge`). `wrong-nebula/forma`
+  (GPL-3.0, headless 3D modelling) is still a possible tool, never shipped in the game.
 
 ### Stack
 
 | Layer | Choice |
 |---|---|
-| Rendering | Three.js (vendored), low-res render pass + crisp upscale, instanced sprites, Y-sorting |
-| Assets | PNG/WebP sprite sheets (layers), glTF + meshopt for 3D bits, texture atlases |
+| Rendering | Three.js (vendored), full resolution, perspective walking camera, skinned characters with shared animations, instancing for props |
+| Assets | glTF + meshopt (characters, parts, props), texture atlases, WebP textures |
 | Loading | Island split into zones, loaded when near; first load target under 8 MB |
 | Backend | Telegram Serverless (accounts, economy, payments, chat, rooms, friends, leaderboards) |
 | Realtime | Polling `sync` (~1.5 s). Enough: games are solo with leaderboards (no realtime server) |
@@ -187,9 +190,10 @@ Telegram client ──Mini App (web/)──► Telegram.WebApp.Serverless.call('
 
 | Phase | Build | Why here |
 |---|---|---|
-| **0. Foundations** ✅ (2026-12-06) | Pixel look (low-res 3D + sprites, crisp labels); sprite views front/back/side for the generated paper-doll characters; top-down walk camera; flat 2D collisions (bar, stools, columns). Still open: image-layer sheets for hand-drawn costumes (Phase 2), pixel-art textures for the venue (Phase 3) | Locks the look and performance before building more |
+| **0a. Camera + collisions** ✅ (2026-12-06) | Brawl Stars-style walking camera, screen-direction controls, flat 2D collisions (bar, stools, columns), dollhouse cut-away | Walking feels right before anything else |
+| **0b. 3D character base** (next) | Rigged chibi base body + shared animations (idle, walk, run, 8 dances, emotes), 2–3 swappable parts to prove the system, loaded and synced for everyone; replaces the pixel sprites (gifts stay wearable); performance test with 30 characters on a mid-range phone | Locks the look and performance before building more |
 | **1. Social core** | World chat slide-up (100 msgs, no bots), profiles, friends, report/block/mute + rate limits | Social glue; moderation from day one |
-| **2. Characters v1** | 4 characters, costume layers, pixel wardrobe, gifting items | Gives the economy something to earn and buy |
+| **2. Characters v1** | 4 characters, costume parts, 3D wardrobe, gifting items | Gives the economy something to earn and buy |
 | **3. Island v1** | Bigger island with the stage at the centre, collisions on all assets, free drop boxes at concerts, shop as a place | Free walking with things to find |
 | **4. Creator rooms** | Create a room, invite links (`startapp`), rooms list, room/world chat switch, gifts → 70/30 ledger in TON with 21-day lock | Each creator brings an audience |
 | **5. Game stalls** | 4 solo games with friends' scores and leaderboards (server-checked scores) | Daily reason to play |
@@ -249,7 +253,8 @@ decision, licensed music, polling load test).
 | 2026-12-02 | Popular songs / NCS refused for licensing reasons → CC BY dance tracks (Kevin MacLeod) + beat analysis driving auto camera, shakes and auto-dance. |
 | 2026-12-03 | Added this PROJECT.md as the handover guide for future sessions. |
 | 2026-12-05 | Disco ball rebuilt (`web/js/discoball.js`): ~500 mirror tiles with fake glass reflections (rainbow, glints, sparkles), 3 pin spots, reflected rays and light spots sweeping the room; light show modes dark/slow/fast/drop per section and bar, the club dims in blackout moments; new `ball` camera shot. |
-| 2026-12-06 | **Phase 0 built:** pixel look on by default (world at ~270 lines, whole-number upscale, sharp names/bubbles in a second pass); top-down orthographic walk camera with pixel snapping, dollhouse cut above 7 m, show light effects hidden from above; front/back/side character views; screen-direction joystick (no more swipe-look / Q-E turning); 2D collisions registered by the venue. Characters became upright camera-turning cards instead of sprites. |
+| 2026-12-06 | **Direction change: full 3D, no pixel art.** After playing the pixel prototype the owner chose 3D: pixel filter removed, walking camera now perspective, high and a little behind (Brawl Stars). Characters will be 3D chibi (rigged base + swappable parts); pixel sprites stay only until then. Art direction, stack and roadmap (§6) rewritten; Phase 0 split into 0a (camera + collisions, done) and 0b (3D character base, next). |
+| 2026-12-06 | **Phase 0 built (pixel version, superseded the same day):** pixel look on by default (world at ~270 lines, whole-number upscale, sharp names/bubbles in a second pass); top-down orthographic walk camera with pixel snapping, dollhouse cut above 7 m, show light effects hidden from above; front/back/side character views; screen-direction joystick (no more swipe-look / Q-E turning); 2D collisions registered by the venue. Characters became upright camera-turning cards instead of sprites. |
 | 2026-12-06 | **Big plan agreed:** pixel-art world (proposed: low-res 3D + pixel sprites, crisp UI), top-down camera, chibi paper-doll characters, solo games with leaderboards (no realtime server), creator rooms with 70/30 split paid in TON after a 21-day lock, world chat + friends, island with collisions, drops, gifting, later trading. Roadmap phases 0–6 in §6. |
 | 2026-12-05 | Shop host: floating back hair (gravity + spring), preloaded so she opens with the shop, PC framing back to waist-up. |
 | 2026-12-05 | Shop host is not interactive (no tap bounce/sfx, no rotate) and is never cut off on phones. |
