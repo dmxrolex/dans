@@ -69,8 +69,11 @@ function wrapText(ctx, text, maxW, maxLines) {
 export class Stage3D {
   constructor(canvas) {
     this.canvas = canvas;
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    // Experiment: ?pixel=N renders at 1/N resolution with crisp upscaling (pixel-art look).
+    const px = Math.max(1, Math.min(8, Number(new URLSearchParams(location.search).get('pixel')) || 1));
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: px === 1, powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio(px > 1 ? 1 / px : Math.min(window.devicePixelRatio || 1, 2));
+    if (px > 1) canvas.style.imageRendering = 'pixelated';
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
 
     this.scene = new THREE.Scene();

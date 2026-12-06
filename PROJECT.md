@@ -6,16 +6,39 @@
 > changes, **update this file in the same commit** and add a line to the
 > [Decision log](#9-decision-log).
 
-Last updated: 2026-12-03 (v0.6 gold/snow economy + anime shop) · Working title: **Club Neon** (repo: `dmxrolex/dans`)
+Last updated: 2026-12-06 (big plan: pixel island, creators, social, solo games) · Working title: **Club Neon** (repo: `dmxrolex/dans`)
 
 ---
 
 ## 1. One-line vision
 
-A **Telegram Mini App virtual club**: everyone who opens it is a pixel-art
-character dancing in sync on a 3D neon stage to a live DJ set. When someone
-comments (or later, sends a gift), the camera flies onto them and their comment
-appears on their character, so every viewer becomes part of the show.
+A **Telegram Mini App pixel-art social island**: a big flat island seen top-down
+(Brawl-Stars-style camera) with the **neon concert stage** at its centre, where
+everyone's pixel character dances in sync to a live DJ set. Around it: a shop,
+game stalls, portals and **creator rooms** (channel owners run their own stage
+and audience, earn from gifts). A world chat, profiles and friends tie it together;
+free coin drops, items, gifting and later trading give people reasons to come back.
+
+### The owner's plan (2026-12-06)
+
+- **Centre stage** when you open the game (exists; will get bigger and better).
+- **Creator rooms:** channel owners create their own sets; people join by link or
+  from a rooms list in the menu; they send gifts to the creator. **Creator gets 70%,
+  we keep 30%**, paid in **TON** (converted from what came in), **locked 21 days**;
+  the withdraw flow comes later.
+- **World chat:** a smooth slide-up panel (half the phone screen): last 100 messages,
+  **no bot messages**, tap a picture to open a profile, add friends (request/accept).
+  Rooms get their own chat; a two-way switch between world chat and room chat.
+- **Bigger concert area** you can walk around freely, with **collisions on every asset**.
+- **Random drop boxes** at concerts that give the free currency (Snow; name and icon
+  will change later). Free drops only, never paid.
+- **Gifting items** to each other; later **trading/transfers**.
+- **4 proper characters** first, then **costumes**.
+- **Portals and stalls:** the island grows; each game has its own stall on the map
+  (not a separate app): walk up, play, invite friends, compete.
+- **4 games** (to be chosen): **solo play with indirect competition** (high scores,
+  friends' scores, overall leaderboards). No live head-to-head multiplayer.
+- A clear economy and come-back loops (daily rewards, events, seasons).
 
 ## 2. Where the idea comes from (reference)
 
@@ -45,7 +68,7 @@ appears on their character, so every viewer becomes part of the show.
 3. **Status must be visible.** Anything bought (characters, extras, later gifts
    and effects) shows on the dance floor for everyone.
 4. **Phones first, landscape only, fullscreen.** Desktop works but is secondary.
-5. **Simple controls.** Pick a move, chat, shop. No walking (positions come from the server).
+5. **Simple controls.** Walk with a joystick (top-down camera), pick a move, chat, shop.
 6. **Legal by default.** Only licensed or original music and art (see §7).
 7. **Honest crowd.** Test bots are clearly tagged `BOT` and can be switched off.
 8. **Anime styling everywhere (owner's rule).** The whole UI gets anime styling: every
@@ -123,32 +146,58 @@ Telegram client ──Mini App (web/)──► Telegram.WebApp.Serverless.call('
   engine/timeline), `ui.js` (controls, shop, wardrobe), `bots.js`, `net.js`.
 - Local dev: `npm run dev` (mock SDK on SQLite) + `node dev/e2e-landscape.mjs` (Playwright).
 
-## 6. Roadmap (planned, in rough order)
+## 6. Art direction, stack and roadmap (agreed 2026-12-06)
 
-1. **Play-test on real phones** (owner + friend): fullscreen, landscape lock, sync feel, purchases.
-2. **Gift & Stars effects on the dance floor:** paid spotlight / shout-out, crowd-wide
-   effects (fireworks, bass drop button), "the whale pays, the crowd wins" moments.
-3. **Telegram Gifts integration** (friend's priority: *"dancing gifts + chat"*):
-   gifts as dancers/accessories on stage, show-off of collectible gifts, real
-   gifts as skill/activity prizes.
-   **Research (2026-12-03, Bot API 10.5):** bots *can* read a user's profile gifts with
-   `getUserGifts(user_id)` (Bot API 9.3+, no business connection needed) → `OwnedGifts`;
-   collectibles come as `UniqueGift` (name, number, `model.sticker`, `symbol.sticker`,
-   backdrop colours, rarity). Also `getChatGifts`, `getUniqueGift(name)` (10.5),
-   `sendGift`, `getAvailableGifts`. **Verified live (2026-12-03):** works for real players
-   without any business connection; regular gifts have no title (we name them by emoji);
-   sticker files download via `getFileContent` (~60 KB gzipped Lottie). Not yet seen live:
-   an upgraded collectible (shape implemented from the docs). Still unknown: hidden/unsaved
-   gifts and privacy behaviour. TON: collectibles can be exported as NFTs; bots can't list a wallet's NFTs.
-   ✅ Step 1 shipped in v0.5: wear your gift as your character.
-4. **Retention:** daily check-in + streaks, scheduled prime-time sets, weekly
-   leaderboards, seasons, crews/rooms per Telegram group, shareable clips.
-5. **Portals on the walls** leading to separate games (owner's plan, "work for another day").
-6. **Side games:** rhythm mini-game ("Drop Run", Geometry-Dash-style one-tap on the beat)
-   feeding progression; skill-based prizes only.
-7. **Art upgrades:** commissioned anime-style DJ, more character packs (Stream Avatars layout).
-8. **Production:** new bot, real prices (`TEST_PRICE_STARS = null`), `BOTS_ENABLED`
-   decision (off or clearly labelled), licensed music, load test of polling.
+### Art direction
+
+- **Pixel art everywhere in the world** (owner's choice: cheaper, lighter, consistent).
+  Proposed way to do it (to confirm with a prototype): keep the **3D world** (stage, island,
+  lights, disco ball) but **render it at low resolution with crisp upscaling** and pixel-art
+  textures, so it reads as pixel art while keeping depth, lighting and the light show.
+  Characters are **pixel sprites**. Names, chat and UI stay crisp (not pixelated).
+  Dev flag to preview the look: `?pixel=3` (renders the club at 1/3 resolution).
+- **Camera:** fixed angled top-down while walking; closer view only at the concert.
+- **Characters:** chibi proportions; **one sprite template** (same frames and directions
+  for everyone) with **paper-doll layers**: body, face, hair, top, bottom, shoes, hat,
+  accessory. Colours by palette swap. A costume = one small layer sheet, not a new character.
+  Directions: front, back, side (mirrored). Animation set shared by all: idle, walk, run,
+  dances, emotes.
+- **UI and portraits:** anime illustration (shop art, the 3D anime shop host). Rule of thumb:
+  *anime in the UI, pixel art in the world.*
+- **Tools to try:** `danielwh2/sprite-stacking` (MIT; fake-3D pixel props from 4 views,
+  bakes 16-direction sheets), `0x0funky/agent-sprite-forge` (MIT; full sprite sets from one
+  still via image + image-to-video models we don't have connected yet; good for NPCs and
+  hero characters), `wrong-nebula/forma` (GPL-3.0; headless 3D modelling for agents; tool
+  only, never shipped in the game).
+
+### Stack
+
+| Layer | Choice |
+|---|---|
+| Rendering | Three.js (vendored), low-res render pass + crisp upscale, instanced sprites, Y-sorting |
+| Assets | PNG/WebP sprite sheets (layers), glTF + meshopt for 3D bits, texture atlases |
+| Loading | Island split into zones, loaded when near; first load target under 8 MB |
+| Backend | Telegram Serverless (accounts, economy, payments, chat, rooms, friends, leaderboards) |
+| Realtime | Polling `sync` (~1.5 s). Enough: games are solo with leaderboards (no realtime server) |
+| Payouts | Ledger in what actually came in (Stars), converted to TON at payout; 21-day lock |
+| Budget | Mid-range Android in Telegram: ~100 draw calls, ~30 fully drawn nearby players |
+
+### Roadmap
+
+| Phase | Build | Why here |
+|---|---|---|
+| **0. Foundations** | Pixel look prototype (low-res 3D + sprites, crisp labels); sprite template + paper-doll layers + 4 directions; top-down walk camera; flat 2D collisions | Locks the look and performance before building more |
+| **1. Social core** | World chat slide-up (100 msgs, no bots), profiles, friends, report/block/mute + rate limits | Social glue; moderation from day one |
+| **2. Characters v1** | 4 characters, costume layers, pixel wardrobe, gifting items | Gives the economy something to earn and buy |
+| **3. Island v1** | Bigger island with the stage at the centre, collisions on all assets, free drop boxes at concerts, shop as a place | Free walking with things to find |
+| **4. Creator rooms** | Create a room, invite links (`startapp`), rooms list, room/world chat switch, gifts → 70/30 ledger in TON with 21-day lock | Each creator brings an audience |
+| **5. Game stalls** | 4 solo games with friends' scores and leaderboards (server-checked scores) | Daily reason to play |
+| **6. Economy depth** | Daily quests, streaks, events, seasons, then trading/transfers, withdraw flow | Long-term retention |
+
+Still useful from the earlier plan: Telegram Gifts research (Bot API 10.5: `getUserGifts`
+works without a business connection; wearing collectible gifts shipped in v0.5),
+production checklist (new bot, real prices `TEST_PRICE_STARS = null`, `BOTS_ENABLED`
+decision, licensed music, polling load test).
 
 ## 7. Hard constraints (do not break)
 
@@ -159,6 +208,10 @@ Telegram client ──Mini App (web/)──► Telegram.WebApp.Serverless.call('
   characters without written permission. Our sprites are generated originals.
 - **Payments:** digital goods only via **Telegram Stars**. No paid random prizes
   (gambling risk); prizes must be skill/activity based.
+- **Creator earnings (owner's rule):** creators get 70%, we keep 30%, paid in TON, held
+  21 days. Record earnings in what actually came in; never promise a payout larger than received.
+- **Games:** solo play with leaderboards only (no live head-to-head multiplayer).
+  Scores must be checked on the server (seeded runs, plausibility limits).
 - **Secrets:** bot tokens and the tgcloud CLI token never go in the repo, notes
   or logs. Use `TGCLOUD_TOKEN` env var for the CLI. (`.tgcloud/` is gitignored.)
 - **Serverless limits:** pricing/quotas unpublished; keep `sync` cheap.
@@ -195,6 +248,7 @@ Telegram client ──Mini App (web/)──► Telegram.WebApp.Serverless.call('
 | 2026-12-02 | Popular songs / NCS refused for licensing reasons → CC BY dance tracks (Kevin MacLeod) + beat analysis driving auto camera, shakes and auto-dance. |
 | 2026-12-03 | Added this PROJECT.md as the handover guide for future sessions. |
 | 2026-12-05 | Disco ball rebuilt (`web/js/discoball.js`): ~500 mirror tiles with fake glass reflections (rainbow, glints, sparkles), 3 pin spots, reflected rays and light spots sweeping the room; light show modes dark/slow/fast/drop per section and bar, the club dims in blackout moments; new `ball` camera shot. |
+| 2026-12-06 | **Big plan agreed:** pixel-art world (proposed: low-res 3D + pixel sprites, crisp UI), top-down camera, chibi paper-doll characters, solo games with leaderboards (no realtime server), creator rooms with 70/30 split paid in TON after a 21-day lock, world chat + friends, island with collisions, drops, gifting, later trading. Roadmap phases 0–6 in §6. |
 | 2026-12-05 | Shop host: floating back hair (gravity + spring), preloaded so she opens with the shop, PC framing back to waist-up. |
 | 2026-12-05 | Shop host is not interactive (no tap bounce/sfx, no rotate) and is never cut off on phones. |
 | 2026-12-05 | Shop character v3 (eyes + blink shape keys): lossless meshopt compression (1.3 MB, no simplification); follows the mouse on PC, blinks, plays look-around on phones; gestures/tap emotes removed; now also shown on phones. |
