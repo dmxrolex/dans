@@ -28,7 +28,7 @@ export const CHARACTERS = [
   { id: 'sora', name: 'Sora', gender: 'm', source: 'HairSample_Male, recoloured' },
   { id: 'vita', name: 'Vita', gender: 'f', source: 'Vita' },
   { id: 'shibu', name: 'Shibu', gender: 'f', source: 'Darkness Shibu' },
-  { id: 'rubi', name: 'Rubi', gender: 'f', source: 'Victoria Rubin' },
+  { id: 'rubi', name: 'Lalalisa', gender: 'f', source: 'Victoria Rubin' },
   { id: 'shino', name: 'Shino', gender: 'f', source: 'Sendagaya Shino' },
   // Mika: our own cat-girl DJ = CC0 VRoid HairSample_Female recoloured (build-characters.sh) + code-made ears/tail (catparts.js)
   { id: 'mika', name: 'Mika', gender: 'f', source: 'HairSample_Female (VRoid CC0, opengameart.org), pink hair', cat: { hair: '#ff9fce', inner: '#ffe0ef', tip: '#ffffff' } },

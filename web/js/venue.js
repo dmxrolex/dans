@@ -10,6 +10,7 @@ import { getSheet, frameRect } from './sprites.js';
 import { box, circle } from './collide.js';
 
 const FONT = '"Pixelify Sans", Rubik, system-ui, sans-serif';
+export const BOOTH_SCALE = 1.45; // DJ desk + gear size (see the DJ booth build)
 const ROOM = { x: 17, zBack: -13, zFront: 22, h: 17 };
 
 const hsl = (h, s, l) => new THREE.Color().setHSL((((h % 360) + 360) % 360) / 360, s, l);
@@ -342,8 +343,12 @@ export class Venue {
     riser.userData.solid = true;
     this.add(new THREE.Mesh(new THREE.BoxGeometry(7, 0.05, 0.06), this.neonMat2), 0, 1.4, -3.4);
     this.djFloorY = 1.56;
-    this.djZ = -5.3;
+    this.djZ = -5.3; // moved up to the bigger desk once it is built (deskBackZ)
 
+    // Everything from the desk to the laptop is built at its old size, then scaled up by
+    // BOOTH_SCALE around the desk's front-bottom edge (owner 2026-12-09: the booth should
+    // come up to at least the DJ's waist; she is drawn larger than life).
+    const boothFrom = this.S.children.length;
     const desk = this.add(new THREE.Mesh(roundedBox(5.8, 1.55, 1.35, 0.1), darkMetal), 0, 1.2 + 0.775, -3.35);
     desk.userData.solid = true;
     const deskTop = new THREE.Mesh(roundedBox(6.1, 0.08, 1.6, 0.03), metal);
@@ -466,16 +471,27 @@ export class Venue {
     this.add(lid, 2.55, 3.15, -3.75);
     lid.rotation.y = Math.PI; // logo side towards the crowd
     this.add(new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.03, 0.62), side), 2.55, 2.86, -3.55);
-    // booth monitors on proper speaker stands (standing on the DJ riser)
+    {
+      const k = BOOTH_SCALE, px = 0, py = 1.2, pz = -2.66;
+      for (const o of this.S.children.slice(boothFrom)) {
+        o.position.set(px + (o.position.x - px) * k, py + (o.position.y - py) * k, pz + (o.position.z - pz) * k);
+        o.scale.multiplyScalar(k);
+      }
+      this.faders.forEach((f) => { f.userData.z0 = f.position.z; });
+      this.boothScale = k;
+      this.deskBackZ = pz - 1.52 * k; // back edge of the scaled desk top
+      this.djZ = this.deskBackZ - 0.35; // the DJ stands right at the desk
+    }
+    // booth monitors on proper speaker stands (standing on the DJ riser), beside the bigger desk
     const standMat = new THREE.MeshPhongMaterial({ color: '#3a4050', specular: '#aab', shininess: 70 });
-    for (const sx of [-3.35, 3.35]) {
+    for (const sx of [-4.85, 4.85]) {
       const base = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.38, 0.05, 20), standMat);
-      this.add(base, sx, this.djFloorY + 0.025, -3.85);
+      this.add(base, sx, this.djFloorY + 0.025, -4.6);
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 1.2, 10), standMat);
-      this.add(pole, sx, this.djFloorY + 0.62, -3.85);
+      this.add(pole, sx, this.djFloorY + 0.62, -4.6);
       const plate = new THREE.Mesh(roundedBox(0.62, 0.05, 0.62, 0.02), standMat);
-      this.add(plate, sx, this.djFloorY + 1.24, -3.85);
-      const mon = this.add(new THREE.Mesh(roundedBox(0.7, 0.9, 0.7, 0.06), darkMetal), sx, this.djFloorY + 1.27 + 0.45, -3.85);
+      this.add(plate, sx, this.djFloorY + 1.24, -4.6);
+      const mon = this.add(new THREE.Mesh(roundedBox(0.7, 0.9, 0.7, 0.06), darkMetal), sx, this.djFloorY + 1.27 + 0.45, -4.6);
       mon.rotation.y = sx < 0 ? 0.5 : -0.5;
       const cone = new THREE.Mesh(new THREE.CircleGeometry(0.22, 20), new THREE.MeshPhongMaterial({ color: '#2a2e3a', specular: '#888', shininess: 30 }));
       cone.position.set(0, -0.08, 0.36);
@@ -634,7 +650,7 @@ export class Venue {
     }
     // DJ gear
     for (const j of this.jogs) j.rotation.y -= dt * (tl.track.bpm || 120) / 60 * 1.6;
-    this.faders.forEach((f, i) => { f.position.z = -3.05 + 0.12 * Math.sin(tl.beatF * Math.PI / 4 + i * 1.3) * (drop ? 1 : 0.5); });
+    this.faders.forEach((f, i) => { f.position.z = f.userData.z0 + 0.12 * this.boothScale * Math.sin(tl.beatF * Math.PI / 4 + i * 1.3) * (drop ? 1 : 0.5); });
     this.knobs.forEach((k, i) => { k.rotation.y = Math.sin(t * 0.5 + i) * 1.2; });
     // bar sign flicker
     this.barSign.color.setScalar(Math.random() < 0.02 ? 0.3 : 0.9 + 0.2 * kick);

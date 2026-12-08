@@ -77,8 +77,10 @@ export function botMove(bot, tl) { return autoMove(bot.seed + 1, tl); }
 
 // About one bot line every ~7 s, the same on every phone.
 export const BOT_CHAT_SLOT_MS = 7000;
+// Owner 2026-12-09: bots don't chat (the feed is for real players); they still dance.
+export const BOTS_CHAT = false;
 export function botChatAt(slot) {
-  if (!BOTS_ENABLED) return null;
+  if (!BOTS_ENABLED || !BOTS_CHAT) return null;
   const r = rng(slot * 2654435761);
   if (r() > 0.55) return null;
   return { index: Math.floor(r() * BOT_COUNT), text: LINES[Math.floor(r() * LINES.length)] };

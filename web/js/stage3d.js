@@ -720,26 +720,55 @@ export class Stage3D {
   }
 
   // DJ clips on top of the procedural animator (it still drives the hair/skirt springs
-  // and the face): clip time follows the beat, 0.45 s crossfade on each change.
+  // and the face). Smooth by design:
+  //  - clip time runs on its own clock at the song tempo and is pulled gently towards the
+  //    beat, so a beat jump (new song, seek) never snaps the pose
+  //  - a new clip only starts on a bar line, never while another blend is running,
+  //    with a 0.6 s crossfade
+  //  - her lowest foot is pinned to the riser every frame (clips that bend or drop the
+  //    hips no longer leave her floating)
   updateDjClips(tl, dt) {
     const c = this.djChar;
+    const floorY = this.venue.djFloorY;
     if (!c.mixer) {
       c.mixer = new THREE.AnimationMixer(c.root);
       c.actions = new Map(c.clips.map((cl) => { const a = c.mixer.clipAction(cl); a.play(); a.timeScale = 0; a.setEffectiveWeight(0); return [cl.name, a]; }));
-      c.cur = null; c.prev = null; c.fade = 1;
+      c.cur = null; c.prev = null; c.fade = 1; c.clipT = ((tl.beatF / 4) % 1 + 1) % 1; c.ground = 0;
     }
+    // clock: one loop per bar
+    const target = ((tl.beatF / 4) % 1 + 1) % 1;
+    const old = c.clipT;
+    let err = target - c.clipT; err -= Math.round(err);
+    c.clipT += dt * ((tl.track.bpm || 120) / 60) / 4 + err * Math.min(1, dt * 2.5);
+    c.clipT -= Math.floor(c.clipT);
+    const barLine = c.clipT < old;
+    // which clip
     const set = DJ_CLIP_SETS[tl.section.name] || DJ_CLIP_SETS.other;
     const want = set[Math.floor(tl.beatF / 16) % set.length];
     const names = [...c.actions.keys()];
     const name = names.find((n) => n.startsWith(want)) || names[0];
-    if (name !== c.cur) { c.prev = c.cur; c.cur = name; c.fade = c.prev ? 0 : 1; }
-    c.fade = Math.min(1, c.fade + dt / 0.45);
-    const phase = (((tl.beatF / 4) % 1) + 1) % 1;
+    if (!c.cur) c.cur = name;
+    else if (name !== c.cur && c.fade >= 1 && barLine) { c.prev = c.cur; c.cur = name; c.fade = 0; }
+    c.fade = Math.min(1, c.fade + dt / 0.6);
+    const f = c.fade * c.fade * (3 - 2 * c.fade); // ease in/out
     for (const [n, a] of c.actions) {
-      a.setEffectiveWeight(n === c.cur ? c.fade : n === c.prev ? 1 - c.fade : 0);
-      a.time = phase * a.getClip().duration;
+      a.setEffectiveWeight(n === c.cur ? f : n === c.prev && c.fade < 1 ? 1 - f : 0);
+      a.time = c.clipT * a.getClip().duration;
     }
     c.mixer.update(0);
+    // feet on the floor
+    const B = c.anim.bones, sc = c.root.scale.y;
+    const feet = [B.leftToes || B.leftFoot, B.rightToes || B.rightFoot].filter(Boolean);
+    if (feet.length) {
+      c.root.position.y = floorY;
+      c.root.updateMatrixWorld(true);
+      const v = this._footV || (this._footV = new THREE.Vector3());
+      let low = Infinity;
+      for (const ft of feet) low = Math.min(low, ft.getWorldPosition(v).y);
+      const want2 = floorY + 0.04 * sc - low;
+      c.ground += (want2 - c.ground) * Math.min(1, dt * 14);
+      c.root.position.y = floorY + c.ground;
+    }
   }
 
   // ------------------------------------------------------------ frame

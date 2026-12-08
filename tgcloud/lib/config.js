@@ -61,7 +61,7 @@ export const GOLD_PACKS = [
 export const TEST_PRICE_STARS = 1;
 export function packStars(pack) { return TEST_PRICE_STARS == null ? pack.stars : TEST_PRICE_STARS; }
 // What a Stars item is charged (the test bot charges TEST_PRICE_STARS for everything).
-export function itemStars(item) { return TEST_PRICE_STARS == null ? item.stars : TEST_PRICE_STARS; }
+export function itemStars(item) { return TEST_PRICE_STARS == null || item.realStars ? item.stars : TEST_PRICE_STARS; }
 
 // Items bought with gold. part/value = which look option they unlock
 // (0 = character type, 7 = extra). Emotes have no part.
@@ -69,7 +69,8 @@ export function itemStars(item) { return TEST_PRICE_STARS == null ? item.stars :
 // still resolve, but no longer listed in the shop.
 // stars: sold directly for Telegram Stars instead of gold (premium characters).
 export const SHOP_ITEMS = [
-  { id: 'char_rubi', cat: 'character', part: 0, value: 13, name: 'Rubi', stars: 2500, premium: '3D' },
+  // realStars: charged at its real price even on the test bot (owner 2026-12-09)
+  { id: 'char_rubi', cat: 'character', part: 0, value: 13, name: 'Lalalisa', stars: 2500, premium: '3D', realStars: true },
   { id: 'char_robot',    cat: 'character', part: 0, value: 4, name: 'Robot',    gold: 150, retired: true },
   { id: 'char_skeleton', cat: 'character', part: 0, value: 5, name: 'Skeleton', gold: 150, retired: true },
   { id: 'char_ninja',    cat: 'character', part: 0, value: 6, name: 'Ninja',    gold: 300, retired: true },
