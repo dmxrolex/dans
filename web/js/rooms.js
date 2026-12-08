@@ -116,7 +116,7 @@ export class Rooms {
         ${r.prize ? `<div class="pl-note">${glyph('gift')}<span>${esc(r.prize)}</span></div>` : ''}`;
     }
     this.panel.innerHTML = `<div class="ios-card pl-card pl-room">${nav(r.slug === 'main' ? 'Zuvo' : 'Party')}
-      <div class="pl-hero"><span class="pl-pic big ${r.slug === 'main' ? 'main' : 'none'}" style="--tone:#5e5ce6">${glyph(r.slug === 'main' ? 'sparkle' : 'party')}</span>
+      <div class="pl-hero"><span class="pl-pic big ${r.slug === 'main' ? 'main' : 'none'}" style="--tone:#5e5ce6">${glyph(r.slug === 'main' ? 'home' : 'party')}</span>
         <b>${esc(r.title)}</b>
         ${r.planetTitle ? `<p>on ${esc(r.planetTitle)}</p>` : ''}
         <span class="pl-meta"><span><i class="pl-on"></i>${r.online}</span>${r.slug !== 'main' ? `<span>${glyph(A[0])}${A[1]}</span>` : ''}</span>

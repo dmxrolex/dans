@@ -126,7 +126,7 @@ export class Circles {
     this.view = 'hub';
     const add = d.owns ? '' : `<button class="pl-rb" data-create aria-label="New planet">${glyph('plus')}</button>`;
     const live = d.live.map((p) => `<button class="pl-live" data-go="${esc(p.slug)}">
-        ${p.slug === 'main' ? `<span class="pl-pic main">${glyph('sparkle')}</span>` : pPic({ photo: p.photo, title: p.planetTitle || p.title })}
+        ${p.slug === 'main' ? `<span class="pl-pic main">${glyph('home')}</span>` : pPic({ photo: p.photo, title: p.planetTitle || p.title })}
         <b>${esc(p.title)}</b><small><i class="pl-on"></i>${p.online}</small></button>`).join('');
     const row = (c, sub) => `<button class="pl-row" data-open="${esc(c.slug)}">${pPic(c)}
         <span class="pl-row-t"><b>${esc(c.title)}</b><small>${sub}</small></span>${glyph('chevron', 'pl-chev')}</button>`;

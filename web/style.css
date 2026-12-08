@@ -1829,3 +1829,15 @@ body.tt-on #actions, body.tt-on .joy, body.tt-on .joy-hint, body.tt-on #hud .pil
 .tt-bn-go { border: 0; border-radius: 11px; padding: 8px 14px; background: #0a84ff; color: #fff; font: 600 14px/1 -apple-system, system-ui, sans-serif; flex: none; }
 .tt-bn-x { border: 0; background: none; color: rgba(255, 255, 255, 0.55); width: 28px; height: 28px; display: grid; place-items: center; padding: 0; flex: none; }
 .tt-bn-x .gl { width: 14px; height: 14px; }
+
+/* Sections as cards (owner 2026-12-08): a section title and what follows it form one
+   rounded lighter-grey card; the title is small text inside it. */
+.pl-sec { margin: 14px 0 0; padding: 11px 14px 4px; background: var(--pl-row); border-radius: 16px 16px 0 0;
+  font: 600 11px var(--ios); letter-spacing: 0.04em; text-transform: uppercase; color: #8e8e93; }
+.pl-sec + .pl-group, .pl-sec + .pl-strip, .pl-sec + .pl-empty { margin-top: 0; border-radius: 0 0 16px 16px; background: var(--pl-row); }
+.pl-sec + .pl-strip { margin: 0; padding: 8px 14px 12px; }
+.pl-sec + .pl-empty { padding: 18px 0 22px; }
+.pl-sec + .pl-empty .pl-btn { margin-top: 4px; }
+.pl-sec + .pl-group .pl-form, .pl-sec + .pl-group.pl-form { background: var(--pl-row); }
+.pl-live .pl-pic.main { color: #fff; background: #0a84ff; }
+.pl-pic.big.main { background: #0a84ff; color: #fff; }
