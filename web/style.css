@@ -1481,3 +1481,98 @@ body.pc #moveDock .dock-move::after {
 #jumpBtn .ab-c { width: 54px; height: 54px; }
 #jumpBtn .ab-c .gl { width: 24px; height: 24px; }
 #jumpBtn.down .ab-c { transform: scale(0.92); background: rgba(255, 255, 255, 0.22); }
+
+/* ======================================================================
+   Desktop / big screens (owner 2026-12-08: the UI was built for phones and
+   looked tiny and empty on a computer). Everything here only applies from
+   1000×620 up; phones keep their layout.
+   - HUD and small panels scale up with the window (--dz, CSS zoom)
+   - shop and wardrobe become centred windows over the dimmed club with
+     bigger cards, hover states and a visible scrollbar
+   - chat is a floating panel instead of a bottom sheet
+   ====================================================================== */
+@media (min-width: 1000px) and (min-height: 620px) {
+  :root { --dz: 1.15; --win-w: 1180px; --win-h: 760px; }
+  #hud, #leftBar, #rightTop, #actions > *, #chatBtn, #walletPill, #profilePill, #moveDock, #spotCard, #feed, #keyHelp,
+  .settings .st-card, .settings .ios-card, .cs-sheet { zoom: var(--dz); }
+
+  /* ---- shop window */
+  .sx { display: grid; place-items: center; padding: 3.5vh 3vw;
+    background: rgba(6, 4, 14, 0.62); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+  .sx-shell { width: min(var(--win-w), 100%); height: min(var(--win-h), 100%); max-width: none; margin: 0; box-sizing: border-box;
+    padding: 20px 22px 22px; gap: 16px 20px; grid-template-columns: minmax(320px, 34%) 1fr;
+    border-radius: 30px; border: 0.5px solid rgba(255, 255, 255, 0.14);
+    background: radial-gradient(80% 60% at 15% 20%, rgba(143, 124, 255, 0.22), transparent 60%),
+      radial-gradient(60% 50% at 100% 100%, rgba(255, 186, 60, 0.09), transparent 60%), rgba(18, 14, 30, 0.96);
+    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55); }
+  .sx-top { min-height: 48px; }
+  .sx-title b { font-size: 30px; }
+  .sx-title .gl { width: 26px; height: 26px; }
+  .sx-bal { height: 42px; font-size: 16px; padding: 0 14px 0 8px; }
+  .sx-bal-ic { width: 28px; height: 28px; }
+  .sx-x { width: 42px; height: 42px; }
+  .sx-x:hover { background: rgba(255, 255, 255, 0.2); color: #fff; }
+  .sx-name { font-size: 30px; }
+  .sx-kicker { font-size: 13px; }
+  .sx-about { font-size: 15px; line-height: 1.4; max-width: 340px; }
+  .sx-buy { height: 54px; max-width: 340px; font-size: 18px; border-radius: 27px; cursor: pointer; }
+  .sx-buy:hover { filter: brightness(1.08); }
+  .sx-buy .sx-cur { width: 24px; height: 24px; }
+  .sx-note { font-size: 13px; }
+  .sx-info { padding: 6px 22px 22px; }
+  .sx-tabs { height: 44px; }
+  .sx-tabs button { font-size: 15px; cursor: pointer; }
+  .sx-tabs .gl { width: 18px; height: 18px; }
+  .sx-grid { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); grid-auto-rows: 214px; gap: 14px;
+    padding: 2px 8px 14px 2px; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.25) transparent; }
+  .sx-grid::-webkit-scrollbar { display: block; width: 8px; }
+  .sx-grid::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.22); border-radius: 4px; }
+  .sx-tile { font-size: 15px; gap: 6px; padding: 14px 10px 12px; border-radius: 22px; }
+  .sx-tile:not(.soon):hover { transform: translateY(-4px); border-color: rgba(255, 255, 255, 0.35);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0.05)); box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35); }
+  .sx-tile.on:hover { box-shadow: 0 0 0 2px var(--tint), 0 0 28px rgba(143, 124, 255, 0.55); }
+  .sx-tile-fig .sx-portrait { max-height: 120px; }
+  .sx-tile-fig .sx-orb { width: 104px; }
+  .sx-tile-fig .sx-stack { width: 108px; }
+  .sx-tile-star { width: 78px; }
+  .sx-tile.topup .sx-tile-star { width: 84px; }
+  .sx-tile .sx-amt { font-size: 22px; }
+  .sx-price { height: 32px; font-size: 15px; padding: 0 12px 0 8px; }
+  .sx-price .sx-cur { width: 19px; height: 19px; }
+  .sx-tag { font-size: 11px; padding: 4px 9px; top: 10px; left: 10px; }
+  .sx-timer { font-size: 12px; top: 12px; right: 12px; }
+
+  /* ---- wardrobe window: same frame as the shop */
+  .inv { --px: max(3vw, calc((100vw - var(--win-w)) / 2)); --py: max(3.5vh, calc((100vh - var(--win-h)) / 2));
+    padding: calc(var(--py) + 22px) calc(var(--px) + 22px); gap: 20px;
+    background: rgba(6, 4, 14, 0.62); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+  .inv-bg { inset: var(--py) var(--px); border-radius: 30px; border: 0.5px solid rgba(255, 255, 255, 0.14); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55); }
+  .inv-stage { flex: 0 0 36%; justify-content: center; padding-bottom: 10px; }
+  .inv-char { width: min(330px, 40vh); height: min(330px, 40vh); }
+  .inv-char3d { width: min(300px, 38vh); height: min(400px, 50vh); }
+  .inv-pedestal { width: 300px; }
+  .inv-name { font-size: 18px; padding: 6px 18px 6px 6px; }
+  .inv-pfp { width: 40px; height: 40px; font-size: 17px; }
+  .inv-actions { gap: 14px; margin-top: 24px; }
+  .inv-btn { width: 54px; height: 54px; cursor: pointer; }
+  .inv-btn .gl { width: 24px; height: 24px; }
+  .inv-btn.ok { height: 54px; padding: 0 30px; border-radius: 27px; font-size: 18px; }
+  .inv-btn:hover { filter: brightness(1.12); }
+  .inv-panel { padding: 16px 18px 18px; border-radius: 24px; }
+  .inv-tabs { margin-bottom: 14px; }
+  .inv-tab { height: 40px; font-size: 15px; cursor: pointer; }
+  .inv-tab .gl { width: 18px; height: 18px; }
+  .inv-tiles { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 14px; padding: 4px 8px 4px 4px;
+    scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.25) transparent; }
+  .inv-tiles .tile .cname { font-size: 14px; }
+  .inv-swatches .swatch { width: 36px; height: 36px; }
+
+  /* ---- chat: floating panel at the left, not a bottom sheet */
+  .cs-scrim { background: transparent; }
+  .cs-sheet { left: calc(var(--safe-left) + 12px); bottom: 12px; top: 12px; height: auto; width: 380px; padding-bottom: 0;
+    border-radius: 22px; border-bottom: 0.5px solid var(--g-line); font-size: 15px; }
+  .cs-grab { display: none; }
+}
+/* bigger windows: scale the HUD and panels a bit more */
+@media (min-width: 1300px) and (min-height: 780px) { :root { --dz: 1.3; --win-w: 1280px; --win-h: 820px; } }
+@media (min-width: 1700px) and (min-height: 980px) { :root { --dz: 1.5; --win-w: 1440px; --win-h: 920px; } }
