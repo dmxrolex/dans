@@ -1,4 +1,4 @@
-// POST /api/shop -> { items, packs, owned, gold, snow }
+// POST /api/shop -> { items, packs, owned, stars, coins }
 import { EndpointError } from 'sdk';
 import { catalog, ownedSet, wallet } from '../lib/shop.js';
 

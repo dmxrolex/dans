@@ -43,42 +43,43 @@ export const PIXEL_CHARACTERS = 17;
 export const MOVES = 18;
 
 // ---------------- Economy ----------------
-// Two currencies:
-//   gold  - premium coin (gold doubloon with a skull), bought with Telegram Stars
-//           and given by some in-game activities
-//   snow  - free crystal (snowflake emblem), earned by dancing etc. (wired later)
-// Shop items are bought with gold.
+// Two currencies (owner decision 2026-12-08):
+//   Stars - the premium currency, 1:1 with Telegram Stars: topped up with real Stars
+//           (STAR_PACKS) and sometimes earned in the game (later). Every shop item is
+//           priced in Stars: paid from the Stars balance, or straight from Telegram
+//           Stars when the balance is short. Stored in balances.gold.
+//   Coins - the free currency, earned in the game. Stored in balances.snow.
 
-// Gold packs sold for Telegram Stars.
-export const GOLD_PACKS = [
-  { id: 'gold_100',  gold: 100,  stars: 15,  name: 'Pouch of Gold' },
-  { id: 'gold_550',  gold: 550,  stars: 75,  name: 'Sack of Gold',    tag: '+10%' },
-  { id: 'gold_1200', gold: 1200, stars: 150, name: 'Chest of Gold',   tag: 'POPULAR' },
-  { id: 'gold_3200', gold: 3200, stars: 350, name: "Captain's Hoard", tag: 'BEST VALUE' },
+// Stars top-ups: you get exactly what you pay (1 Telegram Star = 1 Star).
+export const STAR_PACKS = [
+  { id: 'stars_50',   stars: 50 },
+  { id: 'stars_100',  stars: 100 },
+  { id: 'stars_250',  stars: 250,  tag: 'POPULAR' },
+  { id: 'stars_500',  stars: 500 },
+  { id: 'stars_1000', stars: 1000 },
+  { id: 'stars_2500', stars: 2500 },
 ];
 
-// TEST BOT ONLY: every gold pack costs this many Stars (null for production).
+// TEST BOT ONLY: every top-up and item invoice costs this many Stars (null for production).
 export const TEST_PRICE_STARS = 1;
 export function packStars(pack) { return TEST_PRICE_STARS == null ? pack.stars : TEST_PRICE_STARS; }
-// What a Stars item is charged (the test bot charges TEST_PRICE_STARS for everything).
+// What a Telegram invoice for an item charges (the test bot charges TEST_PRICE_STARS).
 export function itemStars(item) { return TEST_PRICE_STARS == null || item.realStars ? item.stars : TEST_PRICE_STARS; }
 
-// Items bought with gold. part/value = which look option they unlock
+// Shop items, priced in Stars. part/value = which look option they unlock
 // (0 = character type, 7 = extra). Emotes have no part.
-// retired: pixel-era items (the crowd is 3D now). Kept so owned items and old looks
-// still resolve, but no longer listed in the shop.
-// stars: sold directly for Telegram Stars instead of gold (premium characters).
+// retired: pixel-era items, kept so owned items and old looks still resolve.
 export const SHOP_ITEMS = [
-  // realStars: charged at its real price even on the test bot (owner 2026-12-09)
+  // realStars: its invoice is charged at the real price even on the test bot (owner 2026-12-09)
   { id: 'char_rubi', cat: 'character', part: 0, value: 13, name: 'Lalalisa', stars: 2500, premium: '3D', realStars: true },
-  { id: 'char_robot',    cat: 'character', part: 0, value: 4, name: 'Robot',    gold: 150, retired: true },
-  { id: 'char_skeleton', cat: 'character', part: 0, value: 5, name: 'Skeleton', gold: 150, retired: true },
-  { id: 'char_ninja',    cat: 'character', part: 0, value: 6, name: 'Ninja',    gold: 300, retired: true },
-  { id: 'char_alien',    cat: 'character', part: 0, value: 7, name: 'Alien',    gold: 300, retired: true },
-  { id: 'acc_crown',     cat: 'accessory', part: 7, value: 6, name: 'Crown',    gold: 600, retired: true },
-  { id: 'acc_halo',      cat: 'accessory', part: 7, value: 7, name: 'Halo',     gold: 450, retired: true },
-  { id: 'emote_hearts',  cat: 'emote', emote: 'hearts', name: 'Love Burst', gold: 120 },
-  { id: 'emote_fire',    cat: 'emote', emote: 'fire',   name: 'Fire Hype',  gold: 200 },
+  { id: 'char_robot',    cat: 'character', part: 0, value: 4, name: 'Robot',    stars: 25, retired: true },
+  { id: 'char_skeleton', cat: 'character', part: 0, value: 5, name: 'Skeleton', stars: 25, retired: true },
+  { id: 'char_ninja',    cat: 'character', part: 0, value: 6, name: 'Ninja',    stars: 50, retired: true },
+  { id: 'char_alien',    cat: 'character', part: 0, value: 7, name: 'Alien',    stars: 50, retired: true },
+  { id: 'acc_crown',     cat: 'accessory', part: 7, value: 6, name: 'Crown',    stars: 100, retired: true },
+  { id: 'acc_halo',      cat: 'accessory', part: 7, value: 7, name: 'Halo',     stars: 75, retired: true },
+  { id: 'emote_hearts',  cat: 'emote', emote: 'hearts', name: 'Love Burst', stars: 25 },
+  { id: 'emote_fire',    cat: 'emote', emote: 'fire',   name: 'Fire Hype',  stars: 50 },
 ];
 
 // ---- Rooms and activities (creator rooms, 2026-12-09)

@@ -1,5 +1,5 @@
-// POST /api/buy { pack } | { item } -> { link }  Telegram Stars invoice for a gold pack
-// or a Stars item (premium character). Credited only when Telegram sends
+// POST /api/buy { pack } | { item } -> { link }  Telegram Stars invoice for a Stars top-up
+// (1:1) or for a shop item paid straight with Telegram Stars. Credited only when Telegram sends
 // successful_payment (handlers/message.js).
 import { api, EndpointError } from 'sdk';
 import { packStars, itemStars } from '../lib/config.js';
@@ -11,7 +11,7 @@ export default async function (input, ctx) {
   let inv;
   if (input.item) {
     const item = findItem(input.item);
-    if (!item || item.retired || !item.stars) throw new EndpointError('Unknown item', { code: 'NO_ITEM' });
+    if (!item || item.retired) throw new EndpointError('Unknown item', { code: 'NO_ITEM' });
     if ((await ownedSet(user.id)).has(item.id)) throw new EndpointError('You already own this', { code: 'OWNED' });
     inv = {
       title: item.name,
@@ -23,10 +23,10 @@ export default async function (input, ctx) {
     const pack = findPack(input.pack);
     if (!pack) throw new EndpointError('Unknown pack', { code: 'NO_PACK' });
     inv = {
-      title: `${pack.gold} Gold`,
-      description: `${pack.name}: ${pack.gold} gold coins for Club Neon`,
+      title: `${pack.stars} Stars`,
+      description: `${pack.stars} Stars for your Club Neon balance (1 Star = 1 Star)`,
       payload: makePayload(user.id, pack.id),
-      label: `${pack.gold} Gold`, amount: packStars(pack),
+      label: `${pack.stars} Stars`, amount: packStars(pack),
     };
   }
   const link = await api.createInvoiceLink({

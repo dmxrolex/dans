@@ -99,7 +99,7 @@ export class UI {
     this.settings = new SettingsUI(this, (k, v, all) => this.h.onSetting(k, v, all));
     $('wardrobeBtn').addEventListener('click', () => this.openWardrobe());
     $('shopBtn').addEventListener('click', () => this.openShop());
-    $('walletPill').addEventListener('click', () => this.openShop(null, 'gold'));
+    $('walletPill').addEventListener('click', () => this.openShop(null, 'stars'));
 
     // Tapping the club closes the small sheets.
     $('stage').addEventListener('pointerdown', () => this.close('moves'));
@@ -234,14 +234,15 @@ export class UI {
 
   renderShop() { if (this.shop.isOpen) this.shop.render(); }
 
-  setWallet(gold, snow) {
+  setWallet(stars, coins) {
     const short = (n) => (n >= 100000 ? Math.floor(n / 1000) + 'k' : Number(n).toLocaleString('en-US'));
-    $('pillGold').textContent = short(gold);
-    $('pillSnow').textContent = short(snow);
-    this.shop.setWallet(gold, snow);
+    $('pillStars').textContent = short(stars);
+    $('pillCoins').textContent = short(coins);
+    this.shop.setWallet(stars, coins);
     const pill = $('walletPill');
-    if (this.lastGold != null && gold !== this.lastGold) { pill.classList.remove('bump'); void pill.offsetWidth; pill.classList.add('bump'); }
-    this.lastGold = gold;
+    const sum = stars * 1e6 + coins;
+    if (this.lastSum != null && sum !== this.lastSum) { pill.classList.remove('bump'); void pill.offsetWidth; pill.classList.add('bump'); }
+    this.lastSum = sum;
   }
 
   renderEmotes() {

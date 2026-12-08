@@ -18,7 +18,7 @@ function devUser() {
     try { localStorage.setItem('club.devUser', JSON.stringify(u)); } catch { /* ignore */ }
   }
   const forced = new URLSearchParams(location.search).get('dev');
-  if (forced) u = { ...u, first_name: forced.slice(0, 20) };
+  if (forced) u = { ...u, first_name: forced.slice(0, 20), username: forced.replace(/\W/g, '').slice(0, 20) + '_dev' };
   return u;
 }
 

@@ -266,7 +266,7 @@ export class InventoryUI {
       const t = this.tile(n++, 'pic char3d premium' + (on ? ' on' : ''));
       t.append(portrait(idx).cloneNode());
       t.insertAdjacentHTML('beforeend', `<span class="badge3d">3D</span><span class="cname">${esc(ch.name)}</span>`);
-      if (!owned) t.insertAdjacentHTML('beforeend', `<span class="lockic">${glyph('lock')}</span><span class="price stars">⭐${it ? it.stars : ''}</span>`);
+      if (!owned) t.insertAdjacentHTML('beforeend', `<span class="lockic">${glyph('lock')}</span><span class="price"><img src="assets/star.svg" alt="">${it ? it.price : ''}</span>`);
       if (on) t.insertAdjacentHTML('beforeend', `<span class="tick">${glyph('check')}</span>`);
       t.setAttribute('aria-label', ch.name);
       t.addEventListener('click', () => {
@@ -331,7 +331,7 @@ export class InventoryUI {
       const owned = this.owns(it.id);
       const t = this.tile(i, 'emo' + (owned ? '' : ' locked'));
       t.innerHTML = `<span class="emo-ic">${it.emote === 'fire' ? '🔥' : '💖'}</span>`;
-      if (!owned) t.insertAdjacentHTML('beforeend', `<span class="lockic">${glyph('lock')}</span><span class="price"><img src="assets/gold.svg" alt="">${it.gold}</span>`);
+      if (!owned) t.insertAdjacentHTML('beforeend', `<span class="lockic">${glyph('lock')}</span><span class="price"><img src="assets/star.svg" alt="">${it.price}</span>`);
       t.setAttribute('aria-label', it.name);
       t.addEventListener('click', () => {
         if (!owned) { this.close(); this.ui.openShop(it.id, null, it); return; }

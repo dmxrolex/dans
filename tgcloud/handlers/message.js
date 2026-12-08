@@ -10,7 +10,7 @@ import { getCircle } from '../lib/circles.js';
 export default async function (message) {
   if (!message.chat || message.chat.type !== 'private') return;
 
-  // Stars payment completed: credit the gold (once per charge).
+  // Stars payment completed: grant the item or credit the top-up (once per charge).
   const pay = message.successful_payment;
   if (pay) {
     const p = parsePayload(pay.invoice_payload);
@@ -28,7 +28,7 @@ export default async function (message) {
       await api.sendMessage({
         chat_id: message.chat.id,
         parse_mode: 'HTML',
-        text: `🪙 <b>+${p.pack.gold} Gold!</b>\n\nYour treasure: <b>${w.gold}</b> gold. Spend it in the club shop on characters, accessories and emotes.`,
+        text: `⭐ <b>+${p.pack.stars} Stars!</b>\n\nYour balance: <b>${w.stars}</b> Stars. Spend them in the club shop on characters and emotes.`,
         reply_markup: MINI_APP_URL ? { inline_keyboard: [[{ text: '🛍 Open the shop', web_app: { url: MINI_APP_URL } }]] } : undefined,
       });
     }

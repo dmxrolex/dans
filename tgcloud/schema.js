@@ -17,8 +17,10 @@ export const players = table('players', {
   emoteTs:  integer('emote_ts').notNull().default(0),
   photo:    text('photo').notNull().default(''), // Telegram profile photo URL (the in-game profile picture)
   state:    integer('state').notNull().default(0), // STATE_* bits: joined the show, walking, facing left
+  username: text('username').notNull().default(''), // Telegram @username, lowercase ('' if none); player search
 }, (t) => ({
   roomSeenIdx: index('idx_players_room_seen').on(t.room, t.lastSeen),
+  usernameIdx: index('idx_players_username').on(t.username),
 }));
 
 // Chat messages. Old ones are swept by the sync endpoint (CHAT_KEEP_MS).
@@ -53,14 +55,15 @@ export const giftFiles = table('gift_files', {
   ts:      integer('ts').notNull(),
 });
 
-// Wallet: gold (premium, bought with Stars) and snow (free, earned).
+// Wallet. gold = Stars balance (premium, 1:1 with Telegram Stars), snow = Coins (free,
+// earned). Column names kept from the first economy so no data moves (2026-12-08).
 export const balances = table('balances', {
   tgId: integer('tg_id').primaryKey(),
   gold: integer('gold').notNull().default(0),
   snow: integer('snow').notNull().default(0),
 });
 
-// Stars payments for gold packs; charge_id makes crediting idempotent.
+// Telegram Stars payments (top-ups and items); gold = Stars credited. charge_id makes crediting idempotent.
 export const payments = table('payments', {
   chargeId: text('charge_id').primaryKey(),
   tgId:     integer('tg_id').notNull(),

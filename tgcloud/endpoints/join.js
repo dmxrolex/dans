@@ -19,6 +19,8 @@ export default async function (input, ctx) {
   // The in-game profile picture is always the player's Telegram profile photo.
   const photo = typeof user.photo_url === 'string' && /^https:\/\/[^\s"'<>]{1,500}$/.test(user.photo_url) ? user.photo_url : '';
 
+  const username = typeof user.username === 'string' && /^[A-Za-z0-9_]{1,32}$/.test(user.username) ? user.username.toLowerCase() : '';
+
   const existing = await db.get(sql`SELECT look, move FROM players WHERE tg_id = ${user.id}`);
   const owned = await ownedSet(user.id);
   let look = (existing && existing.look) || cleanLook(input.look) || randomLook();
@@ -39,10 +41,10 @@ export default async function (input, ctx) {
   x = round4(x); y = round4(y);
 
   await db.run(sql`
-    INSERT INTO players (tg_id, name, look, room, x, y, move, last_seen, last_chat, created, photo, state)
-    VALUES (${user.id}, ${name}, ${look}, ${room}, ${x}, ${y}, ${move}, ${now}, 0, ${now}, ${photo}, 0)
+    INSERT INTO players (tg_id, name, look, room, x, y, move, last_seen, last_chat, created, photo, state, username)
+    VALUES (${user.id}, ${name}, ${look}, ${room}, ${x}, ${y}, ${move}, ${now}, 0, ${now}, ${photo}, 0, ${username})
     ON CONFLICT(tg_id) DO UPDATE SET
-      name = excluded.name, room = excluded.room, photo = excluded.photo,
+      name = excluded.name, room = excluded.room, photo = excluded.photo, username = excluded.username,
       x = excluded.x, y = excluded.y, state = 0, last_seen = excluded.last_seen
   `);
 

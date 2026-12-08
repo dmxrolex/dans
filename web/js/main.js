@@ -359,7 +359,7 @@ async function refreshShop() {
     const s = await call('shop', {});
     state.shop = s;
     ui.renderShop();
-    ui.setWallet(s.gold || 0, s.snow || 0);
+    ui.setWallet(s.stars || 0, s.coins || 0);
     return s;
   } catch { return state.shop; }
 }
@@ -396,8 +396,8 @@ const ui = new UI({
   async onSpend(item) {
     try {
       const r = await call('spend', { item: item.id });
-      state.shop = { ...state.shop, owned: r.owned, gold: r.gold, snow: r.snow };
-      ui.setWallet(r.gold || 0, r.snow || 0);
+      state.shop = { ...state.shop, owned: r.owned, stars: r.stars, coins: r.coins };
+      ui.setWallet(r.stars || 0, r.coins || 0);
       haptic('heavy');
       scene.burst(120);
       ui.toast(`${item.name} unlocked! 🎉`);
@@ -416,23 +416,24 @@ const ui = new UI({
     if (k === 'hq') scene.setHQ(v);
     settings[k] = v;
   },
-  async onBuyGold(pack) {
-    if (!inTelegram || !tg.openInvoice) { ui.toast('Gold is bought with Stars inside Telegram ⭐'); return; }
+  // Stars top-up: 1 Telegram Star = 1 Star on the club balance.
+  async onBuyStars(pack) {
+    if (!inTelegram || !tg.openInvoice) { ui.toast('Stars are topped up inside Telegram ⭐'); return; }
     try {
-      const before = state.shop.gold || 0;
+      const before = state.shop.stars || 0;
       const { link } = await call('buy', { pack: pack.id });
       tg.openInvoice(link, async (status) => {
         if (status !== 'paid') { if (status === 'failed') { play('error'); ui.toast('Payment failed'); } return; }
         play('buy');
         haptic('heavy');
-        ui.toast(`Adding ${pack.gold} gold…`);
+        ui.toast(`Adding ${pack.amount} Stars…`);
         // Telegram confirms the payment to the bot; wait until the server credits it.
         for (let i = 0; i < 10; i++) {
           const s2 = await refreshShop();
-          if ((s2.gold || 0) >= before + pack.gold) { play('coin'); ui.toast(`+${pack.gold} gold! 🪙`); scene.burst(160); return; }
+          if ((s2.stars || 0) >= before + pack.amount) { play('coin'); ui.toast(`+${pack.amount} Stars ⭐`); scene.burst(160); return; }
           await new Promise((r) => setTimeout(r, 1500));
         }
-        ui.toast('Paid. Your gold will appear in a moment.');
+        ui.toast('Paid. Your Stars will appear in a moment.');
       });
     } catch (e) {
       ui.toast((e && e.message) || 'Could not open the payment');
@@ -454,7 +455,7 @@ const ui = new UI({
           if ((s2.owned || []).includes(item.id)) {
             ui.toast(`✨ ${item.name} is yours!`);
             scene.burst(200);
-            this.onEquip(item);
+            if (item.part != null) this.onEquip(item);
             return;
           }
           await new Promise((r) => setTimeout(r, 1500));
@@ -686,7 +687,6 @@ ui.onEnter(async () => {
     ui.setMove(move);
     ui.hideEnter();
     setMode('roam', true);
-    ui.addSystem(`Welcome, ${m.name}! Walk to the dance floor and join the show 🎶`);
     if (m.isNew) setTimeout(() => ui.openWardrobe(), 900);
     doSync();
     rooms.load();

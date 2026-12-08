@@ -97,7 +97,6 @@ export class Social {
     this.view = 'friends';
     cancelAnimationFrame(this.raf); this.raf = 0;
     const D = this.data;
-    const me = this.state.me;
     const row = (f, status, extra) => `<div class="ios-row fr-row2" data-p="${f.id}">
         <span class="mb-face"><img src="${faceSrc(f.look)}" alt="">${f.online ? '<i class="on-dot"></i>' : ''}</span>
         <span class="ios-row-txt"><b>${esc(f.name)}</b>${status ? `<small>${status}</small>` : ''}</span>${extra}</div>`;
@@ -118,9 +117,9 @@ export class Social {
       }
     }
     const n = D ? D.incoming.length : 0;
-    const meBtn = me ? `<button class="hd-me" data-me aria-label="My profile"><img src="${faceSrc(me.look)}" alt=""></button>` : '';
-    this.show(`${head('Friends', meBtn)}
-      <div class="ios-seg">
+    this.show(`${head('Friends')}
+      <label class="ios-search">${glyph('search')}<input id="frQ" type="search" inputmode="search" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="33" placeholder="Search @username" value="${esc(this.q || '')}"><button class="ios-search-x ${this.q ? '' : 'hidden'}" data-qx aria-label="Clear">${glyph('close')}</button></label>
+      <div class="ios-seg fr-tabs">
         <button class="${this.tab === 'friends' ? 'on' : ''}" data-tab="friends">${glyph('people')}Friends${D && D.friends.length ? `<i class="seg-n">${D.friends.length}</i>` : ''}</button>
         <button class="${this.tab === 'requests' ? 'on' : ''}" data-tab="requests">${glyph('inbox')}Requests${n ? `<i class="seg-n red">${n}</i>` : ''}</button>
       </div>
@@ -136,8 +135,47 @@ export class Social {
       await this.refresh(); this.renderFriends();
     }));
     act('[data-acc]', 'acc', 'accept'); act('[data-dec]', 'dec', 'decline'); act('[data-can]', 'can', 'cancel');
-    const mb = P.querySelector('[data-me]');
-    if (mb) mb.addEventListener('click', () => this.openProfile(me.id));
+    const q = P.querySelector('#frQ');
+    q.addEventListener('input', () => this.search(q.value));
+    P.querySelector('[data-qx]').addEventListener('click', (e) => { e.preventDefault(); q.value = ''; this.search(''); q.focus(); });
+    if (this.q) this.renderFound();
+  }
+
+  // Player search by Telegram @username: only the list below the search bar
+  // changes, so the field keeps focus while typing.
+  search(v) {
+    this.q = v.trim().replace(/^@/, '');
+    clearTimeout(this.qTimer);
+    const P = this.panel;
+    P.querySelector('[data-qx]').classList.toggle('hidden', !this.q);
+    if (!this.q) { this.found = null; this.renderFriends(); return; }
+    this.found = null;
+    this.renderFound();
+    this.qTimer = setTimeout(async () => {
+      const asked = this.q;
+      let r = { players: [] };
+      try { r = await call('players_search', { q: asked }); } catch { /* offline */ }
+      if (asked !== this.q || this.view !== 'friends') return;
+      this.found = r.players;
+      this.renderFound();
+    }, 280);
+  }
+
+  renderFound() {
+    const P = this.panel;
+    const list = P.querySelector('.fr-list2');
+    if (!list) return;
+    P.querySelector('.fr-tabs').style.display = 'none';
+    const F = this.found;
+    if (this.q.length < 2) list.innerHTML = this.empty('search', 'Type at least 2 letters', '');
+    else if (!F) list.innerHTML = `<div class="ios-loading">${spinner()}</div>`;
+    else if (!F.length) list.innerHTML = this.empty('search', 'No players found', 'Search finds players by their Telegram @username once they have opened the club.');
+    else {
+      list.innerHTML = `<div class="ios-group">${F.map((f) => `<div class="ios-row fr-row2" data-p="${f.id}">
+        <span class="mb-face"><img src="${faceSrc(f.look)}" alt="">${f.online ? '<i class="on-dot"></i>' : ''}</span>
+        <span class="ios-row-txt"><b>${esc(f.name)}</b><small>@${esc(f.username)}</small></span>${glyph('chevron', 'row-chev')}</div>`).join('')}</div>`;
+      list.querySelectorAll('.fr-row2').forEach((r) => r.addEventListener('click', () => this.openProfile(Number(r.dataset.p))));
+    }
   }
 
   empty(ic, title, text) {

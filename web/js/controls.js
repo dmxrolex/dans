@@ -8,6 +8,7 @@
 // controls.enabled toggles everything (off while watching the show).
 
 const DEAD = 0.12;
+const BLOCK = 'button, a, input, textarea, select, label, [role="dialog"], [role="switch"], .ios-modal, #chatSheet, .tip-pop, #enter, .sheet, .who';
 
 export class Controls {
   constructor(surface) {
@@ -29,7 +30,10 @@ export class Controls {
     this.hint.innerHTML = '<div class="joy-knob"></div>';
     document.body.append(this.hint);
 
-    surface.addEventListener('pointerdown', (e) => { this.tap0 = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() }; this.down(e); });
+    surface.addEventListener('pointerdown', (e) => { this.tap0 = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() }; });
+    // The stick can start anywhere on screen that isn't a button, a field or an
+    // open panel (chat lines and HUD containers don't block it).
+    window.addEventListener('pointerdown', (e) => { if (this.free(e.target)) this.down(e); }, true);
     // a quick touch/click that didn't move = a tap (opens a dancer's profile)
     window.addEventListener('pointerup', (e) => {
       const t = this.tap0;
@@ -50,6 +54,11 @@ export class Controls {
     });
     window.addEventListener('keyup', (e) => this.keys.delete(e.key.toLowerCase()));
     window.addEventListener('blur', () => this.keys.clear());
+  }
+
+  free(t) {
+    if (t === this.surface) return true;
+    return !(t && t.closest && t.closest(BLOCK));
   }
 
   typing(e) {
