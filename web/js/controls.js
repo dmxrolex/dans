@@ -13,6 +13,20 @@
 // controls.enabled toggles everything (off while watching the show).
 
 const DEAD = 0.12;
+// Physical key, whatever the keyboard layout (on a Russian layout W types "ц"):
+// KeyW -> 'w', ArrowUp -> 'arrowup', Digit1 -> '1', Space -> ' ', ShiftLeft -> 'shift'.
+export function keyOf(e) {
+  const c = e.code || '';
+  if (c.startsWith('Key')) return c.slice(3).toLowerCase();
+  if (c.startsWith('Digit')) return c.slice(5);
+  if (c.startsWith('Numpad') && /\d$/.test(c)) return c.slice(-1);
+  if (c.startsWith('Arrow')) return c.toLowerCase();
+  if (c === 'Space') return ' ';
+  if (c.startsWith('Shift')) return 'shift';
+  if (c === 'Enter' || c === 'NumpadEnter') return 'enter';
+  if (c === 'Escape') return 'escape';
+  return (e.key || '').toLowerCase();
+}
 const BLOCK = 'button, a, input, textarea, select, label, [role="dialog"], [role="switch"], .ios-modal, #chatSheet, .tip-pop, #enter, .sheet, .who';
 
 export class Controls {
@@ -69,13 +83,13 @@ export class Controls {
     window.addEventListener('pointercancel', (e) => this.up(e));
     window.addEventListener('keydown', (e) => {
       if (!this.enabled || this.typing(e)) return;
-      const k = e.key.toLowerCase();
+      const k = keyOf(e);
       if (['w', 'a', 's', 'd', 'q', 'e', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
         this.keys.add(k);
         e.preventDefault();
       }
     });
-    window.addEventListener('keyup', (e) => this.keys.delete(e.key.toLowerCase()));
+    window.addEventListener('keyup', (e) => this.keys.delete(keyOf(e)));
     window.addEventListener('blur', () => this.keys.clear());
   }
 

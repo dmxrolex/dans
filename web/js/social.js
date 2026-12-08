@@ -179,7 +179,7 @@ export class Social {
   }
 
   empty(ic, title, text) {
-    return `<div class="ios-empty2"><span class="em-ic">${glyph(ic)}</span><b>${title}${text ? tip(text) : ''}</b></div>`;
+    return `<div class="ios-empty2"><span class="em-ic">${glyph(ic)}</span><b>${title}</b>${text ? `<small>${text}</small>` : ''}</div>`;
   }
 
   // ---------------------------------------------------------------- profile card

@@ -101,7 +101,7 @@ export class Circles {
       ${mine}
       <button class="cc-new" data-create><span class="cc-new-ic">${glyph('plus')}</span><span class="ios-row-txt"><b>Create a Circle</b><small>For your Telegram channel</small></span>${glyph('chevron', 'ios-chev')}</button>
       <div class="ios-sec">Popular</div>
-      ${top.length ? `<div class="cc-tiles">${top.map(tile).join('')}</div>` : `<div class="ios-empty2"><span class="em-ic">${glyph('circle')}</span><b>No Circles yet</b></div>`}
+      ${top.length ? `<div class="cc-tiles">${top.map(tile).join('')}</div>` : `<div class="ios-empty2"><span class="em-ic">${glyph('circle')}</span><b>No Circles yet</b><small>Be the first: make one for your Telegram channel.</small></div>`}
       <div class="ios-sec">More</div>
       <div class="ios-group"><button class="ios-row" data-rooms><span class="ios-row-ic">${glyph('door')}</span><span class="ios-row-txt"><b>Rooms</b><small>Creator rooms and plane contests</small></span>${glyph('chevron', 'ios-chev')}</button></div>`);
     const P = this.panel;

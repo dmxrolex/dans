@@ -8,6 +8,8 @@
 //   I                 wardrobe      C      circles               P  friends
 //   V                 camera        M      sound                 H  show / hide this help
 
+import { keyOf } from './controls.js';
+
 const $ = (id) => document.getElementById(id);
 
 const KEYS = [
@@ -76,7 +78,8 @@ export function installPcKeys(h = {}) {
   window.addEventListener('keydown', (e) => {
     if (typing(e) || e.ctrlKey || e.metaKey || e.altKey) return;
     if (!entered()) return;
-    const k = e.key;
+    const kk = keyOf(e); // layout-independent
+    const k = kk === ' ' ? ' ' : kk === 'shift' ? 'Shift' : kk === 'enter' ? 'Enter' : kk;
     if (k === ' ') { e.preventDefault(); if (h.jumpHold) h.jumpHold(true); return; }
     if (k === 'Shift') {
       if (!e.repeat && !planeDown) planeDown = ptr('pointerdown');
@@ -104,8 +107,8 @@ export function installPcKeys(h = {}) {
     if (done) e.preventDefault();
   });
   window.addEventListener('keyup', (e) => {
-    if (e.key === ' ' && h.jumpHold) h.jumpHold(false);
-    if (e.key === 'Shift' && planeDown) { planeDown = false; ptr('pointerup'); e.preventDefault(); }
+    if (keyOf(e) === ' ' && h.jumpHold) h.jumpHold(false);
+    if (keyOf(e) === 'shift' && planeDown) { planeDown = false; ptr('pointerup'); e.preventDefault(); }
   });
   window.addEventListener('blur', () => { if (h.jumpHold) h.jumpHold(false); if (planeDown) { planeDown = false; ptr('pointerup'); } });
 }

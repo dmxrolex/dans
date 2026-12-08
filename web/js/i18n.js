@@ -61,7 +61,7 @@ const RU = {
   'Your Stars and Coins: open the shop': 'Твои Звёзды и Монеты: открыть магазин',
   'Throw a paper plane: hold to charge, let go to throw': 'Бумажный самолётик: удерживай, чтобы зарядить, отпусти, чтобы бросить',
   'Join show': 'В шоу',
-  'Walk': 'Ходьба', 'Look sensitivity': 'Чувствительность', 'Graphics': 'Графика', 'Low': 'Низкая', 'Medium': 'Средняя', 'High': 'Высокая', 'Mouse / Q E': 'Мышь / Q E', 'Right drag': 'Правая кнопка', 'See your character': 'Осмотреть персонажа', 'Jump': 'Прыжок', 'Jump (hold)': 'Прыжок (удерживать)', 'Look around': 'Осмотреться', 'Paper plane (hold)': 'Самолётик (удерживать)',
+  'Walk': 'Ходьба', 'Be the first: make one for your Telegram channel.': 'Будь первым: создай круг для своего Telegram-канала.', 'Tap any dancer in the club, or a name in the chat, to see their profile and add them.': 'Нажми на любого танцора в клубе или на имя в чате, чтобы открыть профиль и добавить в друзья.', 'Look sensitivity': 'Чувствительность', 'Graphics': 'Графика', 'Low': 'Низкая', 'Medium': 'Средняя', 'High': 'Высокая', 'Mouse / Q E': 'Мышь / Q E', 'Right drag': 'Правая кнопка', 'See your character': 'Осмотреть персонажа', 'Jump': 'Прыжок', 'Jump (hold)': 'Прыжок (удерживать)', 'Look around': 'Осмотреться', 'Paper plane (hold)': 'Самолётик (удерживать)',
   'Join · exit · sit': 'В шоу · выйти · сесть', 'Dance moves': 'Движения',
   'Shop · wardrobe · circles · friends': 'Магазин · гардероб · круги · друзья', 'Camera · sound': 'Камера · звук',
   'Show / hide keys': 'Показать / скрыть клавиши',
