@@ -307,15 +307,27 @@ export const PIXEL_CHARS = [
     },
   },
   {
-    id: 'pandy', name: 'Pandy', kind: 'Panda',
-    variants: [['#1b1b25', '#ff4f8b'], ['#3a2318', '#2fe0c0'], ['#2b2160', '#ffe14d'], ['#16303a', '#ff8a2a']],
-    build: ([dark, hoodie]) => {
-      const white = '#fbfaf6';
+    id: 'kage', name: 'Kage', kind: 'Ninja',
+    variants: [['#1d1d2e', '#ff3d4f'], ['#2b1d40', '#36f0ff'], ['#f4f1fb', '#ff4f8b'], ['#16303a', '#ffe14d']],
+    build: ([gi, band]) => {
+      const skin = '#ffe0cf';
       return [
-        ...limbs({ sleeve: dark, skin: dark, pants: dark, leg: 0.06, arm: 0.05, hand: 0.055, shoe: dark }),
-        ...torso(white, 0.15), sph('chest', [0, -0.02, 0.06], [0.14, 0.09, 0.1], hoodie),
-        ...head(white, 0.22), ...both((sd, s) => [sph('head', [s * 0.15, 0.37, 0], [0.07, 0.07, 0.05], dark), sph('head', [s * 0.085, 0.17, 0.15], [0.06, 0.07, 0.05], dark), sph('head', [s * 0.085, 0.18, 0.19], 0.022, '#ffffff', 'e'), sph('head', [s * 0.08, 0.185, 0.205], 0.012, '#1b1230')]),
-        sph('head', [0, 0.11, 0.2], [0.03, 0.022, 0.02], dark, 'g'), ...mouth(0.07, 0.2, '#6b1d3a', 0.02), ...blush(0.1, 0.15, 0.15),
+        ...limbs({ sleeve: gi, skin, pants: gi, leg: 0.05, shoe: '#14121a', sock: '#2a2a3a', glove: '#2a2a3a', cuff: band }),
+        ...torso(gi, 0.13, 'g'),
+        cap('upperChest', [-0.1, 0.07, 0.1], 'hips', [0.1, -0.02, 0.12], 0.025, 0.025, '#2a2a3a'),
+        cap('hips', [-0.14, 0.04, 0], null, [0.14, 0.04, 0], 0.038, 0.038, band), sph('hips', [0.1, 0.0, 0.12], [0.035, 0.05, 0.02], band),
+        // katana on the back, glowing hilt over the shoulder
+        cap('upperChest', [-0.12, 0.12, -0.15], 'hips', [0.16, -0.2, -0.17], 0.022, 0.018, '#2a2030', 'g'),
+        cap('upperChest', [-0.12, 0.12, -0.15], null, [-0.2, 0.25, -0.13], 0.02, 0.02, band, 'e'),
+        sph('upperChest', [-0.12, 0.12, -0.15], [0.04, 0.012, 0.04], '#c9c9d6', 'g'),
+        ...head(gi, 0.21),
+        box('head', [0, 0.18, 0.13], [0.17, 0.045, 0.08], 0.5, skin),
+        ...both((sd, s) => [sph('head', [s * 0.07, 0.18, 0.212], [0.034, 0.024, 0.012], '#1b1230'), sph('head', [s * 0.07 + 0.012, 0.19, 0.224], 0.009, '#ffffff', 'e')]),
+        ...both((sd, s) => [box('head', [s * 0.075, 0.212, 0.212], [0.042, 0.008, 0.01], 0.3, '#1b1230')]),
+        cap('head', [-0.215, 0.28, 0], null, [0.215, 0.28, 0], 0.032, 0.032, band),
+        box('head', [0, 0.285, 0.2], [0.07, 0.03, 0.012], 0.4, '#d8d8e4', 'g'),
+        cap('head', [0.04, 0.27, -0.2], null, [0.19, 0.12, -0.4], 0.028, 0.012, band),
+        cap('head', [-0.02, 0.27, -0.2], null, [0.07, 0.06, -0.38], 0.026, 0.012, band),
       ];
     },
   },
@@ -385,32 +397,64 @@ export const PIXEL_CHARS = [
     ],
   },
   {
-    id: 'dino', name: 'Dino', kind: 'Little dino',
-    variants: [['#5fd068', '#ffe14d'], ['#7d5cff', '#36f0ff'], ['#ff6b6b', '#ffd25a'], ['#36c1ff', '#ff4f8b']],
-    build: ([skin, spikes]) => {
-      const belly = '#fff1c4';
+    id: 'rumble', name: 'Rumble', kind: 'Kaiju',
+    variants: [['#3d4a3f', '#36f0ff'], ['#4a2f5c', '#ff4fd8'], ['#5a3a2a', '#ffb02e'], ['#2a3a5c', '#7dff8a']],
+    build: ([hide, glow]) => {
+      const belly = '#b8aa86', claw = '#f4f1e6';
+      const plate = (b, y, z, h = 0.07) => sph(b, [0, y, z], [0.022, h, 0.05], glow, 'e');
       return [
-        ...limbs({ sleeve: skin, skin, pants: skin, leg: 0.065, arm: 0.045, hand: 0.05, shoe: skin }),
-        ...torso(skin, 0.15), sph('chest', [0, -0.04, 0.09], [0.11, 0.15, 0.08], belly),
-        ...head(skin, 0.21), sph('head', [0, 0.12, 0.12], [0.17, 0.11, 0.13], skin), sph('head', [0, 0.07, 0.17], [0.13, 0.03, 0.09], belly),
-        ...dotEyes(0.23, 0.09, 0.185), ...both((sd, s) => [sph('head', [s * 0.04, 0.16, 0.24], 0.01, '#1b1230')]),
-        ...[[0.42, -0.02], [0.36, -0.15], [0.24, -0.22]].map(([y, z]) => sph('head', [0, y, z], [0.03, 0.06, 0.05], spikes)),
-        ...[[0.06, -0.15], [-0.06, -0.15], [-0.15, -0.14]].map(([y, z]) => sph('chest', [0, y, z], [0.03, 0.05, 0.05], spikes)),
-        cap('hips', [0, 0.0, -0.12], 'hips', [0, -0.18, -0.45], 0.11, 0.03, skin), sph('hips', [0, 0.0, -0.25], [0.03, 0.05, 0.05], spikes),
+        ...limbs({ sleeve: hide, skin: hide, pants: hide, leg: 0.078, arm: 0.055, hand: 0.06, shoe: hide }),
+        ...both((sd, s) => [sph(sd + 'Hand', [s * 0.07, -0.02, 0.02], 0.018, claw), sph(sd + 'Hand', [s * 0.07, -0.02, -0.02], 0.018, claw),
+          sph(sd + 'Foot', [s * 0.03, -0.01, 0.12], 0.02, claw), sph(sd + 'Foot', [-s * 0.02, -0.01, 0.125], 0.02, claw)]),
+        ...torso(hide, 0.17, 'g'), sph('chest', [0, -0.04, 0.1], [0.12, 0.17, 0.07], belly),
+        ...[0.05, -0.02, -0.09].map((y) => cap('chest', [-0.08, y, 0.155], null, [0.08, y, 0.155], 0.008, 0.008, '#8a7c5c')),
+        // heavy tail with glowing back plates
+        cap('hips', [0, -0.02, -0.12], 'hips', [0, -0.24, -0.55], 0.14, 0.035, hide, 'g'),
+        plate('hips', -0.0, -0.22, 0.06), plate('hips', -0.08, -0.34, 0.05), plate('hips', -0.15, -0.45, 0.04),
+        plate('chest', 0.08, -0.16), plate('chest', -0.02, -0.18, 0.08), plate('upperChest', 0.06, -0.14, 0.08),
+        cap('neck', [0, -0.03, 0], 'head', [0, 0.04, 0], 0.11, 0.1, hide),
+        // lizard head: long snout, open toothy jaw, angry glowing eyes under a heavy brow
+        sph('head', [0, 0.17, 0.0], [0.2, 0.17, 0.2], hide, 'g'),
+        sph('head', [0, 0.13, 0.17], [0.15, 0.09, 0.15], hide, 'g'),
+        sph('head', [0, 0.04, 0.14], [0.13, 0.045, 0.13], '#2a2030'),
+        sph('head', [0, 0.01, 0.13], [0.12, 0.04, 0.13], hide),
+        ...[-0.08, -0.04, 0, 0.04, 0.08].map((x) => box('head', [x, 0.065, 0.255 - Math.abs(x) * 0.5], [0.012, 0.022, 0.01], 0.3, claw)),
+        ...both((sd, s) => [
+          sph('head', [s * 0.1, 0.215, 0.165], [0.05, 0.03, 0.025], '#14121a'), sph('head', [s * 0.1, 0.215, 0.18], [0.035, 0.02, 0.02], glow, 'e'),
+          cap('head', [s * 0.15, 0.265, 0.15], null, [s * 0.04, 0.24, 0.2], 0.025, 0.02, hide, 'g'),
+          sph('head', [s * 0.035, 0.17, 0.3], 0.011, '#14121a'),
+        ]),
+        plate('head', 0.35, -0.05, 0.06), plate('head', 0.3, -0.16, 0.07), plate('head', 0.2, -0.21, 0.06),
       ];
     },
   },
   {
-    id: 'bruno', name: 'Bruno', kind: 'Bear',
-    variants: [['#9a6b4b', '#ff3d6e'], ['#f4f1ea', '#7d5cff'], ['#4a3a30', '#ffe14d'], ['#e0a36a', '#2fe0a0']],
-    build: ([fur, hoodie]) => [
-      ...limbs({ sleeve: hoodie, skin: fur, pants: '#2b2d3a', leg: 0.06, arm: 0.05, hand: 0.055, shoe: '#f4f4fb', cuff: '#f4f4fb' }),
-      ...torso(hoodie, 0.16), sph('upperChest', [0, -0.03, 0.12], [0.11, 0.04, 0.03], '#ffd25a', 'g'),
-      ...head(fur, 0.23), ...both((sd, s) => [sph('head', [s * 0.16, 0.37, 0], [0.07, 0.07, 0.05], fur), sph('head', [s * 0.16, 0.37, 0.035], [0.035, 0.035, 0.02], '#f3c9a3')]),
-      sph('head', [0, 0.1, 0.15], [0.1, 0.07, 0.08], '#f3d9bd'), sph('head', [0, 0.13, 0.225], [0.035, 0.022, 0.02], '#1b1230', 'g'),
-      box('head', [0, 0.21, 0.18], [0.16, 0.03, 0.03], 0.5, '#14121a', 'g'), ...both((sd, s) => [box('head', [s * 0.08, 0.19, 0.2], [0.06, 0.04, 0.02], 0.5, '#14121a', 'g')]),
-      sph('head', [-0.09, 0.2, 0.22], [0.02, 0.01, 0.01], '#36f0ff', 'e'),
-    ],
+    id: 'midnight', name: 'Midnight', kind: 'Caped hero',
+    variants: [['#1d2550', '#3a1060', '#ffe14d'], ['#2a2a35', '#7a0f2a', '#36f0ff'], ['#3a1d5c', '#16151f', '#ff8a2a'], ['#0f3a3a', '#1b1b25', '#7dff8a']],
+    build: ([suit, capeC, accent]) => {
+      const skin = '#ffe0cf';
+      return [
+        // the cape: hangs from the shoulders down past the knees, with a tall collar
+        cap('upperChest', [0, 0.0, -0.17], 'hips', [0, -0.3, -0.26], 0.14, 0.2, capeC, 'g'),
+        ...both((sd, s) => [sph('upperChest', [s * 0.13, 0.09, -0.07], [0.05, 0.09, 0.05], capeC)]),
+        ...limbs({ sleeve: suit, skin, pants: suit, leg: 0.054, arm: 0.046, shoe: '#14121a', glove: '#14121a', cuff: accent }),
+        ...torso(suit, 0.14, 'g'),
+        // glowing crescent-moon emblem and a utility belt
+        sph('chest', [0, 0.03, 0.115], [0.055, 0.055, 0.02], accent, 'e'), sph('chest', [0.028, 0.045, 0.13], [0.045, 0.045, 0.02], suit),
+        cap('hips', [-0.135, 0.04, 0], null, [0.135, 0.04, 0], 0.036, 0.036, accent, 'g'),
+        box('hips', [0, 0.04, 0.13], [0.035, 0.03, 0.01], 0.4, '#f4f1e6', 'g'),
+        ...[-0.09, 0.09].map((x) => box('hips', [x, 0.03, 0.12], [0.025, 0.035, 0.02], 0.4, '#3d4452')),
+        ...head(skin),
+        // swept hair, eye mask with white lenses, a confident smirk
+        sph('head', [0, 0.3, -0.03], [0.23, 0.15, 0.215], '#1b1230'),
+        ...[[-0.1, 0.33, 0.13], [0.02, 0.36, 0.15], [0.12, 0.32, 0.12]].map((p) => sph('head', p, [0.07, 0.05, 0.07], '#1b1230')),
+        cap('head', [0.06, 0.38, 0.14], null, [0.14, 0.43, 0.2], 0.035, 0.0, '#1b1230'),
+        sph('head', [0, 0.185, 0.13], [0.2, 0.065, 0.1], '#14121a', 'g'),
+        ...both((sd, s) => [cap('head', [s * 0.16, 0.19, 0.11], null, [s * 0.24, 0.23, 0.07], 0.03, 0.0, '#14121a'),
+          sph('head', [s * 0.08, 0.185, 0.215], [0.038, 0.02, 0.01], '#ffffff', 'e')]),
+        cap('head', [-0.03, 0.085, 0.2], null, [0.04, 0.095, 0.195], 0.011, 0.011, '#6b1d3a'),
+      ];
+    },
   },
   {
     id: 'hopper', name: 'Hopper', kind: 'DJ bunny',
