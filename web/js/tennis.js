@@ -9,6 +9,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { FLOOR } from './stage3d.js';
 import { glyph } from './glyphs.js';
+import { t as tr } from './i18n.js';
 
 const SX = FLOOR.x1 - FLOOR.x0, SY = FLOOR.z1 - FLOOR.z0;
 
@@ -226,6 +227,34 @@ export class Tennis {
   async invite(id) {
     try { await this.call('tt', { room: this.state.room, action: 'invite', to: id }); this.ui.toast('Challenge sent 🏓'); this.play('whoosh'); }
     catch (e) { this.ui.toast(e.message || 'Could not send it'); }
+  }
+
+  // "X is waiting for an opponent" banner for everyone in the room (from the chat feed)
+  banner(who) {
+    if (!this.bn) {
+      this.bn = document.createElement('div');
+      this.bn.className = 'tt-banner';
+      document.body.appendChild(this.bn);
+    }
+    this.bn.innerHTML = `<span class="tt-bn-ic">${glyph('paddle')}</span><span class="tt-bn-t"><b>${esc(who)}</b><small>${esc(this.t('wants to play table tennis'))}</small></span>
+      <button class="tt-bn-go">${esc(this.t('Play'))}</button><button class="tt-bn-x" aria-label="Close">${glyph('close')}</button>`;
+    this.bn.querySelector('.tt-bn-go').addEventListener('click', () => { this.hideBanner(); this.goPlay(); });
+    this.bn.querySelector('.tt-bn-x').addEventListener('click', () => this.hideBanner());
+    requestAnimationFrame(() => this.bn.classList.add('show'));
+    this.play('open'); this.haptic('light');
+    clearTimeout(this.bnTimer);
+    this.bnTimer = setTimeout(() => this.hideBanner(), 12000);
+  }
+  hideBanner() { if (this.bn) this.bn.classList.remove('show'); }
+  t(s) { return tr(s); }
+
+  // jump to the table and take the free end
+  goPlay() {
+    const me = this.state.me; if (!me || this.side) return;
+    if (this.onGo) this.onGo(); // leave the show / stand up first
+    const T = this.T, free = this.info && this.info.seats ? (this.info.seats.a ? 'b' : 'a') : 'b';
+    me.x = me.tx = (this.endX(free, 1.2) - FLOOR.x0) / SX; me.y = me.ty = (T.z - FLOOR.z0) / SY;
+    this.sit();
   }
 
   // is the walking player close enough to show the Play button?

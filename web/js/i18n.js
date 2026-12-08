@@ -143,6 +143,7 @@ const RU = {
   'Your Stars and Coins: open the shop': 'Твои Звёзды и Монеты: открыть магазин',
   'Throw a paper plane: hold to charge, let go to throw': 'Бумажный самолётик: удерживай, чтобы зарядить, отпусти, чтобы бросить',
   'Join show': 'В шоу',
+  'wants to play table tennis': 'хочет сыграть в настольный теннис',
   'Point!': 'Очко!',
   'Missed': 'Мимо',
   'Their point': 'Очко сопернику',

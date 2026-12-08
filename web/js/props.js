@@ -344,6 +344,7 @@ export function buildProps(v, { canvasTex, roundedBox, ROOM, FONT }) {
     pool(X, Z, 2.8, '#7cc4ff', 0.14);
     bench(X, Z + 3.1, Math.PI, 3); bench(X, Z - 3.1, 0, 3);
     plant(-31.2, 40.8, 1.2);
+    sign('TABLE TENNIS', '#7cc4ff', X, 3.4, Z, 5, 0, 'walk up and tap Play');
     v.tennis = { x: X, z: Z, len: L, wid: W, top: TOP };
   }
 

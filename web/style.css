@@ -1816,3 +1816,16 @@ body.tt-on #actions, body.tt-on .joy, body.tt-on .joy-hint, body.tt-on #hud .pil
 .tt-leave { position: fixed; pointer-events: auto; right: calc(var(--safe-right, 0px) + 20px); bottom: calc(var(--safe-bottom, 0px) + 20px);
   display: flex; align-items: center; gap: 6px; border: 0; border-radius: 12px; padding: 8px 12px; background: rgba(28, 28, 30, 0.82); color: #fff; font: 600 13px/1 -apple-system, system-ui, sans-serif; }
 .tt-leave .gl { width: 16px; height: 16px; }
+/* "X wants to play table tennis" banner (tennis.js banner) */
+.tt-banner { position: fixed; z-index: 30; left: 50%; top: calc(var(--safe-top, 0px) + 58px); transform: translate(-50%, -16px); opacity: 0; pointer-events: none;
+  display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 10px; border-radius: 16px; background: rgba(28, 28, 30, 0.92); color: #fff;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35); font: 500 13px/1.2 -apple-system, system-ui, sans-serif; transition: opacity 0.25s, transform 0.25s; max-width: calc(100vw - 32px); }
+.tt-banner.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+.tt-bn-ic { width: 34px; height: 34px; border-radius: 50%; background: #2c6fd1; display: grid; place-items: center; flex: none; }
+.tt-bn-ic .gl { width: 19px; height: 19px; }
+.tt-bn-t { display: flex; flex-direction: column; min-width: 0; }
+.tt-bn-t b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 170px; }
+.tt-bn-t small { color: rgba(255, 255, 255, 0.65); font-size: 12px; }
+.tt-bn-go { border: 0; border-radius: 11px; padding: 8px 14px; background: #0a84ff; color: #fff; font: 600 14px/1 -apple-system, system-ui, sans-serif; flex: none; }
+.tt-bn-x { border: 0; background: none; color: rgba(255, 255, 255, 0.55); width: 28px; height: 28px; display: grid; place-items: center; padding: 0; flex: none; }
+.tt-bn-x .gl { width: 14px; height: 14px; }

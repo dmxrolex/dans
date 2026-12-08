@@ -98,6 +98,19 @@ async function view(T, me, since) {
   };
 }
 
+// "X is waiting at the table": a line in the room chat from tg_id 0 (the client turns it
+// into a banner with a Go button). At most one per room every 45 s.
+const TT_CHAT_NAME = '🏓 Table tennis';
+async function announceWaiting(room, me, now) {
+  try {
+    const recent = await db.get(sql`SELECT id FROM chat WHERE room = ${room} AND tg_id = 0 AND name = ${TT_CHAT_NAME} AND ts > ${now - 45000} LIMIT 1`);
+    if (recent) return;
+    const p = await db.get(sql`SELECT name FROM players WHERE tg_id = ${me}`);
+    const who = (p && p.name ? String(p.name) : 'Someone').slice(0, 24);
+    await db.run(sql`INSERT INTO chat (room, tg_id, name, text, ts) VALUES (${room}, 0, ${TT_CHAT_NAME}, ${who + ' is waiting for an opponent'}, ${now})`);
+  } catch { /* the game works without it */ }
+}
+
 export default async function (input, ctx) {
   const user = ctx.initData && ctx.initData.user;
   if (!user || !user.id) throw err('Open the club from Telegram', 'NO_USER');
@@ -126,6 +139,7 @@ export default async function (input, ctx) {
 
   for (let attempt = 0; attempt < 4; attempt++) {
     const now = Date.now();
+    let announce = false;
     const T = await load(room);
     let changed = tick(T, now);
     const side = T.a === me ? 'a' : T.b === me ? 'b' : null;
@@ -137,6 +151,7 @@ export default async function (input, ctx) {
         const pick = !T[want] ? want : !T[other(want)] ? other(want) : null;
         if (!pick) throw err('Table is full, try again later', 'FULL');
         T[pick] = me; if (pick === 'a') T.aSeen = now; else T.bSeen = now;
+        if (!T[other(pick)]) announce = true; // alone at the table: tell the room
         if (T.phase !== 'play' && T.a && T.b) start(T, now);
         changed = true;
       }
@@ -162,7 +177,10 @@ export default async function (input, ctx) {
       } // otherwise: not your turn (a late duplicate); ignore
     }
 
-    if (!changed || await save(T)) return view(T, me, since);
+    if (!changed || await save(T)) {
+      if (announce) await announceWaiting(room, me, now);
+      return view(T, me, since);
+    }
   }
   throw err('Busy table, try again', 'BUSY');
 }

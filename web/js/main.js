@@ -340,6 +340,12 @@ function applySync(r) {
   for (const [cid, uid, name, text] of r.c) {
     if (cid <= state.chatSince) continue;
     state.chatSince = cid;
+    if (uid === 0 && name === '🏓 Table tennis') {
+      // someone sat down alone at the table tennis table (tt.js announce)
+      const who = String(text).replace(/ is waiting for an opponent$/, '');
+      if (!state.firstSync && !tennis.side) tennis.banner(who);
+      continue;
+    }
     const sender = state.avatars.get(uid);
     ui.addChat(name, text, uid === state.me.id ? 'me' : '', sender ? sender.look : null, uid);
     if (state.firstSync) continue; // history: show in the feed only
@@ -782,6 +788,7 @@ social.circles = circles;
 rooms.circles = circles;
 const tennis = new Tennis({ stage: scene, state, ui, clock, call, play, haptic });
 social.tennis = tennis;
+tennis.onGo = () => { if (state.mode === 'show') setMode('roam', true); if (state.me && state.me.seat) standUp(); };
 const chat = new ChatSheet({ ui, state, circles, play, haptic });
 circles.chat = chat;
 const pill = new ProfilePill(() => state.me && social.openProfile(state.me.id));
