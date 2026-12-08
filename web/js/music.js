@@ -9,7 +9,7 @@
 // playing. Everyone hears the same drop at the same moment, with no streaming
 // server needed.
 
-export const DJ_NAME = 'DJ Mika';
+export const DJ_NAME = 'DJ Neko';
 export const EPOCH = Date.UTC(2026, 11, 1);
 
 const SCALES = {

@@ -32,6 +32,9 @@ export const CHARACTERS = [
   { id: 'shino', name: 'Shino', gender: 'f', source: 'Sendagaya Shino' },
   // Mika: our own cat-girl DJ = CC0 VRoid HairSample_Female recoloured (build-characters.sh) + code-made ears/tail (catparts.js)
   { id: 'mika', name: 'Mika', gender: 'f', source: 'HairSample_Female (VRoid CC0, opengameart.org), pink hair', cat: { hair: '#ff9fce', inner: '#ffe0ef', tip: '#ffffff' } },
+  // the owner's own character (VRoid Studio + Blender, 2026-12-09), the DJ. Shipped as made
+  // (dev/tools/glb-rig-only.mjs only renames/straightens bones); has her own ears and tail
+  { id: 'neko', name: 'Neko', gender: 'f', source: "owner's own Neko Maid (VRoid Studio + Blender)", tone: 0.68 }, // tone: her ivory/white look blew out under the stage lights + bloom
 ];
 
 // Which character a look shows. look = parsed look array (8 numbers).
@@ -59,10 +62,12 @@ function gradientMap() {
   return gradient;
 }
 
-function toToon(m) {
+function toToon(m, tone = 1) {
+  // keep the material's own colour: plain-colour materials (no texture) would turn white
+  const col = (m.color ? m.color.clone() : new THREE.Color('#ffffff')).multiplyScalar(tone);
   const t = new THREE.MeshToonMaterial({
-    map: m.map, gradientMap: gradientMap(),
-    emissive: new THREE.Color(0x3a3442), emissiveMap: m.map,
+    map: m.map, color: col, gradientMap: gradientMap(),
+    emissive: (m.map ? new THREE.Color(0x3a3442) : new THREE.Color(0x3a3442).multiply(col)).multiplyScalar(tone), emissiveMap: m.map,
     transparent: m.transparent, alphaTest: m.alphaTest, side: m.side,
     depthWrite: m.depthWrite,
   });
@@ -78,7 +83,7 @@ export function loadCharacter(i) {
     const mats = new Map();
     gltf.scene.traverse((o) => {
       if (!o.isMesh) return;
-      if (!mats.has(o.material)) mats.set(o.material, toToon(o.material));
+      if (!mats.has(o.material)) mats.set(o.material, toToon(o.material, ch.tone || 1));
       o.material = mats.get(o.material);
       o.frustumCulled = false; // skinned: the bind-pose box is wrong once posed
     });
@@ -90,7 +95,7 @@ export function loadCharacter(i) {
 }
 
 // Only the 3D characters still in use: the DJ and the premium Rubi.
-export const USED_3D = [7, 5]; // Mika (the DJ) and Rubi (premium)
+export const USED_3D = [8, 5]; // Neko (the DJ) and Rubi (premium)
 export function preloadCharacters() {
   return Promise.allSettled(USED_3D.map((i) => loadCharacter(i)));
 }
