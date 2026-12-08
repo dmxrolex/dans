@@ -545,6 +545,30 @@ export const PIXEL_CHARS = [
 ];
 export const PIXEL_COUNT = PIXEL_CHARS.length;
 
+// Each character's own thing while dancing (stage3d.js applies it):
+//   fly: [height, bob] hovers up off the floor and bobs every 4 beats
+//   hop: [height, every] jumps on the beat (every N beats)
+//   fx: [glyphs, every] little symbols float up from them every N beats
+export const DANCE_FLAIR = {
+  neko: { hop: [0.08, 1], fx: [['💕', '✨'], 4] },
+  froggo: { hop: [0.26, 2], fx: [['🎸', '🎵'], 8] },
+  bolt: { fx: [['⚡'], 2] },
+  bones: { fx: [['💀', '🦴'], 4] },
+  boo: { fly: [0.3, 0.12], fx: [['👻'], 8] },
+  shroom: { fx: [['✨'], 2] },
+  kit: { hop: [0.1, 2], fx: [['🔥'], 4] },
+  kage: { hop: [0.3, 4], fx: [['💨'], 4] },
+  pengu: { fx: [['❄️'], 2] },
+  zork: { fly: [0.16, 0.07], fx: [['🛸'], 8] },
+  astro: { fly: [0.4, 0.16], fx: [['⭐', '🌟'], 4] },
+  gloop: { hop: [0.22, 1], fx: [['💧'], 4] },
+  jack: { fx: [['🦇', '🎃'], 4] },
+  rumble: { hop: [0.12, 2], fx: [['🔥'], 2] },
+  midnight: { fx: [['🌙', '✨'], 4] },
+  hopper: { hop: [0.3, 1], fx: [['🎵', '🎶'], 2] },
+  flutter: { fly: [0.65, 0.2], fx: [['🌸', '✨'], 2] },
+};
+
 // ------------------------------------------------------------------ compile + raster
 const compiled = new Map();
 function compile(ci, vi) {

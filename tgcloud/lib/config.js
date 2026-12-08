@@ -37,7 +37,7 @@ export const LOOK_SIZES = [33, 8, 6, 8, 4, 10, 8, 8];
 export const FIRST_3D_SPECIES = 8;
 export const CHARACTERS_3D = 7;
 export const FIRST_PIXEL_SPECIES = 16;
-export const PIXEL_CHARACTERS = 16;
+export const PIXEL_CHARACTERS = 17;
 
 // Number of dance moves (keep in sync with MOVES in web/js/sprites.js).
 export const MOVES = 18;

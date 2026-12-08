@@ -14,7 +14,7 @@ import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { getSheet, poseFrame, frameRect, DJ_LOOK, VIEW_ANIMS, parseLook } from './sprites.js';
 import { makeCharacter, isCharacterLoaded, preloadCharacters } from './characters.js';
 import { avatarOf } from './avatar.js';
-import { makePixelDancer, frameOf, pixelTick, PFW, PFH, PIX_TOP, PIXEL_FOOT } from './pixelchars.js';
+import { makePixelDancer, frameOf, pixelTick, PFW, PFH, PIX_TOP, PIXEL_FOOT, PIXEL_CHARS, DANCE_FLAIR } from './pixelchars.js';
 import { DJ_NAME } from './music.js';
 import { makePost } from './bloom.js';
 import { Venue } from './venue.js';
@@ -668,6 +668,51 @@ export class Stage3D {
     this.aspect = w / h;
   }
 
+  // A pixel character's own dance thing (DANCE_FLAIR): fly, hop on the beat, and little
+  // symbols floating up every few beats. Only while dancing in the show; returns the lift (m).
+  danceFlair(v, a, tl, dt) {
+    const ch = PIXEL_CHARS[v.av.ci], F = ch && DANCE_FLAIR[ch.id];
+    const dancing = a.show !== false && !a.walking;
+    v.flyK = clamp((v.flyK || 0) + (dancing ? dt * 0.8 : -dt * 2.5), 0, 1);
+    if (!F) return 0;
+    let lift = 0;
+    const k = v.flyK * v.flyK * (3 - 2 * v.flyK);
+    if (F.fly) lift += k * (F.fly[0] + F.fly[1] * Math.sin(tl.beatF * Math.PI / 2 + a.id));
+    if (F.hop && dancing) lift += F.hop[0] * Math.abs(Math.sin(tl.beatF * Math.PI / F.hop[1])) * (0.6 + 0.4 * tl.energy);
+    if (F.fx && dancing) {
+      const beat = Math.floor(tl.beatF), every = F.fx[1];
+      if (beat !== v.fxBeat) {
+        if (v.fxBeat !== undefined && (beat + (a.id % every)) % every === 0 && this.particles.length < 90) {
+          const g = F.fx[0][(beat / every | 0) % F.fx[0].length];
+          this.floatGlyph(v, g, lift);
+        }
+        v.fxBeat = beat;
+      }
+    }
+    return lift;
+  }
+
+  glyphTex(g) {
+    this.emoteTex = this.emoteTex || new Map();
+    let tex = this.emoteTex.get(g);
+    if (!tex) {
+      const c = document.createElement('canvas'); c.width = c.height = 96;
+      const x = c.getContext('2d'); x.font = '76px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.fillText(g, 48, 54);
+      tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+      this.emoteTex.set(g, tex);
+    }
+    return tex;
+  }
+
+  floatGlyph(v, g, lift) {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glyphTex(g), transparent: true, depthWrite: false }));
+    sp.renderOrder = 12;
+    sp.position.set((Math.random() - 0.5) * 0.7, 1.1 + lift + Math.random() * 0.5, 0.2);
+    v.group.add(sp);
+    this.particles.push({ m: sp, emote: true, small: true, group: v.group, vx: (Math.random() - 0.5) * 0.5, vy: 0.9 + Math.random() * 0.6, vz: 0, life: 1.4 + Math.random() * 0.5, t0: 0 });
+  }
+
   // Emote: emojis burst up from a dancer for a couple of seconds (everyone sees it).
   emote(id, kind, dir) {
     const v = this.views.get(id);
@@ -881,6 +926,7 @@ export class Stage3D {
       const v = this.viewFor(a);
       const [wx, wz] = floorToWorld(a.x + (a.ox || 0), a.y + (a.oy || 0));
       // walking around: idle when standing, run when moving; dancing only in the show
+      let lift = 0;
       let pf = poseFrame(a.show === false ? 0 : a.move, tl.beatF + (a.id % 3) * 0.0, e, a.walking, a.walkPhase);
       const scale = clamp(a.alpha, 0.01, 1);
       if (!v.isGift && !v.char && isCharacterLoaded(v.charIndex)) {
@@ -945,6 +991,7 @@ export class Stage3D {
         tex.repeat.x = flip ? -1 : 1; tex.offset.x = flip ? 1 : 0;
         v.sprite.scale.set(PFW * PIX * scale, PFH * PIX * scale, 1);
         pf = { dy: -(PFH - PIXEL_FOOT) * PIX * scale };
+        lift = this.danceFlair(v, a, tl, dt);
       }
       v.group.position.set(wx, 0, wz);
       faceCam(v.sprite);
@@ -956,8 +1003,8 @@ export class Stage3D {
         v.sprite.scale.y *= st;
       } else st = 1;
       v.group.visible = blockZ === null || S.spotlight.avatar.id === a.id || !(wz > blockZ + 0.15 && Math.abs(wx - blockX) < 1.7);
-      v.sprite.position.y = v.pix && !v.char ? pf.dy * st : pf.dy * CHAR_H * st;
-      const top = v.char ? (v.char.height * v.char.root.scale.y + 0.12) : v.pix ? (PIX_TOP + 4) * PIX * scale * st : (CHAR_H * scale + pf.dy * CHAR_H) * st;
+      v.sprite.position.y = (v.pix && !v.char ? pf.dy * st : pf.dy * CHAR_H * st) + lift;
+      const top = (v.char ? (v.char.height * v.char.root.scale.y + 0.12) : v.pix ? (PIX_TOP + 4) * PIX * scale * st : (CHAR_H * scale + pf.dy * CHAR_H) * st) + lift;
       v.label.position.y = top + 0.04;
       // names never grow huge near the camera (they covered the dancers in close shots)
       const lk = clamp(cam.position.distanceTo(v.group.position) / 12, 0.4, 1) * 0.62;
@@ -977,7 +1024,7 @@ export class Stage3D {
         v.bubble.position.y = spot && !v.isGift && !v.char ? top - 0.55 : top + 0.72;
       }
       if (v.group.visible && nSh < this.shadows.instanceMatrix.count) {
-        const ss = 1 - Math.min(0.5, pf.dy);
+        const ss = (1 - Math.min(0.5, pf.dy)) * (1 - Math.min(0.45, lift * 0.6));
         shM.makeScale(ss, 1, ss).setPosition(wx, 0.07, wz);
         this.shadows.setMatrixAt(nSh++, shM);
       }
@@ -1000,7 +1047,7 @@ export class Stage3D {
       if (p.emote) {
         p.t0 += dt;
         const k = Math.min(1, p.t0 * 3);
-        p.m.scale.setScalar(0.55 * k * (1 + 0.15 * Math.sin(p.t0 * 12)));
+        p.m.scale.setScalar((p.small ? 0.38 : 0.55) * k * (1 + 0.15 * Math.sin(p.t0 * 12)));
         p.m.material.opacity = Math.min(1, p.life * 1.5);
         p.vx *= 0.98;
       }
