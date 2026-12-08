@@ -43,7 +43,8 @@ const DJ_HALF = new Set([18, 20, 22, 23]);
 // Walking around: a Brawl Stars-style camera, high and a little behind me,
 // looking down at `pitch` radians, fixed (no turning). Distance scales with zoom.
 // Everything above `cut` metres is cut away so the room reads like a dollhouse.
-const TOPDOWN = { pitch: 0.9, fov: 38, dist: 17, ahead: 1.2, cut: 7 };
+// Walking camera: low behind the character (owner 2026-12-09: the old 52° view was too high).
+const TOPDOWN = { pitch: 0.42, fov: 44, dist: 10.5, ahead: 2.2, lookY: 1.5, cut: 11, wallZ: 21.2 };
 
 // Characters are upright cards that turn to face the camera (not camera-facing
 // sprites), so with a steep camera they still stand in front of what is behind
@@ -55,6 +56,7 @@ function card(map, opts = {}) {
   return m;
 }
 const EQ_COLS = 22, EQ_ROWS = 15;
+const CONFETTI_MAX = 480;
 
 export function floorToWorld(fx, fy) {
   return [lerp(FLOOR.x0, FLOOR.x1, fx), lerp(FLOOR.z0, FLOOR.z1, fy)];
@@ -127,6 +129,14 @@ export class Stage3D {
     this.camRight = new THREE.Vector3(1, 0, 0);
 
     this.build();
+    // the low walking camera sees the floor and walls at a grazing angle: sharp textures there
+    const aniso = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
+    this.scene.traverse((o) => {
+      for (const m of [].concat(o.material || [])) for (const k of ['map', 'emissiveMap', 'normalMap', 'roughnessMap']) {
+        const tx = m[k];
+        if (tx && tx.generateMipmaps !== false && tx.minFilter !== THREE.NearestFilter && tx.minFilter !== THREE.LinearFilter) { tx.anisotropy = aniso; tx.needsUpdate = true; }
+      }
+    });
     this.mergeStatic();
     this.resize();
     preloadCharacters();
@@ -186,6 +196,16 @@ export class Stage3D {
     this.mergedInfo = { before, after };
   }
 
+  setHQ(on) {
+    this.hq = !!on;
+    const pr = on ? Math.min(window.devicePixelRatio || 1, 2) : 1;
+    this.renderer.setPixelRatio(pr); if (this.perf) this.perf.pr = pr;
+    this.resize();
+  }
+
+  // Adaptive quality: when frames stay slow, first drop the post effect's cost,
+  // then the render resolution, but never below 1x (blurry is what makes it look
+  // cheap). When there is headroom again, resolution comes back.
   adaptQuality(dt) {
     const P = this.perf;
     if (!P || dt > 0.25 || document.hidden) return;
@@ -193,13 +213,17 @@ export class Stage3D {
     if (P.t < 3) return;
     const avg = P.acc / P.n;
     P.acc = 0; P.n = 0; P.t = 0;
-    if (avg < 0.024) return; // ~40+ fps is fine
-    const r = this.renderer;
-    if (P.pr > 0.8) {
-      P.pr = Math.max(0.75, P.pr - 0.25);
-      r.setPixelRatio(P.pr);
-      this.resize();
-    } else if (this.post.enabled) this.post.enabled = false;
+    const r = this.renderer, max = this.hq === false ? 1 : Math.min(window.devicePixelRatio || 1, 2);
+    if (avg > 0.03) {
+      if (P.pr > 1.5) P.pr = 1.5;
+      else if (this.post.enabled && !P.postOff) { this.post.enabled = false; P.postOff = true; return; }
+      else if (P.pr > 1) P.pr = Math.max(1, P.pr - 0.25);
+      else return;
+      r.setPixelRatio(P.pr); this.resize();
+    } else if (avg < 0.0175 && P.pr < max) {
+      P.pr = Math.min(max, P.pr + 0.25);
+      r.setPixelRatio(P.pr); this.resize();
+    }
   }
 
   // ------------------------------------------------------------ build
@@ -379,16 +403,28 @@ export class Stage3D {
     this.shadowGeo = new THREE.CircleGeometry(0.42, 16);
     this.shadowGeo.rotateX(-Math.PI / 2);
     this.shadowMat = new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.28, depthWrite: false });
+    // all crowd shadows in one instanced draw call
+    this.shadows = new THREE.InstancedMesh(this.shadowGeo, this.shadowMat, 160);
+    this.shadows.count = 0; this.shadows.frustumCulled = false;
+    S.add(this.shadows);
 
     // Confetti
+    // one instanced mesh (one draw call) instead of one mesh + material per piece
     this.confettiGeo = new THREE.PlaneGeometry(0.12, 0.07);
+    this.confetti = new THREE.InstancedMesh(this.confettiGeo, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, fog: false }), CONFETTI_MAX);
+    this.confetti.count = 0; this.confetti.frustumCulled = false;
+    this.confetti.setColorAt(0, new THREE.Color('#ffffff'));
+    this.conf = [];
+    this.confDummy = new THREE.Object3D();
+    S.add(this.confetti);
   }
 
   hiddenFromAbove() {
     if (!this.aboveList) {
       this.aboveList = [
-        ...this.lasers, ...this.beams.map((b) => b.group), ...this.sharp.map((b) => b.group),
-        ...this.disco.rays.map((r) => r.mesh), this.glow, ...this.venue.onFrontWall,
+        // the walking camera is low behind you now (2026-12-09), so the light show stays on;
+        // only the bar shelves on the entrance wall, which it backs up against, go
+        ...this.venue.onFrontWall,
       ];
     }
     return this.aboveList;
@@ -508,9 +544,7 @@ export class Stage3D {
     if (!v) {
       v = { look: null, name: null, bubbleText: null };
       v.group = new THREE.Group();
-      v.shadow = new THREE.Mesh(this.shadowGeo, this.shadowMat);
-      v.shadow.position.y = 0.07;
-      v.group.add(v.shadow);
+      v.shadow = { s: 1 };
       this.scene.add(v.group);
       this.views.set(a.id, v);
     }
@@ -650,12 +684,32 @@ export class Stage3D {
 
   burst(n = 160) {
     for (let i = 0; i < n; i++) {
-      const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color().setHSL(Math.random(), 1, 0.6), side: THREE.DoubleSide, fog: false });
-      const m = new THREE.Mesh(this.confettiGeo, mat);
-      m.position.set((Math.random() - 0.5) * 14, 9 + Math.random() * 5, Math.random() * 9 - 1);
-      this.scene.add(m);
-      this.particles.push({ m, vx: (Math.random() - 0.5) * 1.5, vy: -1.5 - Math.random() * 2, vz: (Math.random() - 0.5), rx: Math.random() * 8, ry: Math.random() * 8, life: 6 });
+      if (this.conf.length >= CONFETTI_MAX) this.conf.shift();
+      this.conf.push({
+        x: (Math.random() - 0.5) * 14, y: 9 + Math.random() * 5, z: Math.random() * 9 - 1,
+        vx: (Math.random() - 0.5) * 1.5, vy: -1.5 - Math.random() * 2, vz: Math.random() - 0.5,
+        ax: 0, ay: 0, rx: Math.random() * 8, ry: Math.random() * 8, life: 6,
+        c: new THREE.Color().setHSL(Math.random(), 1, 0.6),
+      });
     }
+  }
+
+  updateConfetti(dt) {
+    const d = this.confDummy, list = this.conf;
+    let w = 0;
+    for (let i = 0; i < list.length; i++) {
+      const p = list[i];
+      p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+      p.ax += p.rx * dt; p.ay += p.ry * dt;
+      if (p.life <= 0 || p.y < 0) continue;
+      list[w] = p;
+      d.position.set(p.x, p.y, p.z); d.rotation.set(p.ax, p.ay, 0); d.updateMatrix();
+      this.confetti.setMatrixAt(w, d.matrix); this.confetti.setColorAt(w, p.c);
+      w++;
+    }
+    list.length = w;
+    this.confetti.count = w;
+    if (w) { this.confetti.instanceMatrix.needsUpdate = true; this.confetti.instanceColor.needsUpdate = true; }
   }
 
   // ------------------------------------------------------------ frame
@@ -679,7 +733,7 @@ export class Stage3D {
     this.dirLight.intensity = 2.2 * (1 - 0.8 * dark);
     this.paintBackdrop(hue, e * (1 - dark), kick, brk || dark > 0.5);
     // camera look: lights blow out harder on kicks and drops; calmer when walking around
-    const P = this.post, calm = this.topView ? 0.55 : 1;
+    const P = this.post, calm = this.topView ? 0.8 : 1;
     P.bloom = (0.6 + 0.35 * e + 0.8 * kick * e * (tl.isDrop ? 1.4 : 0.7)) * calm * (1 - 0.5 * dark);
     P.streak = (0.55 + 0.9 * e * (0.5 + 0.5 * kick)) * calm * (1 - 0.6 * dark);
     // haze flashes on the kicks (strongest on drops) and fades between them; tinted by the track
@@ -698,12 +752,25 @@ export class Stage3D {
     // Camera first: the character cards turn to face it.
     this.updateCamera(S, tl, t, dt);
     const cam = this.camera;
-    // Walking view: the camera never turns, so cards face straight ahead (turning
-    // each one to the camera skews those near the screen edges). Show: face the camera.
-    const faceCam = (o, x, z) => { o.rotation.y = this.topView ? 0 : Math.atan2(cam.position.x - x, cam.position.z - z); };
-    // Seen from above an upright card looks squashed; stretch it back (up to a point).
-    const lookDown = Math.atan2(cam.position.y - 1, Math.hypot(cam.position.x - this.camLook.x, cam.position.z - this.camLook.z));
-    const st = clamp(1 / Math.cos(clamp(lookDown, 0, 1.2)), 1, 1.75);
+    // Cards stand upright and turn to the camera's heading (parallel to the screen),
+    // not towards the camera itself: turning each one to the camera widens the cards
+    // near the screen edges. Upright cards seen from above look squashed by a different
+    // amount at each spot on screen, so each card measures its own on-screen aspect
+    // and is stretched back to its true shape (one global factor over-stretched the
+    // characters near the top of the screen and squashed those near the bottom).
+    cam.updateMatrixWorld();
+    const camYaw = Math.atan2(-this.camRight.z, this.camRight.x);
+    const faceCam = (o) => { o.rotation.y = camYaw; };
+    const pA = new THREE.Vector3(), pB = new THREE.Vector3(), pC = new THREE.Vector3(), pD = new THREE.Vector3();
+    const rx = this.camRight.x, rz = this.camRight.z, asp = this.aspect || 1;
+    const fixAt = (x, ym, z, hw) => {
+      pA.set(x - rx * hw, ym, z - rz * hw).project(cam); pB.set(x + rx * hw, ym, z + rz * hw).project(cam);
+      pC.set(x, ym - hw, z).project(cam); pD.set(x, ym + hw, z).project(cam);
+      if (pA.z > 1 || pC.z > 1) return 1;
+      const w = Math.hypot((pB.x - pA.x) * asp, pB.y - pA.y), h = Math.hypot((pD.x - pC.x) * asp, pD.y - pC.y);
+      return w > 1e-5 && h > 1e-5 ? clamp(w / h, 1, 2.2) : 1;
+    };
+    let st = 1;
 
     // DJ
     const djSet = DJ_SETS[tl.section.name] || DJ_SETS.other;
@@ -723,7 +790,7 @@ export class Stage3D {
       this.setFrame(this.dj, this.djSheet, poseFrame(tl.isDrop ? 1 : 0, tl.beatF, e, false, 0), false, 2.9);
       this.dj.scale.y *= st;
       this.dj.position.y = this.venue.djFloorY;
-      faceCam(this.dj, 0, this.venue.djZ);
+      faceCam(this.dj);
     }
     this.venue.update(tl, hue, t, dt, S.spectrum, tl.track.title);
 
@@ -731,6 +798,7 @@ export class Stage3D {
     tickGifts(S.now);
     pixelTick(10);
     const seen = new Set();
+    let nSh = 0; const shM = this.shadowM || (this.shadowM = new THREE.Matrix4());
     // During a close-up, hide anyone standing between the camera and the speaker.
     let blockX = null, blockZ = null;
     if (S.spotlight && S.spotlight.avatar && S.autoCamera) [blockX, blockZ] = floorToWorld(S.spotlight.avatar.x + (S.spotlight.avatar.ox || 0), S.spotlight.avatar.y + (S.spotlight.avatar.oy || 0));
@@ -773,7 +841,7 @@ export class Stage3D {
         if (v.gr.version !== v.gr.texVersion) { v.gr.tex.needsUpdate = true; v.gr.texVersion = v.gr.version; }
         const H = CHAR_H * 0.95 * scale;
         const sw = Math.sin(tl.beatF * Math.PI);
-        v.sprite.scale.set(H * (pf.sx || 1), H * (pf.sy || 1) * st, 1);
+        v.sprite.scale.set(H * (pf.sx || 1), H * (pf.sy || 1), 1);
         v.sprite.rotation.z = sw * (a.move === 2 || a.move === 5 ? 0.22 : 0.1) * (0.5 + e);
       } else {
         // Walking around, characters face the way they go on screen: front,
@@ -801,15 +869,25 @@ export class Stage3D {
         const tex = v.sprite.material.map;
         if (v.pix.show(v.av.ci, v.av.vi, fr)) tex.needsUpdate = true;
         tex.repeat.x = flip ? -1 : 1; tex.offset.x = flip ? 1 : 0;
-        v.sprite.scale.set(PFW * PIX * scale, PFH * PIX * scale * st, 1);
+        v.sprite.scale.set(PFW * PIX * scale, PFH * PIX * scale, 1);
         pf = { dy: -(PFH - PIXEL_FOOT) * PIX * scale };
       }
       v.group.position.set(wx, 0, wz);
-      faceCam(v.sprite, wx, wz);
+      faceCam(v.sprite);
+      if (!v.char) {
+        // stretch back to the true shape where this card stands on screen
+        const k2 = fixAt(wx, 0.9 * scale, wz, 0.45 * scale);
+        v.st = v.st ? lerp(v.st, k2, 0.35) : k2;
+        st = v.st;
+        v.sprite.scale.y *= st;
+      } else st = 1;
       v.group.visible = blockZ === null || S.spotlight.avatar.id === a.id || !(wz > blockZ + 0.15 && Math.abs(wx - blockX) < 1.7);
       v.sprite.position.y = v.pix && !v.char ? pf.dy * st : pf.dy * CHAR_H * st;
       const top = v.char ? (v.char.height * v.char.root.scale.y + 0.12) : v.pix ? (PIX_TOP + 4) * PIX * scale * st : (CHAR_H * scale + pf.dy * CHAR_H) * st;
       v.label.position.y = top + 0.04;
+      // names never grow huge near the camera (they covered the dancers in close shots)
+      const lk = clamp(cam.position.distanceTo(v.group.position) / 12, 0.4, 1) * 0.62;
+      v.label.scale.set(lk * v.label.userData.aspect, lk, 1);
       // During a comment zoom only the speaker keeps their name, so nothing covers them.
       const focus = S.spotlight && S.spotlight.avatar && S.autoCamera;
       const isSpot = focus && S.spotlight.avatar.id === a.id;
@@ -824,11 +902,17 @@ export class Stage3D {
         // close-up: on the forehead of pixel characters, above the name for gifts
         v.bubble.position.y = spot && !v.isGift && !v.char ? top - 0.55 : top + 0.72;
       }
-      v.shadow.scale.setScalar(1 - Math.min(0.5, pf.dy));
+      if (v.group.visible && nSh < this.shadows.instanceMatrix.count) {
+        const ss = 1 - Math.min(0.5, pf.dy);
+        shM.makeScale(ss, 1, ss).setPosition(wx, 0.07, wz);
+        this.shadows.setMatrixAt(nSh++, shM);
+      }
     }
+    this.shadows.count = nSh; this.shadows.instanceMatrix.needsUpdate = true;
     for (const id of [...this.views.keys()]) if (!seen.has(id)) this.removeView(id);
 
-    // confetti
+    // confetti + emotes
+    this.updateConfetti(dt);
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i];
       p.life -= dt;
@@ -839,8 +923,6 @@ export class Stage3D {
         p.m.scale.setScalar(0.55 * k * (1 + 0.15 * Math.sin(p.t0 * 12)));
         p.m.material.opacity = Math.min(1, p.life * 1.5);
         p.vx *= 0.98;
-      } else {
-        p.m.rotation.x += p.rx * dt; p.m.rotation.y += p.ry * dt;
       }
       if (p.life <= 0 || p.m.position.y < 0) {
         (p.group || this.scene).remove(p.m); p.m.material.dispose(); this.particles.splice(i, 1);
@@ -931,16 +1013,16 @@ export class Stage3D {
     const halfW = dist * Math.tan((TOPDOWN.fov * Math.PI) / 360) * this.aspect;
     const [wx, wz] = floorToWorld(S.roam.x, S.roam.y);
     // keep the side walls near the screen edges where the room is wider than the view
-    const mx = Math.max(0, 17 - halfW + 1.5);
-    // how far in front of the look point the bottom of the screen meets the floor
-    const fovR = (TOPDOWN.fov * Math.PI) / 360;
-    const below = Math.cos(p) * dist - (Math.sin(p) * dist + 0.9) / Math.tan(p + fovR);
-    const goal = new THREE.Vector3(clamp(wx, -mx, mx), 0.9, Math.min(wz - TOPDOWN.ahead, 22.8 - below));
+    const mx = Math.max(0, 15 - halfW * 0.5);
+    const goal = new THREE.Vector3(clamp(wx, -mx, mx), TOPDOWN.lookY, wz - TOPDOWN.ahead);
     const k = this.roamSnap ? 1 : 1 - Math.exp(-dt * 8);
     this.roamSnap = false;
     this.roamFocus.lerp(goal, k);
     const f = this.roamFocus;
-    cam.position.set(f.x, f.y + Math.sin(p) * dist, f.z + Math.cos(p) * dist);
+    // behind: never through the entrance wall; when it is close, rise instead of backing up
+    const back = Math.cos(p) * dist, room = Math.max(1.5, TOPDOWN.wallZ - f.z);
+    const h = Math.min(back, room);
+    cam.position.set(f.x, f.y + Math.sin(p) * dist + (back - h) * 0.55, f.z + h);
     cam.lookAt(f);
     // leaving for the show: its camera glides from here
     this.camPos.copy(cam.position); this.camLook.copy(f);
@@ -1058,10 +1140,19 @@ export class Stage3D {
       const mirrored = Math.abs(col - (EQ_COLS - 1) / 2) / (EQ_COLS / 2);
       // Beat-driven shape (same on every phone) + the live spectrum when audio is on.
       const wob = 0.5 + 0.5 * Math.sin(t * 2.3 + col * 0.9) * Math.sin(t * 1.1 + col * 0.37);
-      let v = 0.15 + (tl.kick * (1 - mirrored * 0.6) * 0.7 + wob * 0.45) * (0.35 + 0.75 * tl.energy);
+      let v = 0.08 + (tl.kick * (1 - mirrored * 0.7) * 0.6 + wob * wob * 0.5) * (0.45 + 0.55 * tl.energy);
       if (spec) {
-        const sv = spec[Math.floor(2 + mirrored * 44)] / 255;
-        v = Math.max(v * 0.85, 0.18 + Math.pow(sv, 1.2) * (0.55 + 0.6 * tl.energy));
+        // Loud, compressed music keeps every band near full scale, so a raw level
+        // makes a solid wall. Log-spaced bands with per-bar auto-gain (a slow floor
+        // and peak per column) make the bars jump with the music instead.
+        const bin = Math.min(spec.length - 1, Math.floor(1 + Math.pow(mirrored, 1.6) * 70));
+        const sv = (spec[bin] + spec[bin + 1]) / 510;
+        const g = this.eqGain || (this.eqGain = Array.from({ length: EQ_COLS }, () => ({ lo: 0.5, hi: 0.6 })));
+        const G = g[col];
+        G.lo = sv < G.lo ? lerp(G.lo, sv, 0.25) : lerp(G.lo, sv, 0.01);
+        G.hi = sv > G.hi ? lerp(G.hi, sv, 0.5) : lerp(G.hi, sv, 0.006);
+        const n = clamp((sv - G.lo) / Math.max(0.08, G.hi - G.lo), 0, 1);
+        v = 0.08 + Math.pow(n, 1.3) * (0.7 + 0.25 * tl.energy) + tl.kick * 0.12 * (1 - mirrored);
       }
       const target = clamp(v, 0.05, 1) * EQ_ROWS;
       const h = this.eqHeights[col];

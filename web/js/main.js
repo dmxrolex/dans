@@ -38,7 +38,7 @@ const flashEl = document.getElementById('flash');
 const scene = new Stage3D(stageEl);
 const controls = new Controls(stageEl);
 dj.volume = settings.music;
-if (!settings.hq) { scene.renderer.setPixelRatio(1); scene.resize(); }
+if (!settings.hq) scene.setHQ(false);
 loadPacks();
 loadPlaylist();
 const fontsReady = document.fonts ? document.fonts.load('700 40px "Pixelify Sans"').catch(() => {}) : Promise.resolve();
@@ -399,7 +399,7 @@ const ui = new UI({
   getPhoto: () => state.photo || '',
   onSetting(k, v) {
     if (k === 'music') { dj.volume = v; dj.setMuted(dj.muted); }
-    if (k === 'hq') { scene.renderer.setPixelRatio(v ? Math.min(window.devicePixelRatio || 1, 2) : 1); scene.resize(); }
+    if (k === 'hq') scene.setHQ(v);
     settings[k] = v;
   },
   async onBuyGold(pack) {
