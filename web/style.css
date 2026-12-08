@@ -1841,3 +1841,4 @@ body.tt-on #actions, body.tt-on .joy, body.tt-on .joy-hint, body.tt-on #hud .pil
 .pl-sec + .pl-group .pl-form, .pl-sec + .pl-group.pl-form { background: var(--pl-row); }
 .pl-live .pl-pic.main { color: #fff; background: #0a84ff; }
 .pl-pic.big.main { background: #0a84ff; color: #fff; }
+.pl-empty small { font: 400 13px var(--ios); color: #636366; }

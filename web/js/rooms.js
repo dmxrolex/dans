@@ -1,8 +1,7 @@
 // Rooms = parties. Since 2026-12-08 parties live on Planets (circles.js makes, lists and
 // edits them); this module loads the room you're in, runs its activities and shows the
-// small "this party" sheet (score pill): host planet, who's here, invite, leave, board.
-// Activities now: Paper Plane Targets (targets.js): your planes that land in a floor cell
-// score its points on the room's daily board (server: /api/score).
+// small "this party" sheet: host planet, who's here, invite, leave. (Plane Targets and
+// the daily plane board were removed on 2026-12-08; targets.js / api/score are unused.)
 import { call } from './net.js';
 import { glyph } from './glyphs.js';
 
@@ -33,38 +32,19 @@ export class Rooms {
   async load() {
     try {
       this.info = await call('rooms', { room: this.state.room });
-      this.scene.setActivities(this.info.room.acts);
-      this.setBoard(this.info.board);
+      this.scene.setActivities([]); // plane targets + boards removed (owner 2026-12-08); activities come later
       if (this.state.room !== 'main' && !this.greeted) {
         this.greeted = true;
         const r = this.info.room;
-        this.ui.addSystem(`🏠 ${r.title}${r.ownerName ? ' by ' + r.ownerName : ''}${r.acts.includes('targets') ? ' · ✈️ Plane Targets: throw paper planes from the white line at the back!' : ''}`);
+        this.ui.addSystem(`🏠 ${r.title}${r.ownerName ? ' by ' + r.ownerName : ''}`);
       }
     } catch (e) { console.warn('rooms', e); }
     return this.info;
   }
 
-  setBoard(b) {
-    if (!this.info) return;
-    this.info.board = b;
-    if (!b) { this.pill.classList.add('hidden'); return; }
-    this.pill.classList.remove('hidden');
-    this.pill.innerHTML = `<span>✈️</span><b>${b.me.pts}</b><small>${b.me.rank ? '#' + b.me.rank : 'pts'}</small>`;
-  }
-
-  async onPlaneRest(p) {
-    const me = this.state.me, T = this.scene.targets;
-    if (!T) return;
-    const mine = me && p.owner === me.id;
-    const pts = T.hit(p.x, p.z, mine);
-    if (!mine) return;
-    if (pts) { this.play(pts >= 100 ? 'buy' : 'coin'); this.haptic(pts >= 50 ? 'medium' : 'light'); }
-    try {
-      const b = await call('score', { room: this.state.room, pts });
-      this.setBoard(b);
-      if (b.added && b.me.rank === 1 && b.top.length > 1) this.ui.toast('👑 You lead this room today!');
-    } catch { /* offline: the next landing tries again */ }
-  }
+  // (the plane score board was removed on 2026-12-08; planes are just for fun now)
+  setBoard() {}
+  onPlaneRest() {}
 
   open() {
     this.panel.classList.remove('hidden');
@@ -98,23 +78,14 @@ export class Rooms {
     location.replace(u.pathname + u.search + location.hash);
   }
 
-  // The party you're in: who hosts it, who's here, its plane board. Parties are made
+  // The party you're in: who hosts it, who's here. Parties are made
   // and found on Planets (circles.js); this sheet opens from the score pill.
   render() {
     const I = this.info;
     const nav = (t) => `<div class="pl-nav"><span class="pl-sp"></span><b>${esc(t)}</b><button class="pl-rb" data-x aria-label="Close">${glyph('close')}</button></div>`;
     if (!I) { this.panel.innerHTML = `<div class="ios-card pl-card pl-room">${nav('Party')}<div class="ios-loading"></div></div>`; this.wire(); return; }
-    const r = I.room, b = I.board, me = this.state.me;
+    const r = I.room;
     const A = { public: ['globe', 'Public'], members: ['people', 'Members'], code: ['lock', 'Invite only'] }[r.access || 'public'];
-    let board = '';
-    if (b) {
-      board = `<div class="pl-sec">Plane Targets · today</div>
-        <div class="pl-group">${b.top.length ? b.top.slice(0, 5).map(([id, n, pts], i) => `<div class="pl-row rank ${me && id === me.id ? 'me' : ''}">
-            <span class="pl-n">${i + 1}</span><span class="pl-row-t"><b>${esc(n)}</b></span><span class="pl-pts">${pts}</span></div>`).join('')
-          : `<div class="pl-row"><span class="pl-row-t"><small>No throws yet. Stand behind the white line and throw.</small></span></div>`}
-          <div class="pl-row you"><span class="pl-n">${b.me.rank || '–'}</span><span class="pl-row-t"><b>You</b><small>${b.me.throws} throws</small></span><span class="pl-pts">${b.me.pts}</span></div></div>
-        ${r.prize ? `<div class="pl-note">${glyph('gift')}<span>${esc(r.prize)}</span></div>` : ''}`;
-    }
     this.panel.innerHTML = `<div class="ios-card pl-card pl-room">${nav(r.slug === 'main' ? 'Zuvo' : 'Party')}
       <div class="pl-hero"><span class="pl-pic big ${r.slug === 'main' ? 'main' : 'none'}" style="--tone:#5e5ce6">${glyph(r.slug === 'main' ? 'home' : 'party')}</span>
         <b>${esc(r.title)}</b>
@@ -126,7 +97,6 @@ export class Rooms {
         ${r.slug !== 'main' && (r.access !== 'code' || r.isOwner) ? `<button class="pl-act" data-share><span>${glyph('share')}</span><small>Invite</small></button>` : ''}
         ${r.slug !== 'main' ? `<button class="pl-act" data-go="main"><span>${glyph('exit')}</span><small>Leave</small></button>` : ''}
       </div>
-      ${board}
     </div>`;
     this.wire();
   }

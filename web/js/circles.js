@@ -162,9 +162,12 @@ export class Circles {
     ].join('');
     const tabs = `<div class="pl-seg" role="tablist">
         <button class="${this.tab === 'parties' ? 'on' : ''}" data-tab="parties">Parties <small>${d.parties.length}</small></button>
-        <button class="${this.tab === 'members' ? 'on' : ''}" data-tab="members">Members <small>${c.members}</small></button></div>`;
+        <button class="${this.tab === 'members' ? 'on' : ''}" data-tab="members">Members <small>${c.members}</small></button>
+        <button class="${this.tab === 'acts' ? 'on' : ''}" data-tab="acts">Activities</button></div>`;
     let body;
-    if (this.tab === 'members') {
+    if (this.tab === 'acts') {
+      body = `<div class="pl-empty">${glyph('sparkle')}<b>Coming soon</b><small>Games and events for your planet</small></div>`;
+    } else if (this.tab === 'members') {
       body = d.members.length ? `<div class="pl-faces">${d.members.map((m) => `<button class="pl-face ${m.online ? 'on' : ''}" data-p="${m.id}">
           <span><img src="${faceSrc(m.look, 64)}" alt="">${m.id === c.owner ? `<i>${glyph('crown')}</i>` : ''}</span><small>${esc(m.name)}</small></button>`).join('')}</div>`
         : `<div class="pl-empty">${glyph('people')}<b>No members yet</b></div>`;
@@ -285,30 +288,22 @@ export class Circles {
   // ---------------------------------------------------------------- party editor
   renderParty(c, p) {
     this.view = 'party';
-    const acts = p ? (p.targets ? ['targets'] : []) : ['targets'];
     let access = p ? p.access : 'public';
-    let targets = acts.includes('targets');
     const draw = () => {
       const title = $('ptTitle') ? $('ptTitle').value : (p ? p.title : '');
-      const prize = $('ptPrize') ? $('ptPrize').value : '';
       this.show(`${this.nav(p ? 'Party' : 'New party', this.back(c.slug), '<span class="pl-sp"></span>')}
         <div class="pl-group pl-form"><input id="ptTitle" maxlength="32" placeholder="Party name" value="${esc(title)}" autocomplete="off"></div>
         <div class="pl-sec">Who can come</div>
         <div class="pl-group">${Object.entries(ACCESS).map(([id, A]) => `<button class="pl-row opt ${access === id ? 'on' : ''}" data-acc="${id}">
             <span class="pl-ic">${glyph(A.ic)}</span><span class="pl-row-t"><b>${A.label}</b><small>${A.sub}</small></span><span class="pl-tick">${glyph('check')}</span></button>`).join('')}</div>
-        <div class="pl-sec">Activities</div>
-        <div class="pl-group"><button class="pl-row opt" data-targets><span class="pl-ic">${glyph('target')}</span><span class="pl-row-t"><b>Plane Targets</b><small>Daily board of plane throws</small></span>
-          <span class="st-toggle ${targets ? 'on' : ''}"><span></span></span></button></div>
-        <div class="pl-group pl-form" style="margin-top:12px"><input id="ptPrize" maxlength="120" placeholder="Prize for the top players (optional)" value="${esc(prize)}"></div>
         <button class="pl-btn wide" data-save>${p ? 'Save' : 'Open party'}</button>
         ${p ? `<button class="pl-del" data-del>${glyph('trash')}End party</button>` : ''}`, 'pl-edit');
       const P = this.panel;
       P.querySelectorAll('[data-acc]').forEach((b) => b.addEventListener('click', () => { access = b.dataset.acc; this.play('tab'); draw(); }));
-      P.querySelector('[data-targets]').addEventListener('click', () => { targets = !targets; draw(); });
       P.querySelector('[data-save]').addEventListener('click', async (e) => {
         const b = e.currentTarget; b.disabled = true; b.innerHTML = spinner('sm');
         try {
-          await call('room_save', { slug: p ? p.slug : undefined, title: $('ptTitle').value, access, acts: targets ? ['targets'] : [], prize: $('ptPrize').value });
+          await call('room_save', { slug: p ? p.slug : undefined, title: $('ptTitle').value, access, acts: [], prize: '' });
           this.play('buy'); this.haptic('medium');
           this.ui.toast(p ? 'Saved' : 'Party is open');
           this.tab = 'parties'; this.open(c.slug);
