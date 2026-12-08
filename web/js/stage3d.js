@@ -677,8 +677,8 @@ export class Stage3D {
       const a = v.a || {};
       let dx = dir ? dir[0] : a.dirX || 0, dz = dir ? dir[1] : a.dirZ || 0;
       if (!dx && !dz) { dx = (Math.random() - 0.5) * 0.5; dz = -1; }
-      this.planes = this.planes || new PaperPlanes(this.scene);
-      this.planes.throw(v.group.position, dx, dz);
+      this.planes = this.planes || new PaperPlanes(this.scene, this.venue.colliders);
+      this.planes.throw(v.group.position, dx, dz, id);
       return;
     }
     const glyphs = kind === 'fire' ? ['🔥', '🔥', '💥', '✨'] : ['💖', '❤️', '💕', '✨'];
@@ -987,7 +987,12 @@ export class Stage3D {
 
     // confetti + emotes
     this.updateConfetti(dt);
-    if (this.planes) this.planes.update(dt);
+    if (this.planes && this.planes.list.length) {
+      // dancers are obstacles for planes
+      const ds = this.planes.dancers; ds.length = 0;
+      for (const [id, v] of this.views) if (v.group.visible) ds.push({ id, x: v.group.position.x, z: v.group.position.z });
+      this.planes.update(dt);
+    }
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i];
       p.life -= dt;
