@@ -16,6 +16,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { GLTFLoader } from '../vendor/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from '../vendor/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from '../vendor/utils/SkeletonUtils.js';
+import { addCatParts } from './catparts.js';
 import { makeHumanoid } from './humanoid.js';
 
 export const FIRST_3D_SPECIES = 8;
@@ -29,6 +30,8 @@ export const CHARACTERS = [
   { id: 'shibu', name: 'Shibu', gender: 'f', source: 'Darkness Shibu' },
   { id: 'rubi', name: 'Rubi', gender: 'f', source: 'Victoria Rubin' },
   { id: 'shino', name: 'Shino', gender: 'f', source: 'Sendagaya Shino' },
+  // Mika: our own cat-girl DJ = CC0 Vita recoloured (build-characters.sh) + code-made ears/tail (catparts.js)
+  { id: 'mika', name: 'Mika', gender: 'f', source: 'Vita, recoloured', cat: { hair: '#ff9bd6', inner: '#ffe0f0', tip: '#fff4fb' } },
 ];
 
 // Which character a look shows. look = parsed look array (8 numbers).
@@ -86,8 +89,8 @@ export function loadCharacter(i) {
   return p;
 }
 
-// Only the 3D characters still in use: the DJ (Ren) and the premium Rubi.
-export const USED_3D = [3, 5]; // Vita (the DJ) and Rubi (premium)
+// Only the 3D characters still in use: the DJ and the premium Rubi.
+export const USED_3D = [7, 5]; // Mika (the DJ) and Rubi (premium)
 export function preloadCharacters() {
   return Promise.allSettled(USED_3D.map((i) => loadCharacter(i)));
 }
@@ -100,5 +103,6 @@ export function makeCharacter(i) {
   if (!L) { loadCharacter(i).catch(() => {}); return null; }
   const root = cloneSkinned(L.scene);
   const anim = makeHumanoid(root, L.info);
-  return { root, anim, index: i, height: L.info.height || 1.6 };
+  const cat = CHARACTERS[i].cat ? addCatParts(anim.bones, CHARACTERS[i].cat) : null;
+  return { root, anim, cat, index: i, height: L.info.height || 1.6 };
 }

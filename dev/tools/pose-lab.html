@@ -25,6 +25,7 @@ for (let row = 0; row < moves.length; row++) for (let col = 0; col < phases.leng
   // run the animator a little so springs settle, ending at the wanted beat
   const bf = 8 + phases[col];
   for (let i = 30; i >= 0; i--) c.anim.update(1 / 30, { t: 10, beatF: bf - (i / 30) * 0.5, energy: 0.8, move: moves[row], show: q.get('walk') !== '1', walking: q.get('walk') === '1', walkPhase: phases[col] * Math.PI * 2, hands: q.get('hands') ? q.get('hands').split(',') : undefined });
+  if (c.cat) c.cat.update(10 + bf * 0.4, bf, 0.8);
   c.root.updateMatrixWorld(true);
   const h = c.height, look = new THREE.Vector3();
   if (cam === 'hand') { c.anim.bones.rightHand.getWorldPosition(look); camera.position.copy(look).add(new THREE.Vector3(0.05, 0.08, 0.45)); }

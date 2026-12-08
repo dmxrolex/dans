@@ -29,7 +29,7 @@ export const FLOOR = { x0: -7.4, x1: 7.4, z0: 0.5, z1: 9.4 };
 const CHAR_H = 2.0;            // crowd sprite height (world units)
 const PIX = 2.05 / 80;         // pixel characters: world units per art pixel (~2 units tall)
 const CHAR3D_SCALE = 1.6;      // 3D characters: metres in the model -> world units (big, Brawl Stars-like)
-const DJ_CHARACTER = 3;        // the DJ is a 3D character too (index in CHARACTERS): Vita
+const DJ_CHARACTER = 7;        // the DJ is a 3D character too (index in CHARACTERS): Mika, our cat girl
 // The DJ's own performer moves (humanoid.js 18-23) by song section; a new one every
 // 4 bars, the same on every phone. Slow sensual moves go half-time on fast songs.
 const DJ_SETS = {
@@ -662,6 +662,7 @@ export class Stage3D {
     }
     if (this.djChar) {
       this.djChar.anim.update(dt, { t, beatF: djBeat, energy: e, move: djMove, show: true, joy: tl.isDrop });
+      if (this.djChar.cat) this.djChar.cat.update(t, tl.beatF, e);
     } else {
       this.setFrame(this.dj, this.djSheet, poseFrame(tl.isDrop ? 1 : 0, tl.beatF, e, false, 0), false, 2.9);
       this.dj.scale.y *= st;
