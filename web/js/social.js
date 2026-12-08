@@ -8,6 +8,8 @@
 // friend requests; a badge counts the requests waiting. Server: /api/profile, /api/friend,
 // /api/friends, /api/profile_save.
 import { call } from './net.js';
+import { glyph } from './glyphs.js';
+import { levelOf } from './hud.js';
 import { parseLook } from './sprites.js';
 import { avatarOf } from './avatar.js';
 import { CHARACTERS } from './characters.js';
@@ -40,7 +42,7 @@ export class Social {
   build() {
     const btn = document.createElement('button');
     btn.className = 'round hud-btn friends-hud'; btn.id = 'friendsBtn'; btn.dataset.sfx = 'open'; btn.setAttribute('aria-label', 'Friends');
-    btn.innerHTML = '<svg viewBox="0 0 24 24" class="ic" aria-hidden="true"><circle cx="9" cy="8.5" r="3.6" fill="#fff" stroke="#120a24" stroke-width="1.7"/><path d="M2.6 19.5c.6-3.6 3.2-5.6 6.4-5.6s5.8 2 6.4 5.6z" fill="#fff" stroke="#120a24" stroke-width="1.7" stroke-linejoin="round"/><circle cx="16.6" cy="9.2" r="2.9" fill="#ffd1f0" stroke="#120a24" stroke-width="1.6"/><path d="M15.2 14.3c3.4-.5 5.7 1.3 6.2 4.6h-4.4" fill="#ffd1f0" stroke="#120a24" stroke-width="1.6" stroke-linejoin="round"/></svg><i class="fr-badge hidden" id="frBadge"></i>';
+    btn.innerHTML = glyph('people') + '<i class="fr-badge hidden" id="frBadge"></i>';
     $('rightTop').append(btn);
     btn.addEventListener('click', () => this.openFriends());
     this.panel = document.createElement('div');
@@ -143,6 +145,7 @@ export class Social {
   renderProfile(p, editing = false) {
     const av = avatarOf(parseLook(p.look));
     const ch = av.kind === 'pix' ? PIXEL_CHARS[av.ci] : null;
+    const L = levelOf(p.xp || 0);
     const since = p.since ? new Date(p.since).toLocaleDateString(undefined, { month: 'short', year: 'numeric' }) : '';
     const relBtns = {
       self: `<button class="rm-btn alt" data-edit>✏️ Edit bio</button>`,
@@ -160,6 +163,8 @@ export class Social {
         <div class="pf-id">
           ${p.photo ? `<img class="pf-photo" src="${esc(p.photo)}" alt="" referrerpolicy="no-referrer">` : ''}
           <div class="pf-name">${esc(p.name)}</div>
+          <div class="pf-lv"><span class="pp-lv">Lv ${L.level}</span><span class="pp-bar"><i style="width:${Math.max(3, (L.into / L.need) * 100).toFixed(1)}%"></i></span></div>
+          ${p.circle ? `<div class="pf-circle">◎ ${esc(p.circle.title)}</div>` : ''}
           <div class="pf-kind">${ch ? esc(ch.name) + ' · ' + esc(ch.kind) : av.kind === '3d' ? '3D character' : ''}</div>
           ${where ? `<div class="pf-where">${where}</div>` : ''}
           ${p.gift ? `<div class="pf-gift">🎁 Wearing ${esc(p.gift)}</div>` : ''}

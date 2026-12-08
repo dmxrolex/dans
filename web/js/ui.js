@@ -11,6 +11,7 @@ import { InventoryUI } from './inventory.js';
 import { SettingsUI } from './settings.js';
 import { icon } from './icons.js';
 import { play } from './sfx.js';
+import { glyph } from './glyphs.js';
 
 const $ = (id) => document.getElementById(id);
 const CAM_MODES = [
@@ -47,24 +48,10 @@ export class UI {
     this.slots = Array.isArray(slots) && slots.length === 3 && slots.every((n) => Number.isInteger(n) && n >= 0 && n < MOVES.length) ? slots : [0, 1, 3];
     this.slotUsed = [0, 0, 0];
 
-    // ---- chat: bubble -> keyboard -> Enter sends
-    const input = $('chatInput');
-    $('chatBtn').addEventListener('click', () => {
-      $('chatbar').classList.remove('hidden');
-      input.focus();
-    });
-    $('chatbar').addEventListener('submit', (e) => {
-      e.preventDefault();
-      const text = input.value.trim();
-      input.value = '';
-      if (text) this.h.onChat(text);
-      input.blur();
-    });
-    input.addEventListener('blur', () => setTimeout(() => $('chatbar').classList.add('hidden'), 120));
-
+    // ---- chat: the chat button opens the chat sheet (chatsheet.js)
     $('muteBtn').addEventListener('click', () => {
       const muted = this.h.onToggleMute();
-      $('muteBtn').textContent = muted ? '🔇' : '🔊';
+      $('muteBtn').innerHTML = glyph(muted ? 'mute' : 'sound');
     });
     $('chatBtn').dataset.sfx = 'chat';
 
@@ -145,6 +132,7 @@ export class UI {
     span.textContent = text;
     div.append(b, span);
     this.feed.append(div);
+    if (this.onLine) this.onLine({ name, text, kind, look, uid });
     while (this.feed.children.length > 5) this.feed.firstChild.remove();
   }
 
@@ -153,6 +141,7 @@ export class UI {
     div.className = 'msg sys';
     div.textContent = text;
     this.feed.append(div);
+    if (this.onLine) this.onLine({ text, kind: 'sys' });
     while (this.feed.children.length > 5) this.feed.firstChild.remove();
   }
 
@@ -280,8 +269,8 @@ export class UI {
       this.showWired = true;
       b.addEventListener('click', () => { if (this.showKind === 'join') this.h.onJoinShow(); else if (this.showKind === 'exit') this.h.onExitShow(); });
     }
-    b.className = 'show-btn ' + (kind || 'hidden');
-    b.innerHTML = kind === 'join' ? '<span class="sb-ic">♪</span>JOIN THE SHOW' : kind === 'exit' ? '<span class="sb-ic">⟵</span>EXIT' : '';
+    b.className = 'act-btn show-btn ' + (kind || 'hidden');
+    b.innerHTML = kind ? `<span class="ab-c">${glyph(kind === 'join' ? 'join' : 'exit')}</span><small>${kind === 'join' ? 'Join show' : 'Exit'}</small>` : '';
     b.setAttribute('aria-label', kind === 'join' ? 'Join the show' : 'Leave the show');
   }
 

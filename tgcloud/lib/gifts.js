@@ -90,7 +90,7 @@ export function wornGift(g) {
 
 // ---- sticker files ----
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
-function toBase64(bytes) {
+export function toBase64(bytes) {
   let out = '';
   let i = 0;
   for (; i + 2 < bytes.length; i += 3) {

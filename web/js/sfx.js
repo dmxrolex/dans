@@ -98,14 +98,17 @@ export function play(name) {
 }
 
 // Jelly squash on press (CSS animation), for any element.
+const JELLY_ON = false;
+// Turned off app-wide on 2026-12-09 (owner: it hit every button); kept as a no-op
+// so callers don't need to change.
 export function jelly(el) {
-  if (!el) return;
+  if (!el || !JELLY_ON) return;
   el.classList.remove('jelly');
   void el.offsetWidth; // restart the animation
   el.classList.add('jelly');
 }
 
-// Global: every button / [data-sfx] element gets sound + jelly on press.
+// Global: every button / [data-sfx] element gets the tap sound on press.
 export function installUiJuice() {
   document.addEventListener('pointerdown', (e) => {
     const el = e.target.closest('button, [data-sfx], .tile, .scard');

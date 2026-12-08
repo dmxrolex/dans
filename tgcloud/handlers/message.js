@@ -5,6 +5,7 @@ import { api } from 'sdk';
 import { MINI_APP_URL } from '../lib/config.js';
 import { parsePayload, creditPayment, grantItem, wallet } from '../lib/shop.js';
 import { getRoom } from '../lib/rooms.js';
+import { getCircle } from '../lib/circles.js';
 
 export default async function (message) {
   if (!message.chat || message.chat.type !== 'private') return;
@@ -53,6 +54,22 @@ export default async function (message) {
         parse_mode: 'HTML',
         text: `🪩 <b>${safe}</b>${room.ownerName ? ` by ${room.ownerName.replace(/[<>&]/g, '')}` : ''}\n\nYou're invited to this room in Club Neon. Tap to enter!` + (room.prize ? `\n\n🎁 <i>${room.prize.replace(/[<>&]/g, '')}</i>` : ''),
         reply_markup: { inline_keyboard: [[{ text: `🎧 Enter ${room.title.slice(0, 24)}`, web_app: { url: MINI_APP_URL + '?room=' + room.slug } }]] },
+      });
+      return;
+    }
+  }
+
+  // Circle invite link: t.me/<bot>?start=c_<slug> -> a button that opens the circle
+  const mc = typeof message.text === 'string' && message.text.match(/^\/start c_([a-z0-9_]{2,40})$/);
+  if (mc) {
+    const c = await getCircle(mc[1]);
+    if (c) {
+      const safe = c.title.replace(/[<>&]/g, '');
+      await api.sendMessage({
+        chat_id: message.chat.id,
+        parse_mode: 'HTML',
+        text: `◎ <b>${safe}</b>\n\nYou're invited to this Circle in Club Neon: ${c.members} member${c.members === 1 ? '' : 's'}, its own chat and events. Tap to join!`,
+        reply_markup: { inline_keyboard: [[{ text: `◎ Join ${c.title.slice(0, 24)}`, web_app: { url: MINI_APP_URL + '?circle=' + c.slug } }]] },
       });
       return;
     }

@@ -17,30 +17,32 @@
   <header id="hud">
     <div class="pill track">
       <span id="nowPlaying">♫ Club Neon</span>
-      <button class="pill-btn" id="muteBtn" aria-label="Sound">🔊</button>
+      <button class="pill-btn" id="muteBtn" aria-label="Sound" data-gl="sound"></button>
     </div>
   </header>
 
   <div id="leftBar">
-    <button class="round hud-btn" id="shopBtn" data-sfx="shop" aria-label="Shop"><img src="assets/shop.svg" alt=""></button>
-    <button class="round hud-btn inv-hud" id="wardrobeBtn" data-sfx="inventory" aria-label="Inventory"><svg class="ic"><use href="#i-top"/></svg></button>
-    <button class="round hud-btn toys-hud" id="toysBtn" data-sfx="open" aria-label="Quick items" aria-expanded="false">
-      <svg viewBox="0 0 24 24" class="ic" aria-hidden="true"><path d="M2.5 11.2 21 3.5l-5.6 17-4.1-6.6z" fill="#fff" stroke="#1d1530" stroke-width="1.6" stroke-linejoin="round"/><path d="M21 3.5 11.3 13.9l-1.6 5.4" fill="none" stroke="#1d1530" stroke-width="1.6" stroke-linejoin="round"/></svg>
-    </button>
-    <div id="toys" class="toys hidden" role="menu" aria-label="Quick items">
-      <button class="toy" id="toyPlane" role="menuitem" data-sfx="none">
-        <span class="toy-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 11.2 21 3.5l-5.6 17-4.1-6.6z" fill="#fff" stroke="#1d1530" stroke-width="1.5" stroke-linejoin="round"/><path d="M21 3.5 11.3 13.9l-1.6 5.4" fill="none" stroke="#1d1530" stroke-width="1.5" stroke-linejoin="round"/></svg><i class="toy-pw"></i><i class="toy-cd"></i></span>
-        <span class="toy-txt"><b>Paper Plane</b><small>Hold to charge, let go</small></span>
-      </button>
-    </div>
+    <button class="round hud-btn shop-hud" id="shopBtn" data-sfx="shop" aria-label="Shop" data-gl="bag"></button>
+    <button class="round hud-btn" id="wardrobeBtn" data-sfx="inventory" aria-label="Wardrobe" data-gl="shirt"></button>
+    <button class="round hud-btn" id="circleBtn" data-sfx="open" aria-label="Circles" data-gl="circle"></button>
   </div>
   <div id="rightTop">
-    <button class="round hud-btn gear" id="settingsBtn" data-sfx="settings" aria-label="Settings"><svg class="ic"><use href="#i-gear"/></svg></button>
-    <button class="round hud-btn cam" id="camBtn" data-sfx="camera" aria-label="Camera view"><svg class="ic"><use href="#i-camera"/></svg><span id="camTag">AUTO</span></button>
+    <button class="round hud-btn" id="settingsBtn" data-sfx="settings" aria-label="Settings" data-gl="gear"></button>
+    <button class="round hud-btn cam" id="camBtn" data-sfx="camera" aria-label="Camera view"><span class="cam-ic" data-gl="video"></span><span id="camTag">AUTO</span></button>
   </div>
 
   <div id="moveDock" aria-label="Dance moves"></div>
-  <button id="showBtn" class="show-btn hidden" type="button" data-sfx="select"></button>
+  <!-- right-side gameplay actions: join/exit the show + the paper plane (hold to charge, 7 s cooldown) -->
+  <div id="actions">
+    <button id="showBtn" class="act-btn show-btn hidden" type="button" data-sfx="select"></button>
+    <button id="planeBtn" class="act-btn big" type="button" data-sfx="none" aria-label="Throw a paper plane: hold to charge, let go to throw">
+      <span class="ab-c">
+        <svg class="ab-ring" viewBox="0 0 72 72" aria-hidden="true"><circle class="rt" cx="36" cy="36" r="33"/><circle class="rp" cx="36" cy="36" r="33"/></svg>
+        <span class="ab-ic" data-gl="plane"></span><i class="ab-cd"></i><b class="ab-n"></b>
+      </span>
+      <small>Plane</small>
+    </button>
+  </div>
 
   <div id="spotCard" class="hidden" aria-live="polite">
     <b id="spotName"></b>
@@ -49,15 +51,12 @@
 
   <div id="feed" aria-live="polite"></div>
 
-  <button id="chatBtn" aria-label="Chat">💬</button>
+  <button id="chatBtn" class="round hud-btn" aria-label="Chat" data-gl="chat"></button>
   <button id="walletPill" aria-label="Your coins: open the shop">
     <span class="wp gold"><img src="assets/gold.svg" alt="Gold"><b id="pillGold">0</b></span>
     <span class="wp snow"><img src="assets/snow.svg" alt="Snow"><b id="pillSnow">0</b></span>
     <span class="wp-plus">+</span>
   </button>
-  <form id="chatbar" class="hidden" autocomplete="off">
-    <input id="chatInput" maxlength="140" placeholder="Say something…" enterkeyhint="send">
-  </form>
 
   <div id="moves" class="sheet hidden" role="dialog" aria-label="All dance moves">
     <div class="sheet-title">All moves <span class="muted">· tap to swap into your quick bar</span></div>

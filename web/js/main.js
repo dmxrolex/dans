@@ -14,9 +14,13 @@ import { Controls } from './controls.js';
 import { resolve } from './collide.js';
 import { Rooms } from './rooms.js';
 import { Social } from './social.js';
+import { Circles } from './circles.js';
+import { ChatSheet } from './chatsheet.js';
+import { ProfilePill, fillGlyphs } from './hud.js';
 
 loadIcons();
 installUiJuice();
+fillGlyphs();
 const settings = loadSettings();
 
 const SYNC_MS = 1500;
@@ -90,7 +94,7 @@ if (tg) {
     }
   } catch (e) { console.warn('Telegram setup', e); }
   const sp = tg.initDataUnsafe && tg.initDataUnsafe.start_param;
-  if (sp && /^[a-z0-9_-]{1,32}$/i.test(sp)) state.room = sp.toLowerCase().replace(/^r_/, '');
+  if (sp && /^[a-z0-9_-]{1,32}$/i.test(sp) && !/^c_/i.test(sp)) state.room = sp.toLowerCase().replace(/^r_/, '');
 }
 {
   // a room picked in the rooms panel or from an invite button (?room=)
@@ -377,6 +381,7 @@ const ui = new UI({
     if (!state.me) return;
     state.me.look = look;
     state.pendingLook = look;
+    pill.set({ look });
     syncSoon();
     ui.toast('Looking good ✨');
   },
@@ -585,37 +590,41 @@ for (const b of makeBots()) {
 }
 
 // ---------- enter ----------
-// ---- Quick items tray (activities): for now one item, the paper plane.
+// ---- Paper plane action button (right side): hold to charge (the ring fills), let go
+// to throw; a quick tap is a medium throw. Then a 7 s cooldown sweeps over the button.
 {
-  const btn = document.getElementById('toysBtn'), tray = document.getElementById('toys');
-  const plane = document.getElementById('toyPlane');
-  const COOLDOWN = 1.2;
-  let ready = 0;
-  const setOpen = (on) => { tray.classList.toggle('hidden', !on); btn.setAttribute('aria-expanded', on ? 'true' : 'false'); };
-  btn.addEventListener('click', (e) => { e.stopPropagation(); setOpen(tray.classList.contains('hidden')); });
-  document.addEventListener('pointerdown', (e) => {
-    if (!tray.classList.contains('hidden') && !tray.contains(e.target) && !btn.contains(e.target)) setOpen(false);
-  });
-  // hold to charge (power fills the icon), let go to throw; a quick tap is a medium throw
-  let charge = 0;
-  const fill = plane.querySelector('.toy-pw');
+  const btn = document.getElementById('planeBtn');
+  const ring = btn.querySelector('.rp'), face = btn.querySelector('.ab-c'), num = btn.querySelector('.ab-n');
+  const COOLDOWN = 7;
+  const C = 2 * Math.PI * 33;
+  ring.style.strokeDasharray = C.toFixed(1);
+  ring.style.strokeDashoffset = C.toFixed(1);
+  let ready = 0, charge = 0;
   const tick = () => {
     if (!charge) return;
     const k = Math.min(1, (performance.now() - charge) / 1100);
-    fill.style.transform = `scaleY(${k})`;
-    plane.classList.toggle('full', k >= 1);
+    ring.style.strokeDashoffset = (C * (1 - k)).toFixed(1);
+    btn.classList.toggle('full', k >= 1);
     requestAnimationFrame(tick);
   };
-  plane.addEventListener('pointerdown', (e) => {
+  const cool = () => {
+    const left = (ready - performance.now()) / 1000;
+    if (left <= 0) { btn.classList.remove('cooling'); face.style.setProperty('--p', '0'); num.textContent = ''; btn.classList.add('ready'); setTimeout(() => btn.classList.remove('ready'), 500); return; }
+    face.style.setProperty('--p', (left / COOLDOWN).toFixed(4));
+    num.textContent = String(Math.ceil(left));
+    requestAnimationFrame(cool);
+  };
+  btn.addEventListener('pointerdown', (e) => {
     e.stopPropagation();
-    if (!state.me || performance.now() < ready) return;
-    charge = performance.now(); plane.classList.add('charging'); tick();
+    if (!state.me) return;
+    if (performance.now() < ready) { haptic('light'); return; }
+    charge = performance.now(); btn.classList.add('charging'); tick();
   });
   const release = (e) => {
     if (!charge) return;
     e.stopPropagation();
     const held = performance.now() - charge;
-    charge = 0; plane.classList.remove('charging', 'full'); fill.style.transform = 'scaleY(0)';
+    charge = 0; btn.classList.remove('charging', 'full'); ring.style.strokeDashoffset = C.toFixed(1);
     const power = held < 160 ? 0.55 : Math.min(1, held / 1100);
     const me = state.me;
     if (!me) return;
@@ -627,17 +636,19 @@ for (const b of makeBots()) {
     state.pendingEmote = 'plane';
     syncSoon();
     play('whoosh'); haptic(power > 0.8 ? 'medium' : 'light');
-    plane.style.setProperty('--cd', COOLDOWN + 's');
-    plane.classList.remove('cooling', 'thrown'); void plane.offsetWidth; plane.classList.add('cooling', 'thrown');
+    btn.classList.add('cooling'); cool();
   };
-  plane.addEventListener('pointerup', release);
-  plane.addEventListener('pointerleave', release);
-  plane.addEventListener('pointercancel', release);
-  plane.addEventListener('click', (e) => e.stopPropagation());
+  btn.addEventListener('pointerup', release);
+  btn.addEventListener('pointerleave', release);
+  btn.addEventListener('pointercancel', release);
+  btn.addEventListener('contextmenu', (e) => e.preventDefault());
 }
 
 const rooms = new Rooms({ state, scene, ui, tg, play, haptic });
 const social = new Social({ state, ui, play, haptic, rooms });
+const circles = new Circles({ state, ui, tg, play, haptic, social, rooms });
+const chat = new ChatSheet({ ui, state, circles, play, haptic });
+const pill = new ProfilePill(() => state.me && social.openProfile(state.me.id));
 // tap a dancer to see their profile
 controls.onTap = (x, y) => {
   if (!state.me) return;
@@ -677,6 +688,9 @@ ui.onEnter(async () => {
     doSync();
     rooms.load();
     social.start();
+    state.xp = m.xp || 0;
+    pill.set({ username: m.username || (tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.username) || '', name: m.name, look: m.look, xp: state.xp });
+    circles.start(m.circle);
     setTimeout(() => ui.shop.preloadMira(), 1200); // 3D shop host, ready before the shop opens
   } catch (e) {
     console.error(e);

@@ -18,6 +18,8 @@ export default async function (input, ctx) {
   const pts = await db.get(sql`SELECT COALESCE(SUM(pts), 0) AS pts, COALESCE(SUM(throws), 0) AS throws FROM scores WHERE tg_id = ${id}`);
   const nf = await db.get(sql`SELECT COUNT(*) AS n FROM friends WHERE (lo = ${id} OR hi = ${id}) AND status = 1`);
   const nr = await db.get(sql`SELECT COUNT(*) AS n FROM rooms WHERE owner = ${id}`);
+  const prog = await db.get(sql`SELECT xp FROM progress WHERE tg_id = ${id}`);
+  const cm = await db.get(sql`SELECT c.slug, c.title FROM circle_members m JOIN circles c ON c.slug = m.slug WHERE m.tg_id = ${id}`);
   const sameRoom = me && me.room === p.room;
   const close = rel === 'self' || rel === 'friends' || sameRoom;
   let gift = null;
@@ -25,7 +27,7 @@ export default async function (input, ctx) {
   const roomRow = close && p.room !== 'main' ? await db.get(sql`SELECT title FROM rooms WHERE slug = ${p.room}`) : null;
   return {
     id: p.tg_id, name: p.name, look: p.look, photo: p.photo, bio: prof ? prof.bio : '',
-    since: p.created, rel,
+    since: p.created, rel, xp: prog ? prog.xp : 0, circle: cm ? { slug: cm.slug, title: cm.title } : null,
     online: close ? isOnline(p.last_seen) : null,
     room: close ? { slug: p.room, title: p.room === 'main' ? 'Club Neon' : roomRow ? roomRow.title : p.room } : null,
     gift: gift && gift.t ? gift.t + (gift.n ? ' #' + gift.n : '') : null,

@@ -46,9 +46,15 @@ export default async function (input, ctx) {
       x = excluded.x, y = excluded.y, state = 0, last_seen = excluded.last_seen
   `);
 
+  const prog = await db.get(sql`SELECT xp FROM progress WHERE tg_id = ${user.id}`);
+  const circle = await db.get(sql`SELECT slug FROM circle_members WHERE tg_id = ${user.id}`);
   return {
     t: Date.now(),
     room,
-    me: { id: user.id, name, photo, look, x, y, move, isNew: !existing },
+    me: {
+      id: user.id, name, photo, look, x, y, move, isNew: !existing,
+      username: typeof user.username === 'string' ? user.username.slice(0, 32) : '',
+      xp: prog ? prog.xp : 0, circle: circle ? circle.slug : null,
+    },
   };
 }

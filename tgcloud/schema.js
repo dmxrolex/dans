@@ -130,3 +130,66 @@ export const friends = table('friends', {
   loIdx: index('idx_friends_lo').on(t.lo),
   hiIdx: index('idx_friends_hi').on(t.hi),
 }));
+
+// Player progress: experience points. Level n+1 needs 250 * 2^(n-1) more XP than level n
+// (250 for level 2, 500 more for level 3, ...). Earning XP is wired later.
+export const progress = table('progress', {
+  tgId: integer('tg_id').primaryKey(),
+  xp:   integer('xp').notNull().default(0),
+});
+
+// Circles: chill groups linked to a Telegram channel. The channel's creator makes one
+// after adding the bot as an admin of the channel (that is how ownership is proven).
+export const circles = table('circles', {
+  slug:      text('slug').primaryKey(),
+  chatId:    integer('chat_id').notNull(),
+  title:     text('title').notNull(),
+  username:  text('username').notNull().default(''), // channel @username ('' for private channels)
+  about:     text('about').notNull().default(''),
+  photo:     text('photo').notNull().default(''),     // channel photo as a data: URL ('' = none)
+  owner:     integer('owner').notNull(),
+  ownerName: text('owner_name').notNull().default(''),
+  members:   integer('members').notNull().default(0),
+  created:   integer('created').notNull().default(0),
+  updated:   integer('updated').notNull().default(0), // last refresh of title/photo from Telegram
+}, (t) => ({
+  chatIdx:  index('idx_circles_chat').on(t.chatId),
+  ownerIdx: index('idx_circles_owner').on(t.owner),
+  sizeIdx:  index('idx_circles_members').on(t.members),
+}));
+
+// Circle membership: one circle per player at a time (key = tg_id).
+export const circleMembers = table('circle_members', {
+  tgId: integer('tg_id').primaryKey(),
+  slug: text('slug').notNull(),
+  ts:   integer('ts').notNull(),
+}, (t) => ({
+  slugIdx: index('idx_circle_members_slug').on(t.slug, t.ts),
+}));
+
+// Circle chat (kept for CIRCLE_CHAT_KEEP_MS).
+export const circleChat = table('circle_chat', {
+  id:   integer('id').primaryKey({ autoIncrement: true }),
+  slug: text('slug').notNull(),
+  tgId: integer('tg_id').notNull(),
+  name: text('name').notNull(),
+  look: text('look').notNull().default(''),
+  text: text('text').notNull(),
+  ts:   integer('ts').notNull(),
+}, (t) => ({
+  slugIdx: index('idx_circle_chat_slug').on(t.slug, t.id),
+  tsIdx:   index('idx_circle_chat_ts').on(t.ts),
+}));
+
+// Channels the bot was made an admin of (from my_chat_member updates), so the
+// creator can pick theirs in the app instead of typing it.
+export const botChannels = table('bot_channels', {
+  chatId:  integer('chat_id').primaryKey(),
+  title:   text('title').notNull(),
+  username: text('username').notNull().default(''),
+  addedBy: integer('added_by').notNull(),
+  admin:   integer('admin').notNull().default(1),
+  ts:      integer('ts').notNull(),
+}, (t) => ({
+  byIdx: index('idx_bot_channels_by').on(t.addedBy),
+}));

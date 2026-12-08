@@ -100,3 +100,11 @@ export const SCORE_DAILY_CAP = 20000;
 export const BIO_MAX = 80;
 export const MAX_FRIENDS = 300;
 export const MAX_PENDING_SENT = 50;
+
+// ---- Profile level (2026-12-09): level 2 at 250 XP, each next level needs double.
+export const XP_FIRST_LEVEL = 250;
+
+// ---- Circles: groups linked to a Telegram channel (2026-12-09). No member limit.
+export const CIRCLE_CHAT_KEEP_MS = 7 * 24 * 60 * 60 * 1000;
+export const CIRCLE_CHAT_HISTORY = 40;
+export const MAX_CIRCLES_PER_USER = 3;

@@ -1,6 +1,6 @@
 // Rooms: creator rooms (influencers, communities) and their activities.
 //
-// The 🏠 button opens the rooms panel: the room you're in (who made it, who's here, its
+// The score pill (and the Circles hub) opens the rooms panel: the room you're in (who made it, who's here, its
 // activity board and the creator's prize note), busy rooms to hop into, your own rooms
 // (create up to 3, pick activities, write a prize note, share the invite link).
 // Activities now: Paper Plane Targets (targets.js): your planes that land in a floor cell
@@ -20,12 +20,8 @@ export class Rooms {
   }
 
   build() {
-    const bar = $('leftBar');
-    const btn = document.createElement('button');
-    btn.className = 'round hud-btn rooms-hud'; btn.id = 'roomsBtn'; btn.dataset.sfx = 'open'; btn.setAttribute('aria-label', 'Rooms');
-    btn.innerHTML = '<svg viewBox="0 0 24 24" class="ic" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" fill="#fff" stroke="#120a24" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="10.5" r="1.8" fill="#ff4fd8"/></svg>';
-    bar.insertBefore(btn, $('toysBtn'));
-    btn.addEventListener('click', () => this.open());
+    // (the rooms panel opens from the score pill and from the Circles hub; the left
+    // button is the Circles button since 2026-12-09)
     this.pill = document.createElement('button');
     this.pill.id = 'scorePill'; this.pill.className = 'score-pill hidden'; this.pill.dataset.sfx = 'open';
     this.pill.addEventListener('click', () => this.open());
