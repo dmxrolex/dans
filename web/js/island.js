@@ -184,9 +184,11 @@ export function buildIsland(v, { canvasTex, roundedBox, ROOM }) {
   // ---------------------------------------------------------------- truss legs
   // the spans used to hang from the ceiling; now they stand on square towers
   v.trussMembers = []; // the spans were already built; this makes one more instanced mesh
-  for (const [x, z, h] of [[-13.6, 16, 14], [13.6, 16, 14], [-15, -3.5, 14], [15, -3.5, 14], [-12, -10.2, 12.6], [12, -10.2, 12.6]]) {
+  for (const [x, z, h] of [[-13.6, 16, 14], [13.6, 16, 14], [-15, -3.5, 14], [15, -3.5, 14], [-12, -9, 12.6], [12, -9, 12.6]]) {
     v.truss([x, 0, z], [x, h, z], 0.5);
-    put(roundedBox(0.9, 0.12, 0.9, 0.03), chrome, x, 0.06, z);
+    // black ballast base with a neon band
+    put(roundedBox(1.0, 0.3, 1.0, 0.05), v.trussMat || chrome, x, 0.15, z);
+    put(new THREE.BoxGeometry(1.03, 0.05, 1.03), v.trussLedMat || chrome, x, 0.22, z);
     v.colliders.push({ ...box(x - 0.45, z - 0.45, x + 0.45, z + 0.45), top: 99 });
   }
   v.finishTruss();

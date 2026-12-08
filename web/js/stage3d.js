@@ -17,7 +17,7 @@ import { avatarOf } from './avatar.js';
 import { makePixelDancer, frameOf, pixelTick, PFW, PFH, PIX_TOP, PIXEL_FOOT, PIXEL_CHARS, DANCE_FLAIR } from './pixelchars.js';
 import { DJ_NAME } from './music.js';
 import { makePost } from './bloom.js';
-import { Venue, canvasTex } from './venue.js';
+import { Venue, canvasTex, DANCE, groundAt } from './venue.js';
 import { skyTexture, NIGHT } from './island.js';
 import { DiscoBall } from './discoball.js';
 import { PaperPlanes } from './paperplane.js';
@@ -285,10 +285,10 @@ export class Stage3D {
     for (let j = 0; j < this.tileRows; j++) {
       for (let i = 0; i < this.tileCols; i++) {
         const x = (i - (this.tileCols - 1) / 2) * 1.2, z = -0.6 + j * 1.2 + 0.6;
-        m.makeTranslation(x, 0.03, z);
+        m.makeTranslation(x, DANCE.rise + 0.03, z);
         this.tiles.setMatrixAt(k, m);
         this.tiles.setColorAt(k, new THREE.Color('#ffffff'));
-        m2.makeTranslation(x, 0.065, z);
+        m2.makeTranslation(x, DANCE.rise + 0.065, z);
         this.tileGlow.setMatrixAt(k, m2);
         this.tileGlow.setColorAt(k, new THREE.Color('#000000'));
         k++;
@@ -299,8 +299,8 @@ export class Stage3D {
     // Neon grid lines between tiles.
     const pts = [];
     const x0 = -this.tileCols * 0.6, x1 = this.tileCols * 0.6, z0 = -0.6, z1 = -0.6 + this.tileRows * 1.2;
-    for (let i = 0; i <= this.tileCols; i++) { const x = x0 + i * 1.2; pts.push(x, 0.07, z0, x, 0.07, z1); }
-    for (let j = 0; j <= this.tileRows; j++) { const z = z0 + j * 1.2; pts.push(x0, 0.07, z, x1, 0.07, z); }
+    for (let i = 0; i <= this.tileCols; i++) { const x = x0 + i * 1.2; pts.push(x, DANCE.rise + 0.07, z0, x, DANCE.rise + 0.07, z1); }
+    for (let j = 0; j <= this.tileRows; j++) { const z = z0 + j * 1.2; pts.push(x0, DANCE.rise + 0.07, z, x1, DANCE.rise + 0.07, z); }
     const gridGeo = new THREE.BufferGeometry();
     gridGeo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
     this.gridMat = new THREE.LineBasicMaterial({ color: '#7dffb0', transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
@@ -329,6 +329,23 @@ export class Stage3D {
     this.eq.position.set(0, 1.2, -10.5);
     for (let i = 0; i < EQ_COLS * EQ_ROWS; i++) this.eq.setColorAt(i, new THREE.Color('#ffffff'));
     S.add(this.eq);
+    // the LED wall sits in a black polished frame on the stage (cells off = dark LEDs)
+    {
+      const frameMat = new THREE.MeshPhongMaterial({ color: '#0b0c11', specular: '#8a96b8', shininess: 120 });
+      const W = EQ_COLS * 0.98 + 0.5, H = EQ_ROWS * 0.98 + 0.6, z = -10.5;
+      const back = new THREE.Mesh(new THREE.BoxGeometry(W, H, 0.3), frameMat);
+      back.position.set(0, 1.2 + H / 2, z - 0.6); S.add(back);
+      for (const sx of [-1, 1]) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.35, H, 1.1), frameMat);
+        post.position.set(sx * (W / 2 - 0.05), 1.2 + H / 2, z - 0.15); S.add(post);
+        const strip = new THREE.Mesh(new THREE.BoxGeometry(0.05, H, 0.05), this.venue.neonMat2);
+        strip.position.set(sx * (W / 2 - 0.22), 1.2 + H / 2, z + 0.42); S.add(strip);
+      }
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(W, 0.35, 1.1), frameMat);
+      cap.position.set(0, 1.2 + H, z - 0.15); S.add(cap);
+      const capLed = new THREE.Mesh(new THREE.BoxGeometry(W - 0.4, 0.05, 0.05), this.venue.neonMat2);
+      capLed.position.set(0, 1.2 + H - 0.2, z + 0.42); S.add(capLed);
+    }
 
     // Truss + moving-head beams
     const beamGeo = new THREE.ConeGeometry(2.6, 20, 32, 1, true);
@@ -378,7 +395,7 @@ export class Stage3D {
     S.add(this.glow);
 
     // Disco ball: mirror tiles, pin spots, reflected rays and light spots (discoball.js)
-    this.disco = new DiscoBall(S, new THREE.Vector3(0, 10.2, 2.5), glowTex);
+    this.disco = new DiscoBall(S, new THREE.Vector3(0, 10.2, 2.5), glowTex, this.venue.ballHang);
 
     // LED pillars at the sides of the stage
     this.pillarCanvas = document.createElement('canvas');
@@ -986,7 +1003,7 @@ export class Stage3D {
       const v = this.viewFor(a);
       let [wx, wz] = floorToWorld(a.x + (a.ox || 0), a.y + (a.oy || 0));
       const seat = a.sit && a.show === false ? this.seatAt(wx, wz) : null;
-      let gy = 0;
+      let gy = seat ? 0 : groundAt(wx, wz);
       if (seat) {
         // pixel cards sit on the front edge seen from the front (so the seat cushion
         // doesn't hide them) and further back seen from the side/back
@@ -1098,7 +1115,7 @@ export class Stage3D {
       }
       if (v.group.visible && nSh < this.shadows.instanceMatrix.count) {
         const ss = (1 - Math.min(0.5, pf.dy)) * (1 - Math.min(0.45, lift * 0.6));
-        shM.makeScale(ss, 1, ss).setPosition(wx, 0.07, wz);
+        shM.makeScale(ss, 1, ss).setPosition(wx, gy + 0.07, wz);
         this.shadows.setMatrixAt(nSh++, shM);
       }
     }
@@ -1246,7 +1263,7 @@ export class Stage3D {
     const dist = TOPDOWN.dist * (S.zoom || 1) * (1 - 0.4 * Math.min(1, up / 0.5));
     const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
     const [wx, wz] = floorToWorld(S.roam.x, S.roam.y);
-    const goal = new THREE.Vector3(wx + fx * TOPDOWN.ahead, TOPDOWN.lookY, wz + fz * TOPDOWN.ahead);
+    const goal = new THREE.Vector3(wx + fx * TOPDOWN.ahead, TOPDOWN.lookY + groundAt(wx, wz), wz + fz * TOPDOWN.ahead);
     const k = this.roamSnap ? 1 : 1 - Math.exp(-dt * 8);
     this.roamSnap = false;
     this.roamFocus.lerp(goal, k);
@@ -1362,7 +1379,7 @@ export class Stage3D {
 
   updateEq(tl, hue, spec, t) {
     const m = new THREE.Matrix4();
-    const zero = new THREE.Matrix4().makeScale(0, 0, 0);
+    const off = this.eqOff || (this.eqOff = new THREE.Color('#06070c'));
     // Bodies are dark, saturated LED colours that only brighten on the kick, so the wall
     // never sits there as a flat pale glow; only the peak blocks are bright enough to bloom.
     const kickL = tl.kick * tl.kick * (0.35 + 0.65 * tl.energy);
@@ -1400,7 +1417,9 @@ export class Stage3D {
           else c.copy(bodyLo).lerp(bodyHi, r / EQ_ROWS);
           this.eq.setColorAt(i, c);
         } else {
-          this.eq.setMatrixAt(i, zero);
+          m.makeTranslation((col - (EQ_COLS - 1) / 2) * 0.98, 0.45 + r * 0.98, 0);
+          this.eq.setMatrixAt(i, m);
+          this.eq.setColorAt(i, off);
         }
       }
     }

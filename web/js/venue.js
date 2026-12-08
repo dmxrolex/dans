@@ -11,6 +11,16 @@ import { buildProps, updateProps } from './props.js';
 import { buildIsland, updateIsland } from './island.js';
 
 const FONT = '"Lilita One", Rubik, system-ui, sans-serif'; // no pixel fonts (owner 2026-12-09)
+// Raised dance floor (owner 2026-12-08): a black platform 0.4 m up with two-step
+// stairs on the front and both sides; the stage meets it at the back.
+export const DANCE = { x: 9.3, z0: -1.6, z1: 13.0, rise: 0.4, stair: 0.9 };
+// Ground height where a dancer stands: the platform top, ramping down over the stairs.
+export function groundAt(x, z) {
+  const ox = Math.abs(x) - DANCE.x, oz = z - DANCE.z1;
+  if (z < DANCE.z0) return 0;
+  const out = Math.max(ox, oz, 0);
+  return out >= DANCE.stair ? 0 : DANCE.rise * (1 - out / DANCE.stair);
+}
 export const BOOTH_SCALE = 1.45; // DJ desk + gear size (see the DJ booth build)
 // 4× the old floor (2026-12-09): twice as wide and twice as deep; the DJ wall stays where it was
 const ROOM = { x: 34, zBack: -13, zFront: 44, h: 17 };
@@ -153,6 +163,14 @@ export class Venue {
     const v = new THREE.Vector3().crossVectors(dir, u).normalize().multiplyScalar(size / 2);
     const corners = [u.clone().add(v), u.clone().sub(v), u.clone().negate().sub(v), u.clone().negate().add(v)];
     for (const c of corners) this.member(A.clone().add(c).toArray(), B.clone().add(c).toArray(), 0.04);
+    // horizontal spans carry an LED strip under the bottom face
+    if (Math.abs(dir.y) < 0.1) {
+      if (!this.trussLedMat) this.trussLedMat = new THREE.MeshBasicMaterial({ color: '#ff3d7f', fog: false });
+      const led = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.05, len), this.trussLedMat);
+      led.position.copy(A).add(B).multiplyScalar(0.5); led.position.y -= size / 2 + 0.05;
+      led.lookAt(B.x, led.position.y, B.z);
+      this.S.add(led);
+    }
     const step = size * 1.2;
     const n = Math.max(1, Math.floor(len / step));
     for (let i = 0; i < n; i++) {
@@ -167,8 +185,8 @@ export class Venue {
   }
 
   finishTruss() {
-    const geo = new THREE.CylinderGeometry(1, 1, 1, 6, 1);
-    const mesh = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: '#9aa3b5' }), this.trussMembers.length);
+    const geo = new THREE.CylinderGeometry(1, 1, 1, 8, 1);
+    const mesh = new THREE.InstancedMesh(geo, this.trussMat || (this.trussMat = new THREE.MeshPhongMaterial({ color: '#0c0e13', specular: '#c8d2ee', shininess: 140 })), this.trussMembers.length);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
     const yAxis = new THREE.Vector3(0, 1, 0);
     this.trussMembers.forEach((t, i) => {
@@ -230,23 +248,52 @@ export class Venue {
 
     this.murals = []; // the wall murals went with the walls (2026-12-08)
 
-    // ---- stage
-    const stage = this.add(new THREE.Mesh(roundedBox(22, 1.2, 8, 0.12), darkMetal), 0, 0.6, -5.6);
+    // ---- stage: runs back to the DJ wall, so nothing behind it is left open
+    const SZ0 = -12.9, SZ1 = -1.6, SD = SZ1 - SZ0, SC = (SZ0 + SZ1) / 2;
+    const stage = this.add(new THREE.Mesh(roundedBox(22, 1.2, SD, 0.12), darkMetal), 0, 0.6, SC);
     stage.userData.solid = true;
-    const deck = new THREE.Mesh(new THREE.PlaneGeometry(21.6, 7.6), lam('#ffffff', { map: deckTexture() }));
+    const deck = new THREE.Mesh(new THREE.PlaneGeometry(21.6, SD - 0.4), lam('#ffffff', { map: deckTexture() }));
     deck.rotation.x = -Math.PI / 2;
-    this.add(deck, 0, 1.211, -5.6);
+    this.add(deck, 0, 1.211, SC);
     this.skirtTex = skirtTexture();
     this.skirtMat = new THREE.MeshBasicMaterial({ map: this.skirtTex, color: '#7dffb0', fog: false });
     this.add(new THREE.Mesh(new THREE.PlaneGeometry(21.4, 0.82), this.skirtMat), 0, 0.6, -1.585);
     for (const y of [1.22, 0.06]) this.add(new THREE.Mesh(new THREE.BoxGeometry(22, 0.07, 0.09), this.neonMat), 0, y, -1.56);
-    // stairs on both sides
-    for (const sx of [-8.6, 8.6]) {
+    // the stage sides are clad the same way (LED skirt between two neon lines)
+    for (const sx of [-1, 1]) {
+      const side = new THREE.Mesh(new THREE.PlaneGeometry(SD - 0.4, 0.82), this.skirtMat);
+      side.rotation.y = sx * Math.PI / 2;
+      this.add(side, sx * 11.015, 0.6, SC);
+      for (const y of [1.22, 0.06]) this.add(new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.07, SD), this.neonMat), sx * 11.04, y, SC);
+    }
+    // stairs on both sides (from the dance platform up to the stage)
+    for (const sx of [-8.2, 8.2]) {
       for (let k = 0; k < 3; k++) {
-        const st = new THREE.Mesh(roundedBox(2.2, 0.4 * (k + 1), 0.55, 0.05), metal);
+        const st = new THREE.Mesh(roundedBox(2.2, 0.4 * (k + 1), 0.55, 0.05), darkMetal);
         this.add(st, sx, 0.2 * (k + 1), -1.6 + 0.55 * (2 - k) + 0.28);
         this.add(new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.03, 0.05), this.neonMat2), sx, 0.4 * (k + 1) + 0.01, -1.6 + 0.55 * (2 - k) + 0.55);
       }
+    }
+
+    // ---- raised dance floor: black platform, two-step stairs on three sides
+    {
+      const R = DANCE.rise, X = DANCE.x, Z0 = DANCE.z0, Z1 = DANCE.z1, W = DANCE.stair;
+      const black = new THREE.MeshPhongMaterial({ color: '#0b0c11', specular: '#6c7896', shininess: 90 });
+      this.add(new THREE.Mesh(new THREE.BoxGeometry(X * 2, R, Z1 - Z0), black), 0, R / 2, (Z0 + Z1) / 2);
+      const steps = [[R * 2 / 3, W / 4], [R / 3, W * 3 / 4]]; // [top, offset of the step's centre]
+      for (const [top, off] of steps) {
+        // front
+        this.add(new THREE.Mesh(new THREE.BoxGeometry((X + off + W / 4) * 2, top, W / 2), black), 0, top / 2, Z1 + off);
+        this.add(new THREE.Mesh(new THREE.BoxGeometry((X + off + W / 4) * 2, 0.03, 0.05), this.neonMat2), 0, top + 0.005, Z1 + off + W / 4 - 0.03);
+        // sides
+        for (const sx of [-1, 1]) {
+          this.add(new THREE.Mesh(new THREE.BoxGeometry(W / 2, top, Z1 + off - Z0), black), sx * (X + off), top / 2, (Z0 + Z1 + off) / 2);
+          this.add(new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.03, Z1 + off - Z0), this.neonMat2), sx * (X + off + W / 4 - 0.03), top + 0.005, (Z0 + Z1 + off) / 2);
+        }
+      }
+      // neon edge round the platform top
+      this.add(new THREE.Mesh(new THREE.BoxGeometry(X * 2, 0.04, 0.06), this.neonMat), 0, R + 0.005, Z1 - 0.03);
+      for (const sx of [-1, 1]) this.add(new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.04, Z1 - Z0), this.neonMat), sx * (X - 0.03), R + 0.005, (Z0 + Z1) / 2);
     }
     // low crowd barricade in front of the stage
     const barMat = new THREE.MeshPhongMaterial({ color: '#8d97aa', specular: '#ffffff', shininess: 80 });
@@ -254,14 +301,14 @@ export class Venue {
       const x0 = sx * 1.2, x1 = sx * 7.4;
       const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, Math.abs(x1 - x0), 8), barMat);
       rail.rotation.z = Math.PI / 2;
-      this.add(rail, (x0 + x1) / 2, 0.82, -0.95);
-      const rail2 = rail.clone(); this.add(rail2, (x0 + x1) / 2, 0.15, -0.95);
+      this.add(rail, (x0 + x1) / 2, DANCE.rise + 0.82, -0.95);
+      const rail2 = rail.clone(); this.add(rail2, (x0 + x1) / 2, DANCE.rise + 0.15, -0.95);
       for (let x = x0; Math.abs(x) <= Math.abs(x1) + 0.01; x += sx * 0.22) {
-        this.add(new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.67, 5), barMat), x, 0.485, -0.95);
+        this.add(new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.67, 5), barMat), x, DANCE.rise + 0.485, -0.95);
       }
       for (const fx of [x0, x1]) {
         const foot = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.05, 0.6), barMat);
-        this.add(foot, fx, 0.03, -0.95);
+        this.add(foot, fx, DANCE.rise + 0.03, -0.95);
       }
     }
 
@@ -466,12 +513,18 @@ export class Venue {
       }
     }
 
-    // ---- truss: front + back spans, towers on the stage, side spans over the crowd
+    // ---- truss (black polished, LED strip under every span): front + back spans,
+    // side spans over the crowd, and a cross over the floor that carries the disco
+    // ball. Everything stands on the towers in island.js.
     this.truss([-15, 14, -3.5], [15, 14, -3.5]);
     this.truss([-12, 12.6, -9], [12, 12.6, -9]);
-    for (const sx of [-12.6, 12.6]) this.truss([sx, 1.2, -3.5], [sx, 14, -3.5]);
     for (const sx of [-13.6, 13.6]) this.truss([sx, 14, -3.5], [sx, 14, 16]);
     this.truss([-13.6, 14, 16], [13.6, 14, 16]);
+    this.truss([-13.35, 14, 2.5], [13.35, 14, 2.5], 0.4);  // ball cross: side to side
+    this.truss([0, 14.4, -3.25], [0, 14.4, 15.75], 0.4);   // and front to back, sat on top
+    // motor hoist where the cross meets: the ball's chain hangs from it
+    this.add(new THREE.Mesh(roundedBox(0.5, 0.42, 0.5, 0.06), darkMetal), 0, 13.55, 2.5);
+    this.ballHang = { x: 0, y: 13.34, z: 2.5 };
     this.finishTruss();
     // par cans on the side trusses (small lights pointing down)
     this.pars = [];
@@ -552,6 +605,7 @@ export class Venue {
     this.skirtTex.offset.x -= dt * (drop ? 1.2 : 0.35) * (tl.track.bpm || 120) / 120;
     this.skirtMat.color.copy(hsl(hue + 60, 1, 0.45 + 0.35 * kick * e));
     this.neonMat2.color.copy(hsl(hue + 200, 1, 0.55 + 0.25 * kick));
+    if (this.trussLedMat) this.trussLedMat.color.copy(hsl(hue + 300 + (drop ? beat * 40 : 0), 1, 0.42 + 0.3 * kick * e));
     // speaker cones pump on the kick; their LED rings flash with it
     for (const c of this.cones) c.scale.set(1, 1 + 0.9 * kick * e, 1);
     for (const r of this.spkRings) {

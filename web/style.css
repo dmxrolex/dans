@@ -1444,3 +1444,34 @@ button.sx-bal { padding-right: 4px; cursor: pointer; }
   .sx-rays, .sx-motes i, .sx-big, .sx-orb .sx-hearts, .sx-buy.armed { animation: none !important; }
 }
 .sx-tile .sx-unit { margin-top: -4px; font: 600 11px var(--ios); color: var(--l3); text-transform: uppercase; letter-spacing: 0.6px; }
+
+/* ---- computer: key badges on the HUD buttons + the H help card (pckeys.js) ---- */
+body.pc [data-key] { position: relative; }
+#actions #showBtn[data-key], #actions #planeBtn[data-key] { position: fixed; }
+body.pc [data-key]::after {
+  content: attr(data-key); position: absolute; right: -4px; bottom: -4px; min-width: 16px; height: 16px; padding: 0 3px;
+  border-radius: 5px; background: rgba(10, 12, 20, 0.88); border: 1px solid rgba(255, 255, 255, 0.28); color: #fff;
+  font: 700 10px/14px var(--font, system-ui), sans-serif; text-align: center; pointer-events: none; box-sizing: border-box;
+}
+body.pc #showBtn.hidden::after { display: none; }
+body.pc #moveDock { counter-reset: mv; }
+body.pc #moveDock .dock-move { position: relative; counter-increment: mv; }
+body.pc #moveDock .dock-move::after {
+  content: counter(mv); position: absolute; right: -2px; top: -2px; min-width: 15px; height: 15px; border-radius: 5px;
+  background: rgba(10, 12, 20, 0.88); border: 1px solid rgba(255, 255, 255, 0.28); color: #fff; font: 700 9px/13px system-ui, sans-serif;
+  text-align: center; pointer-events: none; box-sizing: border-box;
+}
+#keyHelp {
+  position: fixed; z-index: 8; left: 50%; transform: translateX(-50%); top: calc(var(--safe-top, 0px) + 110px);
+  display: grid; grid-template-columns: repeat(4, auto); gap: 6px 16px; padding: 10px 14px; border-radius: 14px;
+  background: rgba(10, 12, 20, 0.78); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  color: #e8ecf6; font: 500 12px/1.3 system-ui, sans-serif; pointer-events: none; transition: opacity 0.3s;
+}
+#keyHelp.hidden { display: none; }
+#keyHelp div { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+#keyHelp kbd {
+  padding: 1px 6px; border-radius: 5px; border: 1px solid rgba(255, 255, 255, 0.3); background: rgba(255, 255, 255, 0.08);
+  font: 700 11px/16px system-ui, sans-serif; color: #fff;
+}
+#keyHelp .kh-foot { grid-column: 1 / -1; justify-content: center; opacity: 0.7; }
+@media (max-width: 760px) { #keyHelp { grid-template-columns: repeat(2, auto); } }

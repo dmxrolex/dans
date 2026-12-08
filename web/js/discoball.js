@@ -76,7 +76,7 @@ function hitRoom(o, d, out) {
 }
 
 export class DiscoBall {
-  constructor(scene, pos, glowTex) {
+  constructor(scene, pos, glowTex, hang) {
     this.pos = pos.clone();
     this.group = new THREE.Group();
     this.group.position.copy(this.pos);
@@ -120,8 +120,11 @@ export class DiscoBall {
     const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.2, 0.22, 12), new THREE.MeshBasicMaterial({ color: '#2a2d38' }));
     cap.position.y = R + 0.05;
     this.group.add(cap);
-    const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, ROOM.h - this.pos.y), new THREE.MeshBasicMaterial({ color: '#1a1c24' }));
-    cable.position.y = (ROOM.h - this.pos.y) / 2 + R;
+    // chain up to the motor hoist on the truss cross over the floor (venue.js)
+    const top = (hang && hang.y) || ROOM.h;
+    const len = top - this.pos.y - R;
+    const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, len, 6), new THREE.MeshPhongMaterial({ color: '#20232c', specular: '#aab4d0', shininess: 80 }));
+    cable.position.y = R + len / 2;
     this.group.add(cable);
 
     // halo

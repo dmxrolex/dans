@@ -11,6 +11,7 @@
 // lift and flutters down tumbling, lies on the floor and fades out after a few seconds.
 // A gentle touchdown skids to a stop instead. A soft trail and a floor shadow follow it.
 import * as THREE from '../vendor/three.module.min.js';
+import { groundAt } from './venue.js';
 
 const G = 9.8;
 const TRIM = 5.6;     // speed (m/s) where lift equals weight
@@ -128,7 +129,7 @@ export class PaperPlanes {
     }
   }
 
-  floorAt(x, z) { return z < STAGE_Z && Math.abs(x) < 11 ? DECK_Y : 0; }
+  floorAt(x, z) { return z < STAGE_Z && Math.abs(x) < 11 ? DECK_Y : groundAt(x, z); }
 
   // what the plane at (x, y, z) runs into, as an outward normal [nx, nz], else null
   hit(p, x, y, z) {

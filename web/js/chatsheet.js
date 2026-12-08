@@ -69,6 +69,8 @@ export class ChatSheet {
       if (dy > 70) this.close();
     });
     $('chatBtn').addEventListener('click', () => this.open());
+    // computer: Esc closes the chat (pckeys.js opens it with Enter / T)
+    window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && this.isOpen()) { e.preventDefault(); this.close(); } });
   }
 
   isOpen() { return !this.el.classList.contains('hidden'); }

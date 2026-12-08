@@ -362,9 +362,9 @@ export function buildProps(v, { canvasTex, roundedBox, ROOM, FONT }) {
   // ======================================================== stage-side colliders
   // The area behind the stage is walkable now: keep people out of the stage,
   // its stairs and the crowd barricade.
-  v.colliders.push({ ...box(-11.2, -9.8, 11.2, -1.5), top: 1.3 });
+  v.colliders.push({ ...box(-11.2, -13.2, 11.2, -1.5), top: 1.3 });
   for (const s of [-1, 1]) {
-    v.colliders.push({ ...box(Math.min(s * 7.5, s * 9.8), -1.7, Math.max(s * 7.5, s * 9.8), -0.15), top: 1.2 });
+    v.colliders.push({ ...box(Math.min(s * 7.1, s * 9.3), -1.7, Math.max(s * 7.1, s * 9.3), -0.15), top: 1.2 });
     v.colliders.push({ ...box(Math.min(s * 1.15, s * 7.5), -1.05, Math.max(s * 1.15, s * 7.5), -0.85), top: 0.9 });
   }
 }
