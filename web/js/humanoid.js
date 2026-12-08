@@ -16,7 +16,8 @@
 // Moves (index = MOVES in sprites.js): 0 Bounce, 1 Hands up, 2 Sway, 3 Jump, 4 Pump,
 // 5 Spin, 6 Shuffle, 7 Wave, then the disco set: 8 Disco Point, 9 Hustle, 10 Bump,
 // 11 Twist, 12 Step Clap, 13 Robot, 14 Floss, 15 Charleston, 16 Cabbage Patch,
-// 17 Sprinkler. Each move also picks a hand shape (HANDS). Hair, skirts and ribbons (the VRM spring chains) trail
+// 17 Sprinkler; performer-only (DJ): 18 Hands Behind Head, 19 Hip Shake, 20 Body Roll,
+// 21 Shoulder Shimmy, 22 Hair Flip, 23 Slow Wind. Each move also picks a hand shape (HANDS). Hair, skirts and ribbons (the VRM spring chains) trail
 // behind with one damped spring per character, not a physics sim, so 30+ dancers stay cheap.
 
 const BONES = [
@@ -180,6 +181,7 @@ export function makeHumanoid(root, info = {}) {
       const side = Math.sin(PI * bf);                    // left/right every beat
       const m = s.move | 0;
       const k = (a) => a * W * amp;
+      const onHip = (sd) => { armZ(sd, W * 0.55); armX(sd, W * 1.2); elbow(sd, W * 1.9); }; // hand on the hip, elbow out
       switch (m) {
         case 0: // Bounce
           hset('fist');
@@ -392,6 +394,78 @@ export function makeHumanoid(root, info = {}) {
           add('head', k(-0.05), W * s * 0.75 * (1 - pos)); add('chest', 0, W * -s * 0.3 * pos);
           add('hips', 0, W * -s * 0.15 * pos);
           drop += crouch(k(0.18 + 0.12 * (q < 2 ? Math.abs(Math.cos(PI * q * 2)) : 0.4)));
+          break;
+        }
+        // ---- performer moves (18-23): only the DJ uses them (not in the players' moves list)
+        case 18: { // Hands Behind Head: both hands behind the head, hips rock side to side on every beat
+          hset('relax');
+          for (const sd of [1, -1]) { armZ(sd, W * 1.6); armX(sd, W * -2.05); elbow(sd, W * 2.45); armFwd(sd, W * 0.25); }
+          const hip = Math.sin(PI * bf) * W;
+          shiftX += 0.11 * hip * amp; add('hips', 0, 0.18 * hip, 0.34 * hip * amp);
+          add('spine', 0, 0, -0.14 * hip); add('chest', -0.06 * W, -0.08 * hip, -0.08 * hip);
+          add('head', k(0.06 * dip), 0, 0.12 * hip);
+          knee(hip > 0 ? -1 : 1, W * 0.3 * Math.abs(hip));
+          drop += crouch(k(0.18 + 0.08 * dip));
+          break;
+        }
+        case 19: { // Hip Shake: hands on the hips, quick hip shakes left-right twice a beat
+          hset('relax');
+          for (const sd of [1, -1]) { onHip(sd); }
+          const sh = Math.sin(2 * PI * bf) * W * amp;
+          shiftX += 0.08 * sh; add('hips', 0, 0.16 * sh, 0.32 * sh);
+          add('spine', k(0.05), 0, -0.12 * sh); add('chest', 0, 0, -0.06 * sh);
+          knee(1, W * (0.22 + 0.2 * Math.max(0, -sh))); knee(-1, W * (0.22 + 0.2 * Math.max(0, sh)));
+          add('head', k(0.08 * dip), 0, 0.06 * sh);
+          drop += crouch(k(0.3 + 0.06 * dip));
+          break;
+        }
+        case 20: { // Body Roll: a wave rolls up from the knees to the head every two beats, a hand slides down
+          hset('relax', 'flat');
+          const ph = PI * bf; // one roll per 2 beats
+          const wv = (d) => Math.sin(ph - d) * W * amp;
+          knee(1, 0.35 * Math.max(0, wv(0)) + 0.15 * W); knee(-1, 0.35 * Math.max(0, wv(0)) + 0.15 * W);
+          add('hips', -0.18 * wv(0.6)); add('spine', 0.16 * wv(1.2)); add('chest', 0.16 * wv(1.8)); add('head', 0.16 * wv(2.4));
+          shiftZ += 0.04 * wv(0.6);
+          const slide = 0.5 + 0.5 * Math.cos(ph); // hand from the head down the side
+          armZ(-1, W * (0.35 + 1.4 * slide)); armX(-1, W * (-0.4 - 1.4 * slide)); elbow(-1, W * (1.0 + 1.2 * slide));
+          onHip(1); // other hand on the hip
+          drop += crouch(k(0.22 + 0.1 * Math.max(0, wv(0))));
+          break;
+        }
+        case 21: { // Shoulder Shimmy: lean in, shoulders flick fast, arms bent out to the sides
+          hset('relax');
+          const sm = Math.sin(4 * PI * bf) * W * amp;
+          add('leftShoulder', 0, 0, 0.18 * sm); add('rightShoulder', 0, 0, 0.18 * sm);
+          add('chest', 0, 0.22 * sm); add('spine', W * 0.22, 0, 0); add('head', W * -0.12, -0.1 * sm);
+          for (const sd of [1, -1]) { armZ(sd, W * 0.75); armX(sd, W * -0.5); elbow(sd, W * 1.7); }
+          add('hips', 0, 0, k(0.12 * side)); shiftX += k(0.03 * side);
+          drop += crouch(k(0.34 + 0.08 * dip));
+          break;
+        }
+        case 22: { // Hair Flip: hand behind the head, other on the hip, hips swing; a head flip every 4 beats
+          hset('relax');
+          const sd = Math.floor(bf / 8) % 2 ? 1 : -1;
+          armZ(sd, W * 1.5); armX(sd, W * -2.0); elbow(sd, W * 2.3);
+          onHip(-sd);
+          const hip = Math.sin(PI * bf) * W;
+          shiftX += 0.1 * hip * amp; add('hips', 0, 0.16 * hip, 0.32 * hip * amp); add('spine', 0, 0, -0.12 * hip);
+          const q = (bf % 4) / 4, flip = q > 0.75 ? Math.sin(PI * (q - 0.75) * 4) : 0;
+          add('head', W * (-0.3 * flip + 0.05), W * sd * 0.35 * flip, W * -sd * 0.4 * flip);
+          add('chest', W * -0.12 * flip);
+          drop += crouch(k(0.2 + 0.08 * dip));
+          break;
+        }
+        case 23: { // Slow Wind: hips circle low and slow, arms up and waving like smoke
+          hset('open');
+          const c = 2 * PI * bf / 4, cx = Math.cos(c) * W, cz = Math.sin(c) * W;
+          shiftX += 0.1 * cx * amp; shiftZ += 0.07 * cz * amp;
+          add('hips', 0.16 * cz, 0, 0.3 * cx * amp); add('spine', -0.08 * cz, 0, -0.14 * cx); add('chest', 0, 0, -0.06 * cx);
+          for (const sd of [1, -1]) {
+            armZ(sd, W * (2.0 + 0.2 * Math.sin(c * 2 + sd))); armFwd(sd, W * 0.2 * Math.sin(c + sd)); elbow(sd, W * (0.5 + 0.3 * Math.sin(c * 2 + sd * 1.3)));
+          }
+          add('head', W * -0.1, 0, 0.12 * cx);
+          const low = 0.5 - 0.5 * Math.cos(c / 2);
+          drop += crouch(k(0.25 + 0.3 * low));
           break;
         }
       }

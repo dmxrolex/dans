@@ -29,7 +29,16 @@ export const FLOOR = { x0: -7.4, x1: 7.4, z0: 0.5, z1: 9.4 };
 const CHAR_H = 2.0;            // crowd sprite height (world units)
 const PIX = 2.05 / 80;         // pixel characters: world units per art pixel (~2 units tall)
 const CHAR3D_SCALE = 1.6;      // 3D characters: metres in the model -> world units (big, Brawl Stars-like)
-const DJ_CHARACTER = 1;        // the DJ is a 3D character too (index in CHARACTERS)
+const DJ_CHARACTER = 3;        // the DJ is a 3D character too (index in CHARACTERS): Vita
+// The DJ's own performer moves (humanoid.js 18-23) by song section; a new one every
+// 4 bars, the same on every phone. Slow sensual moves go half-time on fast songs.
+const DJ_SETS = {
+  drop: [19, 18, 1, 22, 21, 19],
+  build: [21, 20, 18],
+  break: [23, 20, 22],
+  other: [20, 22, 18, 23, 19, 21],
+};
+const DJ_HALF = new Set([18, 20, 22, 23]);
 // Walking around: a Brawl Stars-style camera, high and a little behind me,
 // looking down at `pitch` radians, fixed (no turning). Distance scales with zoom.
 // Everything above `cut` metres is cut away so the room reads like a dollhouse.
@@ -641,7 +650,9 @@ export class Stage3D {
     const st = clamp(1 / Math.cos(clamp(lookDown, 0, 1.2)), 1, 1.75);
 
     // DJ
-    const djMove = tl.isDrop ? 1 : tl.section.name === 'build' ? 4 : 0;
+    const djSet = DJ_SETS[tl.section.name] || DJ_SETS.other;
+    const djMove = djSet[Math.floor(tl.beatF / 16) % djSet.length];
+    const djBeat = DJ_HALF.has(djMove) && (tl.track.bpm || 120) >= 118 ? tl.beatF / 2 : tl.beatF;
     if (!this.djChar && isCharacterLoaded(DJ_CHARACTER)) {
       this.djChar = makeCharacter(DJ_CHARACTER);
       this.djChar.root.scale.setScalar(CHAR3D_SCALE * 1.15);
@@ -650,9 +661,9 @@ export class Stage3D {
       this.dj.visible = false;
     }
     if (this.djChar) {
-      this.djChar.anim.update(dt, { t, beatF: tl.beatF, energy: e, move: djMove, show: true, joy: tl.isDrop });
+      this.djChar.anim.update(dt, { t, beatF: djBeat, energy: e, move: djMove, show: true, joy: tl.isDrop });
     } else {
-      this.setFrame(this.dj, this.djSheet, poseFrame(djMove, tl.beatF, e, false, 0), false, 2.9);
+      this.setFrame(this.dj, this.djSheet, poseFrame(tl.isDrop ? 1 : 0, tl.beatF, e, false, 0), false, 2.9);
       this.dj.scale.y *= st;
       this.dj.position.y = this.venue.djFloorY;
       faceCam(this.dj, 0, this.venue.djZ);

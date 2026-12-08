@@ -87,7 +87,7 @@ export function loadCharacter(i) {
 }
 
 // Only the 3D characters still in use: the DJ (Ren) and the premium Rubi.
-export const USED_3D = [1, 5];
+export const USED_3D = [3, 5]; // Vita (the DJ) and Rubi (premium)
 export function preloadCharacters() {
   return Promise.allSettled(USED_3D.map((i) => loadCharacter(i)));
 }
