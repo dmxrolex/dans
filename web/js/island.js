@@ -17,26 +17,32 @@ export const NIGHT = '#1d1840'; // fog + the sky's horizon, so the sea fades int
 // rng with a fixed seed: every phone builds the same island
 function rand(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
 
+// Equirectangular night sky (stage3d sets EquirectangularReflectionMapping), so it
+// turns with the camera when you look around: top row = straight up, middle row =
+// the horizon, everything below the horizon is the fog colour (the sea covers it).
 export function skyTexture(canvasTex) {
-  return canvasTex(512, 512, (g, w, h) => {
-    const gr = g.createLinearGradient(0, 0, 0, h);
-    gr.addColorStop(0, '#05040f'); gr.addColorStop(0.55, '#120d2c'); gr.addColorStop(0.82, '#2a1f55'); gr.addColorStop(1, NIGHT);
-    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  return canvasTex(2048, 1024, (g, w, h) => {
+    const gr = g.createLinearGradient(0, 0, 0, h / 2);
+    gr.addColorStop(0, '#05040f'); gr.addColorStop(0.55, '#100c28'); gr.addColorStop(0.85, '#2a1f55'); gr.addColorStop(1, NIGHT);
+    g.fillStyle = gr; g.fillRect(0, 0, w, h / 2);
+    g.fillStyle = NIGHT; g.fillRect(0, h / 2, w, h / 2);
     const r = rand(7);
-    for (let i = 0; i < 260; i++) {
-      const y = r() * h * 0.75, a = 0.25 + r() * 0.75 * (1 - y / (h * 0.8));
-      g.fillStyle = `rgba(255,255,255,${a.toFixed(2)})`;
-      const s = r() < 0.08 ? 2 : 1;
-      g.fillRect(r() * w, y, s, s);
+    for (let i = 0; i < 1100; i++) {
+      // uniform over the dome: fewer stars per row near the top (rows are stretched there)
+      const el = Math.asin(0.08 + r() * 0.92), y = (0.5 - el / Math.PI) * h;
+      const a = (0.2 + r() * 0.6) * Math.min(1, (h / 2 - y) / (h * 0.08));
+      const big = r() < 0.05;
+      g.fillStyle = `rgba(255,255,255,${(big ? Math.min(1, a + 0.3) : a).toFixed(2)})`;
+      g.fillRect(r() * w, y, big ? 1.6 : 1, big ? 1.6 : 1);
     }
-    // moon with a soft halo
-    const mx = w * 0.78, my = h * 0.2;
-    const halo = g.createRadialGradient(mx, my, 0, mx, my, 70);
+    // moon over the stage (looking -z), up ~24 degrees, with a soft halo
+    const mx = w * 0.27, my = h * (0.5 - 24 / 180);
+    const halo = g.createRadialGradient(mx, my, 0, mx, my, 120);
     halo.addColorStop(0, 'rgba(255,244,214,0.5)'); halo.addColorStop(1, 'rgba(255,244,214,0)');
-    g.fillStyle = halo; g.fillRect(mx - 70, my - 70, 140, 140);
-    g.fillStyle = '#fff4d6'; g.beginPath(); g.arc(mx, my, 17, 0, TAU); g.fill();
+    g.fillStyle = halo; g.fillRect(mx - 120, my - 120, 240, 240);
+    g.fillStyle = '#fff4d6'; g.beginPath(); g.ellipse(mx, my, 26, 24, 0, 0, TAU); g.fill();
     g.fillStyle = 'rgba(200,190,170,0.35)';
-    for (const [dx, dy, rr] of [[-5, -4, 4], [6, 3, 3], [-2, 7, 2.5]]) { g.beginPath(); g.arc(mx + dx, my + dy, rr, 0, TAU); g.fill(); }
+    for (const [dx, dy, rr] of [[-8, -6, 6], [9, 4, 5], [-3, 11, 4]]) { g.beginPath(); g.arc(mx + dx, my + dy, rr, 0, TAU); g.fill(); }
   });
 }
 

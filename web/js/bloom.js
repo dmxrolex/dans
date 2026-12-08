@@ -20,6 +20,10 @@ void main() {
   vec3 s = texture2D(tSrc, vUv + uTexel * vec2(-1.0, -1.0)).rgb + texture2D(tSrc, vUv + uTexel * vec2(1.0, -1.0)).rgb
          + texture2D(tSrc, vUv + uTexel * vec2(-1.0, 1.0)).rgb + texture2D(tSrc, vUv + uTexel * vec2(1.0, 1.0)).rgb;
   s *= 0.25;
+  // A NaN/Inf pixel in the scene (a degenerate normal, a half-float overflow) would be
+  // smeared by the blur and the long streak into big white blocks: drop it here.
+  if (any(isnan(s)) || any(isinf(s))) s = vec3(0.0);
+  s = clamp(s, 0.0, 32.0);
   float l = max(max(s.r, s.g), s.b);
   float w = clamp((l - uThr) / uKnee, 0.0, 1.0);
   gl_FragColor = vec4(s * w * w, 1.0);
@@ -59,6 +63,7 @@ uniform vec3 uStreakCol, uHazeCol;
 varying vec2 vUv;
 void main() {
   vec3 c = texture2D(tBase, vUv).rgb;
+  if (any(isnan(c)) || any(isinf(c))) c = vec3(0.0);
   c += texture2D(tBloom, vUv).rgb * uBloom;
   c += texture2D(tStreak, vUv).rgb * uStreakCol * uStreak;
   // haze: lifts the darks toward a lime/white glow (smoke lit by the stage)
@@ -98,6 +103,7 @@ export function makePost(renderer) {
 
   const post = {
     enabled: true,
+    targets: { main, a, s2 }, // dev checks
     bloom: 1.1, streak: 0.9, haze: 0.08,
     tint(haze, streak) { comp.uniforms.uHazeCol.value.copy(haze); comp.uniforms.uStreakCol.value.copy(streak); },
     setSize(w, h) { // drawing-buffer pixels

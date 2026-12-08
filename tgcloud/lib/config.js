@@ -17,6 +17,7 @@ export const POS_Y = [-1.45, 4.85]; // -1.45 = behind the stage (walkable since 
 export const STATE_SHOW = 1;   // joined the show (dancing on the floor)
 export const STATE_WALK = 2;   // running right now
 export const STATE_LEFT = 4;   // facing left (for the sprite flip)
+export const STATE_SIT = 8;    // sitting on a lounge sofa seat (position = the seat)
 // Most avatars sent to one client (keeps phones fast).
 export const MAX_PLAYERS_RETURNED = 120;
 

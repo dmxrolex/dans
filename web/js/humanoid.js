@@ -132,6 +132,9 @@ export function makeHumanoid(root, info = {}) {
   const hset = (l, r = l) => { hand[1] = l; hand[-1] = r; };
 
   const SM = {}; let smX = 0, smZ = 0, smD = 0;
+  // sitting (lounge sofas): thighs level, shins down, so the hips drop by a thigh
+  const thigh = B.leftLowerLeg ? B.leftLowerLeg.position.length() : 0.4;
+  let sitW = 0;
   let walkW = 0, showW = 0, blinkAt = 1 + Math.random() * 3, blinkT = -1, joyW = 0;
   const sway = { x: 0, z: 0, vx: 0, vz: 0 };
   let lastYaw = null;
@@ -140,7 +143,8 @@ export function makeHumanoid(root, info = {}) {
     dt = Math.min(dt, 0.1);
     const t = s.t + seed;
     for (const n of BONES) { if (!P[n]) P[n] = [0, 0, 0]; else P[n].fill(0); }
-    walkW += ((s.walking ? 1 : 0) - walkW) * Math.min(1, dt * 10);
+    walkW += ((s.walking && !s.sit ? 1 : 0) - walkW) * Math.min(1, dt * 10);
+    sitW += ((s.sit ? 1 : 0) - sitW) * Math.min(1, dt * 8);
     showW += ((s.show && !s.walking ? 1 : 0) - showW) * Math.min(1, dt * 5);
     const e = clamp(s.energy ?? 0.5, 0, 1), amp = 0.45 + 0.55 * e;
     let drop = 0, lift = 0, shiftX = 0, shiftZ = 0;
@@ -157,6 +161,19 @@ export function makeHumanoid(root, info = {}) {
       add('hips', 0, 0, 0.03 * Math.sin(t * 0.55) * idleW);
       add('spine', 0, 0, -0.03 * Math.sin(t * 0.55) * idleW);
       add('head', 0.05 * Math.sin(t * 0.37) * idleW, 0.35 * Math.sin(t * 0.23) * Math.sin(t * 0.61) * idleW, 0.04 * Math.sin(t * 0.3) * idleW);
+    }
+
+    // ---- sitting: thighs forward, knees bent, hands resting on the knees
+    if (sitW > 0.001) {
+      const W = sitW;
+      legX(1, -1.5 * W); legX(-1, -1.5 * W);
+      knee(1, 1.5 * W); knee(-1, 1.5 * W);
+      legOut(1, 0.08 * W); legOut(-1, 0.08 * W);
+      armX(1, -0.55 * W); armX(-1, -0.55 * W);
+      armZ(1, 0.12 * W); armZ(-1, 0.12 * W);
+      elbow(1, 0.55 * W); elbow(-1, 0.55 * W);
+      add('spine', -0.08 * W); add('head', 0.06 * W);
+      drop += thigh * W;
     }
 
     // ---- run cycle
@@ -492,7 +509,7 @@ export function makeHumanoid(root, info = {}) {
       shiftX = smX; shiftZ = smZ; drop = smD;
     } else for (const n of BONES) { const b = B[n]; if (b) b.rotation.set(P[n][0], P[n][1], P[n][2]); }
     // hips tilt / shift with the feet left planted: the legs lean back the other way
-    const plant = -B.hips.rotation.z - shiftX / (hipsY * 0.95);
+    const plant = (-B.hips.rotation.z - shiftX / (hipsY * 0.95)) * (1 - sitW);
     B.leftUpperLeg.rotation.z += plant; B.rightUpperLeg.rotation.z += plant;
     B.hips.position.set(hipsX + shiftX, hipsY - drop + lift, hipsZ + shiftZ);
     hands.left = showW > 0.5 ? hand[1] : 'relax'; hands.right = showW > 0.5 ? hand[-1] : 'relax';
@@ -528,5 +545,6 @@ export function makeHumanoid(root, info = {}) {
     }
   }
 
-  return { update, bones: B };
+  // hips height (model space) when sitting: where a seat has to be
+  return { update, bones: B, sitHip: hipsY - thigh };
 }

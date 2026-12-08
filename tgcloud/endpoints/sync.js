@@ -27,7 +27,7 @@ export default async function (input, ctx) {
   const room = cleanRoom(input.room);
   const x = round4(cleanNumber(input.x, POS_X[0], POS_X[1], 0.5));
   const y = round4(cleanNumber(input.y, POS_Y[0], POS_Y[1], 0.7));
-  const st = Number.isInteger(input.s) && input.s >= 0 && input.s < 8 ? input.s : 1;
+  const st = Number.isInteger(input.s) && input.s >= 0 && input.s < 16 ? input.s : 1;
   const move = cleanMove(input.move);
 
   const me = await db.get(sql`SELECT name, look, last_chat, gift FROM players WHERE tg_id = ${user.id}`);

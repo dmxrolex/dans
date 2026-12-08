@@ -24,6 +24,7 @@ export function buildProps(v, { canvasTex, roundedBox, ROOM, FONT }) {
   const S = v.S;
   v.props = [];   // animated: { kind, mesh/mat, ... }
   v.zones = [];   // { id, x, z, r, label }
+  v.seats = [];   // { x, z, y, fx, fz }: lounge sofa seats (sit button in main.js)
   const lam = (color, extra = {}) => new THREE.MeshLambertMaterial({ color, ...extra });
   const phong = (color, shininess = 60) => new THREE.MeshPhongMaterial({ color, specular: '#9aa6c0', shininess });
   const glow = (color) => new THREE.MeshBasicMaterial({ color, fog: false });
@@ -66,8 +67,10 @@ export function buildProps(v, { canvasTex, roundedBox, ROOM, FONT }) {
       if (sub) { g.font = `600 34px ${FONT}`; g.shadowBlur = 10; g.fillStyle = '#ffffffcc'; g.fillText(sub, cw / 2, 128); }
     });
     const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
-    const m = put(new THREE.PlaneGeometry(w, w * 160 / 512), mat, x, y, z, ry);
-    v.props.push({ kind: 'sign', mat, m });
+    const geo = new THREE.PlaneGeometry(w, w * 160 / 512);
+    const m = put(geo, mat, x, y, z, ry);
+    put(geo, mat, x, y, z, ry + Math.PI); // readable from behind too (free look); the far face is culled
+    v.props.push({ kind: 'sign', mat, m, w });
     return m;
   };
   // a soft coloured glow pool on the floor
@@ -105,6 +108,12 @@ export function buildProps(v, { canvasTex, roundedBox, ROOM, FONT }) {
     for (const s of [-1, 1]) p(roundedBox(L / 2 - 0.3, 0.14, 0.62, 0.06), mat, s * (L / 4 - 0.02), 0.48, 0.06);
     p(roundedBox(0.42, 0.36, 0.14, 0.06), M.cushion, -L / 2 + 0.55, 0.68, -0.2);
     solidBox(cx, cz, L, 0.95, ry, 1.0);
+    // seats: evenly along the cushion, facing the sofa's front (local +z)
+    const n = Math.max(1, Math.round((L - 0.5) / 0.85)), c = Math.cos(ry), sn = Math.sin(ry);
+    for (let i = 0; i < n; i++) {
+      const dx = ((i + 0.5) / n - 0.5) * (L - 0.5), dz = 0.06;
+      v.seats.push({ x: cx + dx * c + dz * sn, z: cz - dx * sn + dz * c, y: 0.55, fx: sn, fz: c });
+    }
   };
   const armchair = (cx, cz, ry, mat) => sofa(cx, cz, ry, mat, 1.15);
   const coffeeTable = (x, z, w = 1.5, d = 0.8) => {
@@ -376,7 +385,23 @@ export function updateProps(v, tl, t) {
       case 'vend': p.mat.color.setScalar(0.82 + kick * 0.25); break;
       case 'arcade': p.mat.color.setHSL(((p.hue / 360) + t * 0.05) % 1, 0.3, 0.75); p.mq.color.setHSL(((p.hue / 360) + t * 0.08) % 1, 0.9, 0.5 + kick * 0.2); break;
       case 'portal': p.tex.rotation = -t * 0.9; p.mat.opacity = 0.7 + e * 0.2 + kick * 0.1; break;
-      case 'sign': p.mat.opacity = 0.85 + kick * 0.15; break;
+      case 'sign': {
+        // fade a sign that stands between the walking camera and me (free look)
+        let k = 1;
+        const C = v.viewCam, F = v.viewFocus;
+        if (C && F) {
+          const ax = F.x - C.x, az = F.z - C.z, L2 = ax * ax + az * az || 1;
+          const sx = p.m.position.x - C.x, sz = p.m.position.z - C.z;
+          const u = (sx * ax + sz * az) / L2;
+          if (u > -0.1 && u < 1.05) {
+            const side = Math.abs(sx * az - sz * ax) / Math.sqrt(L2);
+            k = 0.05 + 0.95 * Math.min(1, Math.max(0, (side - p.w * 0.5) / 1.5));
+          }
+        }
+        p.k = p.k === undefined ? k : p.k + (k - p.k) * 0.15;
+        p.mat.opacity = (0.85 + kick * 0.15) * p.k;
+        break;
+      }
       default:
     }
   }

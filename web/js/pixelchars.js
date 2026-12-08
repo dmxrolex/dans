@@ -102,6 +102,7 @@ function poseOf(anim, i) {
     const st = { t: 10, beatF: 8, energy: 0.8, move: 0, show: false, walking: false, walkPhase: 0 };
     if (base[0] === 'm') { st.move = +base.slice(1); st.show = true; st.beatF = 8 + i / FPB - k / 30; }
     else if (base === 'run') { st.walking = true; st.walkPhase = (i / RUN_FRAMES) * Math.PI * 2 - k * 0.2; }
+    else if (base === 'sit') { st.sit = true; st.t = 10 + i * 0.55 - k / 30; }
     else st.t = 10 + i * 0.55 - k / 30;
     R.anim.update(1 / 30, st);
   }
@@ -116,8 +117,9 @@ function poseOf(anim, i) {
 }
 
 // Which frame a dancer shows. Dances are locked to the shared beat (4-beat loops).
-export function frameOf({ move = 0, beatF = 0, walking = false, walkPhase = 0, show = true, view = '', t = 0 }) {
+export function frameOf({ move = 0, beatF = 0, walking = false, walkPhase = 0, show = true, view = '', t = 0, sit = false }) {
   const v = view === 'up' ? 'Up' : view === 'side' ? 'Side' : '';
+  if (sit) return { anim: 'sit' + v, i: Math.floor(t * 1.8) % IDLE_FRAMES };
   if (walking) return { anim: 'run' + v, i: Math.floor(((walkPhase / (Math.PI * 2)) % 1 + 1) % 1 * RUN_FRAMES) };
   if (!show) return { anim: 'idle' + v, i: Math.floor(t * 1.8) % IDLE_FRAMES };
   const m = move >= 0 && move < 18 ? move : 0;

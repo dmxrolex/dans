@@ -1,10 +1,12 @@
-// Roaming controls for walking around the club. The view is top-down, so
-// directions are screen directions (up = towards the stage).
+// Roaming controls for walking around the club. Directions are screen directions
+// (up = the way the camera looks).
 //
-// Phones (touch): a floating joystick that appears where the thumb lands.
-// PC: WASD / arrow keys.
+// Phones (touch): a floating joystick where the thumb lands on the LEFT half of the
+// screen; dragging on the RIGHT half (or a second finger) turns the camera (free look).
+// PC: WASD / arrow keys to walk, drag with the mouse to look around.
 //
 // controls.read() -> { x, y } in -1..1 (y = up the screen), already deadzoned
+// controls.takeLook() -> { dx, dy } pixels dragged since the last call (free look)
 // controls.enabled toggles everything (off while watching the show).
 
 const DEAD = 0.12;
@@ -17,6 +19,8 @@ export class Controls {
     this.move = { x: 0, y: 0 };
     this.keys = new Set();
     this.stick = null;     // { id, x0, y0 }
+    this.lookPtr = null;   // { id, x, y } finger / mouse turning the camera
+    this.look = { dx: 0, dy: 0 };
     this.usedTouch = false;
 
     // joystick visuals
@@ -47,7 +51,7 @@ export class Controls {
     window.addEventListener('keydown', (e) => {
       if (!this.enabled || this.typing(e)) return;
       const k = e.key.toLowerCase();
-      if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
+      if (['w', 'a', 's', 'd', 'q', 'e', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
         this.keys.add(k);
         e.preventDefault();
       }
@@ -78,15 +82,25 @@ export class Controls {
   }
 
   release() {
-    this.stick = null;
+    this.stick = null; this.lookPtr = null;
+    this.look.dx = 0; this.look.dy = 0;
+    document.body.classList.remove('looking');
     this.move.x = 0; this.move.y = 0;
     this.base.classList.remove('on');
     this.updateHint();
   }
 
   down(e) {
-    if (!this.enabled || this.stick) return;
-    if (e.pointerType !== 'touch' && e.pointerType !== 'pen') return;
+    if (!this.enabled) return;
+    const touch = e.pointerType === 'touch' || e.pointerType === 'pen';
+    // mouse drag, the right half of a phone screen, or a second finger: free look
+    if (!touch || this.stick || e.clientX > window.innerWidth * 0.5) {
+      if (!this.lookPtr && (touch || e.button === 0 || e.button === 2)) {
+        this.lookPtr = { id: e.pointerId, x: e.clientX, y: e.clientY };
+        if (!touch) document.body.classList.add('looking');
+      }
+      return;
+    }
     this.usedTouch = true;
     this.stick = { id: e.pointerId, x0: e.clientX, y0: e.clientY };
     this.base.style.left = e.clientX + 'px';
@@ -97,6 +111,12 @@ export class Controls {
   }
 
   moveEv(e) {
+    const L = this.lookPtr;
+    if (L && e.pointerId === L.id) {
+      this.look.dx += e.clientX - L.x; this.look.dy += e.clientY - L.y;
+      L.x = e.clientX; L.y = e.clientY;
+      return;
+    }
     if (!this.stick || e.pointerId !== this.stick.id) return;
     const R = 52;
     let dx = e.clientX - this.stick.x0, dy = e.clientY - this.stick.y0;
@@ -110,7 +130,24 @@ export class Controls {
   }
 
   up(e) {
-    if (this.stick && e.pointerId === this.stick.id) this.release();
+    if (this.lookPtr && e.pointerId === this.lookPtr.id) { this.lookPtr = null; document.body.classList.remove('looking'); return; }
+    if (this.stick && e.pointerId === this.stick.id) {
+      this.stick = null;
+      this.move.x = 0; this.move.y = 0;
+      this.base.classList.remove('on');
+      this.updateHint();
+    }
+  }
+
+  // camera turn since the last frame (Q/E keys turn too, ~2 rad/s)
+  takeLook(dt = 0) {
+    const out = { dx: this.look.dx, dy: this.look.dy };
+    this.look.dx = 0; this.look.dy = 0;
+    if (this.enabled) {
+      if (this.keys.has('q')) out.dx -= 400 * dt;
+      if (this.keys.has('e')) out.dx += 400 * dt;
+    }
+    return out;
   }
 
   // Combined input for this frame: joystick or keys.

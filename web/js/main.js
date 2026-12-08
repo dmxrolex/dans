@@ -36,7 +36,7 @@ const WALK = { x0: -32.6, x1: 32.6, z0: -12.2, z1: 42.8 };
 const PLAYER_R = 0.35;    // walker radius for collisions (world units)
 // Close enough to the dance floor to join the show (floor fractions).
 const JOIN_ZONE = { x0: -0.1, x1: 1.1, y0: -0.12, y1: 1.18 };
-const ST_SHOW = 1, ST_WALK = 2, ST_LEFT = 4; // sync state bits (tgcloud/lib/config.js)
+const ST_SHOW = 1, ST_WALK = 2, ST_LEFT = 4, ST_SIT = 8; // sync state bits (tgcloud/lib/config.js)
 const SPOT_MS = 3200;
 const REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -253,7 +253,7 @@ async function doSync() {
     x: Math.round(state.me.tx * 10000) / 10000,
     y: Math.round(state.me.ty * 10000) / 10000,
     move: state.move,
-    s: (state.mode === 'show' ? ST_SHOW : 0) | (state.me.walking ? ST_WALK : 0) | (state.me.facing < 0 ? ST_LEFT : 0),
+    s: (state.mode === 'show' ? ST_SHOW : 0) | (state.me.walking ? ST_WALK : 0) | (state.me.facing < 0 ? ST_LEFT : 0) | (state.me.seat && state.mode === 'roam' ? ST_SIT : 0),
     since: state.chatSince,
   };
   const msg = state.pendingMsg;
@@ -307,6 +307,7 @@ function applySync(r) {
       const wasShow = a.show;
       a.show = !!(st & ST_SHOW);
       a.remoteWalk = !!(st & ST_WALK);
+      a.sit = !a.show && !!(st & ST_SIT);
       if (a.show && !wasShow) { a.ox = 0; a.oy = 0; }
       if (!a.show) a.facing = st & ST_LEFT ? -1 : 1;
       a.gift = parseWorn(giftJson);
@@ -482,6 +483,8 @@ const ui = new UI({
   onCamera(mode) { state.camMode = mode; state.zoom = 1; },
   onJoinShow() { setMode('show'); },
   onExitShow() { setMode('roam'); },
+  onSit() { sitDown(); },
+  onStand() { standUp(); },
   onAutoDance(on) { state.autoDance = on; },
   getShop: () => state.shop,
   getGifts: () => state.myGifts,
@@ -540,6 +543,7 @@ function setMode(mode, quiet) {
   state.mode = mode;
   document.body.classList.toggle('roaming', mode === 'roam');
   if (mode === 'show') {
+    if (me.seat) { me.seat = null; me.sit = false; }
     // step onto the dance floor
     me.x = Math.min(0.96, Math.max(0.04, me.x)); me.y = Math.min(0.96, Math.max(0.04, me.y));
     me.tx = me.x; me.ty = me.y; me.walking = false; me.show = true;
@@ -561,9 +565,18 @@ function setMode(mode, quiet) {
 
 function moveMe(dt) {
   const me = state.me;
-  // Top-down view: the joystick / keys move on screen axes (up = towards the stage).
+  // Free look: drags turn the camera; the joystick / keys move on screen axes
+  // (up = the way the camera looks).
+  const lk = controls.takeLook(dt);
+  if (lk.dx || lk.dy) scene.addLook(lk.dx, lk.dy);
   const inp = controls.read();
-  const vx = inp.x, vz = -inp.y;
+  if (me.seat) {
+    // sitting: free look still works; pushing the stick stands you up
+    if (Math.hypot(inp.x, inp.y) > 0.35) standUp();
+    else { ui.setShowButton('stand'); return; }
+  }
+  const yaw = scene.look.yaw, c = Math.cos(yaw), sn = Math.sin(yaw);
+  const vx = inp.x * c - inp.y * sn, vz = -inp.x * sn - inp.y * c;
   const sp = Math.hypot(vx, vz);
   let wx = FLOOR.x0 + me.x * SX, wz = FLOOR.z0 + me.y * SY;
   if (sp > 0.01) {
@@ -587,8 +600,44 @@ function moveMe(dt) {
   me.x = (wx - FLOOR.x0) / SX; me.y = (wz - FLOOR.z0) / SY;
   me.tx = me.x; me.ty = me.y;
   const near = me.x > JOIN_ZONE.x0 && me.x < JOIN_ZONE.x1 && me.y > JOIN_ZONE.y0 && me.y < JOIN_ZONE.y1;
-  ui.setShowButton(near ? 'join' : null);
+  nearSeat = near ? null : freeSeatNear(wx, wz);
+  ui.setShowButton(near ? 'join' : nearSeat ? 'sit' : null);
   checkZones(wx, wz);
+}
+
+// ---------- sitting (lounge sofas, props.js venue.seats) ----------
+let nearSeat = null;
+function freeSeatNear(wx, wz) {
+  let best = null, bd = 1.6;
+  for (const st of scene.venue.seats || []) {
+    const d = Math.hypot(st.x - wx, st.z - wz);
+    if (d >= bd) continue;
+    const taken = [...state.avatars.values()].some((a) => a !== state.me && a.sit && !a.gone
+      && Math.hypot(FLOOR.x0 + a.x * SX - st.x, FLOOR.z0 + a.y * SY - st.z) < 0.4);
+    if (!taken) { bd = d; best = st; }
+  }
+  return best;
+}
+function sitDown() {
+  const me = state.me, st = nearSeat;
+  if (!me || !st || state.mode !== 'roam') return;
+  me.seat = st; me.sit = true; me.walking = false;
+  me.x = me.tx = (st.x - FLOOR.x0) / SX; me.y = me.ty = (st.z - FLOOR.z0) / SY;
+  me.dirX = st.fx; me.dirZ = st.fz; me.facing = st.fx < 0 ? -1 : 1;
+  controls.release();
+  ui.setShowButton('stand');
+  play('tap'); haptic('light');
+  syncSoon();
+}
+function standUp() {
+  const me = state.me, st = me && me.seat;
+  if (!st) return;
+  me.seat = null; me.sit = false;
+  // step off the front of the sofa
+  let [wx, wz] = resolve(st.x + st.fx * 0.95, st.z + st.fz * 0.95, PLAYER_R, scene.venue.grid);
+  me.x = me.tx = (wx - FLOOR.x0) / SX; me.y = me.ty = (wz - FLOOR.z0) / SY;
+  ui.setShowButton(null);
+  syncSoon();
 }
 
 // Walk-in spots (props.js venue.zones): stepping onto one opens its panel once;
@@ -660,7 +709,11 @@ for (const b of makeBots()) {
     ready = performance.now() + COOLDOWN * 1000;
     // throw the way I am running; standing still, towards the stage (aim at the targets)
     let dx = me.walking ? me.dirX || 0 : 0, dz = me.walking ? me.dirZ || 0 : 0;
-    if (state.mode === 'show' || (!dx && !dz)) { dx = (Math.random() - 0.5) * 0.3; dz = -1; }
+    if (state.mode === 'show') { dx = (Math.random() - 0.5) * 0.3; dz = -1; }
+    else if (!dx && !dz) { // standing: the way the camera looks
+      const yaw = scene.look.yaw + (Math.random() - 0.5) * 0.3;
+      dx = -Math.sin(yaw); dz = -Math.cos(yaw);
+    }
     scene.emote(me.id, 'plane', [dx, dz, power]);
     state.pendingEmote = 'plane';
     syncSoon();

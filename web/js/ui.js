@@ -261,18 +261,24 @@ export class UI {
   }
 
   // ---------- join / exit the show ----------
-  // kind: 'join' (near the dance floor), 'exit' (in the show) or null (hidden)
+  // kind: 'join' (near the dance floor), 'exit' (in the show), 'sit' (next to a free
+  // sofa seat), 'stand' (sitting) or null (hidden)
   setShowButton(kind) {
     if (kind === this.showKind) return;
     this.showKind = kind;
     const b = $('showBtn');
     if (!this.showWired) {
       this.showWired = true;
-      b.addEventListener('click', () => { if (this.showKind === 'join') this.h.onJoinShow(); else if (this.showKind === 'exit') this.h.onExitShow(); });
+      b.addEventListener('click', () => {
+        const k = this.showKind;
+        if (k === 'join') this.h.onJoinShow(); else if (k === 'exit') this.h.onExitShow();
+        else if (k === 'sit') this.h.onSit(); else if (k === 'stand') this.h.onStand();
+      });
     }
-    b.className = 'act-btn show-btn ' + (kind || 'hidden');
-    b.innerHTML = kind ? `<span class="ab-c">${glyph(kind === 'join' ? 'join' : 'exit')}</span><small>${kind === 'join' ? 'Join show' : 'Exit'}</small>` : '';
-    b.setAttribute('aria-label', kind === 'join' ? 'Join the show' : 'Leave the show');
+    const L = { join: ['join', 'Join show', 'Join the show'], exit: ['exit', 'Exit', 'Leave the show'], sit: ['sit', 'Sit', 'Sit down'], stand: ['stand', 'Stand', 'Stand up'] }[kind];
+    b.className = 'act-btn show-btn ' + (kind === 'sit' ? 'join' : kind === 'stand' ? 'join still' : kind || 'hidden');
+    b.innerHTML = L ? `<span class="ab-c">${glyph(L[0])}</span><small>${L[1]}</small>` : '';
+    b.setAttribute('aria-label', L ? L[2] : '');
   }
 
   // ---------- enter screen ----------

@@ -32,6 +32,8 @@ const FONT = '"Lilita One", Rubik, system-ui, sans-serif'; // no pixel fonts (ow
 export const FLOOR = { x0: -7.4, x1: 7.4, z0: 0.5, z1: 9.4 };
 const CHAR_H = 2.0;            // crowd sprite height (world units)
 const PIX = 2.05 / 80;         // pixel characters: world units per art pixel (~2 units tall)
+const SIT_SEAT = 0.39;          // pixel characters: seat contact above the feet when sitting (world units)
+const OVERLAY = 1;             // camera layer drawn after the post effect (speech bubbles)
 const CHAR3D_SCALE = 1.6;      // 3D characters: metres in the model -> world units (big, Brawl Stars-like)
 const DJ_CHARACTER = 8;        // the DJ (index in CHARACTERS): Neko, the owner's own maid cat girl
 const DJ_SCALE = 1.45;         // a bit larger than life so she reads clearly from the floor
@@ -55,6 +57,8 @@ const DJ_CLIP_SETS = {
 // Everything above `cut` metres is cut away so the room reads like a dollhouse.
 // Walking camera: low behind the character (owner 2026-12-09: the old 52° view was too high).
 const TOPDOWN = { pitch: 0.42, fov: 44, dist: 10.5, ahead: 2.2, lookY: 1.5, cut: 11 };
+// free look: pitch below lowOrbit tilts the camera up instead of orbiting lower
+const LOOK = { minPitch: -0.55, maxPitch: 1.0, lowOrbit: 0.1 };
 
 // Characters are upright cards that turn to face the camera (not camera-facing
 // sprites), so with a steep camera they still stand in front of what is behind
@@ -127,6 +131,8 @@ export class Stage3D {
     this.topView = false;          // walking-around camera active
     this.roamFocus = new THREE.Vector3();
     this.cutPlanes = [new THREE.Plane(new THREE.Vector3(0, -1, 0), TOPDOWN.cut)];
+    this.look = { yaw: 0, pitch: TOPDOWN.pitch };
+    this.lookUp = 0;
     this.camPos = new THREE.Vector3(0, 6, 16);
     this.camLook = new THREE.Vector3(0, 3, -1);
     this.raycaster = new THREE.Raycaster();
@@ -241,6 +247,7 @@ export class Stage3D {
     const S = this.scene;
     // open-air island club at night (island.js): starry sky, fog = the sky's horizon
     S.background = skyTexture(canvasTex);
+    S.background.mapping = THREE.EquirectangularReflectionMapping;
     S.fog = new THREE.Fog(NIGHT, 55, 165);
     this.night = new THREE.Color(NIGHT);
 
@@ -450,14 +457,23 @@ export class Stage3D {
     // from above; the walking view leaves them out (the floor spots stay).
     const top = this.topView;
     const hide = top ? this.hiddenFromAbove() : [];
+    const cut = top && this.lookUp < 0.02 ? this.cutPlanes : []; // looking up: nothing is cut
     for (const o of hide) { o.userData.wasVisible = o.visible; o.visible = false; }
-    if (this.post.enabled) this.post.render(r, this.scene, this.camera, top ? this.cutPlanes : []);
+    if (this.post.enabled) this.post.render(r, this.scene, this.camera, cut);
     else {
-      r.clippingPlanes = top ? this.cutPlanes : [];
+      r.clippingPlanes = cut;
       r.render(this.scene, this.camera);
       r.clippingPlanes = [];
     }
     for (const o of hide) o.visible = o.userData.wasVisible;
+    // speech bubbles on top, untouched by bloom/streaks/haze
+    let any = false;
+    for (const v of this.views.values()) if (v.bubble) { any = true; break; }
+    if (!any) return;
+    const cam = this.camera, ac = r.autoClear, bg = this.scene.background;
+    cam.layers.set(OVERLAY); r.autoClear = false; this.scene.background = null;
+    r.setRenderTarget(null); r.render(this.scene, cam);
+    cam.layers.set(0); r.autoClear = ac; this.scene.background = bg;
   }
 
   makeSheetTexture(sheet) {
@@ -546,8 +562,16 @@ export class Stage3D {
     const h = (c.height / 100) * 0.55;
     s.scale.set((h * c.width) / c.height, h, 1);
     s.renderOrder = 11;
+    s.layers.set(OVERLAY); // drawn after the glow pass (bloom + streaks smeared white bubbles into big white bands)
     s.userData.base = { x: s.scale.x, y: s.scale.y };
     return s;
+  }
+
+  // the seat (props.js venue.seats) someone sitting at (wx, wz) is on
+  seatAt(wx, wz) {
+    let best = null, bd = 0.5;
+    for (const st of this.venue.seats || []) { const d = Math.hypot(st.x - wx, st.z - wz); if (d < bd) { bd = d; best = st; } }
+    return best;
   }
 
   // ------------------------------------------------------------ crowd views
@@ -946,6 +970,7 @@ export class Stage3D {
       this.dj.position.y = this.venue.djFloorY;
       faceCam(this.dj);
     }
+    this.venue.viewCam = this.topView ? cam.position : null; this.venue.viewFocus = this.topView ? this.roamFocus : null;
     this.venue.update(tl, hue, t, dt, S.spectrum, tl.track.title);
 
     // crowd
@@ -959,7 +984,18 @@ export class Stage3D {
     for (const a of S.avatars) {
       seen.add(a.id);
       const v = this.viewFor(a);
-      const [wx, wz] = floorToWorld(a.x + (a.ox || 0), a.y + (a.oy || 0));
+      let [wx, wz] = floorToWorld(a.x + (a.ox || 0), a.y + (a.oy || 0));
+      const seat = a.sit && a.show === false ? this.seatAt(wx, wz) : null;
+      let gy = 0;
+      if (seat) {
+        // pixel cards sit on the front edge seen from the front (so the seat cushion
+        // doesn't hide them) and further back seen from the side/back
+        const tx = cam.position.x - seat.x, tz = cam.position.z - seat.z, d = Math.hypot(tx, tz) || 1;
+        const front = Math.max(0, (seat.fx * tx + seat.fz * tz) / d);
+        const off = v.char ? 0.1 : 0.08 + 0.38 * front;
+        wx = seat.x + seat.fx * off; wz = seat.z + seat.fz * off;
+        if (!v.char) gy = seat.y - SIT_SEAT * clamp(a.alpha, 0.01, 1);
+      }
       // walking around: idle when standing, run when moving; dancing only in the show
       let lift = 0;
       let pf = poseFrame(a.show === false ? 0 : a.move, tl.beatF + (a.id % 3) * 0.0, e, a.walking, a.walkPhase);
@@ -973,9 +1009,10 @@ export class Stage3D {
       }
       if (v.char) {
         // 3D: turn towards where they walk (keep it when they stop); dancers face the camera.
-        const walking = a.show === false && a.walking && (a.dirX || a.dirZ);
+        const walking = a.show === false && a.walking && (a.dirX || a.dirZ) && !seat;
         let goal = v.yaw;
-        if (walking) goal = Math.atan2(a.dirX, a.dirZ);
+        if (seat) goal = Math.atan2(seat.fx, seat.fz);
+        else if (walking) goal = Math.atan2(a.dirX, a.dirZ);
         else if (a.show !== false) goal = Math.atan2(cam.position.x - wx, cam.position.z - wz);
         let d = goal - v.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
         v.yaw += d * Math.min(1, dt * 12);
@@ -987,8 +1024,9 @@ export class Stage3D {
         c.root.scale.setScalar(CHAR3D_SCALE * (this.topView ? 1 : 0.8) * scale);
         c.anim.update(dt, {
           t: t + (a.id % 7) * 0.37, beatF: tl.beatF, energy: e, move: a.move, walking: !!walking,
-          walkPhase: a.walkPhase, show: a.show !== false, joy: tl.isDrop, vx, vz, yaw: v.yaw,
+          walkPhase: a.walkPhase, show: a.show !== false, joy: tl.isDrop, vx, vz, yaw: v.yaw, sit: !!seat,
         });
+        c.root.position.y = seat ? seat.y - (c.anim.sitHip - 0.06) * c.root.scale.y : 0;
         pf = { dy: 0 };
       } else if (v.isGift) {
         // Gift dancer: bounce, squash and tilt on the beat.
@@ -1002,24 +1040,24 @@ export class Stage3D {
         // Walking around, characters face the way they go on screen: front,
         // back, or side (mirrored for left), and keep that view when they stop.
         // Dancers face the camera and use their own facing.
+        // The way they face is kept in world space, so turning the camera (free look)
+        // shows their back or side; sitting, they face the way the seat faces.
         let flip;
         if (a.show === false) {
-          if (a.walking && (a.dirX || a.dirZ)) {
-            const across = a.dirX * this.camRight.x + a.dirZ * this.camRight.z;
-            const away = a.dirX * this.camRight.z - a.dirZ * this.camRight.x;
-            v.dir = Math.abs(across) > Math.abs(away) * 0.9 ? 'side' : away > 0 ? 'up' : 'down';
-            v.left = across < 0;
-          } else if (v.dir === undefined) {
-            v.dir = 'down'; v.left = a.facing < 0;
-          }
-            flip = v.left;
+          if (seat) { v.fdx = seat.fx; v.fdz = seat.fz; }
+          else if (a.walking && (a.dirX || a.dirZ)) { v.fdx = a.dirX; v.fdz = a.dirZ; }
+          else if (v.fdx === undefined) { v.fdx = a.facing < 0 ? -0.3 : 0.3; v.fdz = 1; }
+          const across = v.fdx * this.camRight.x + v.fdz * this.camRight.z;
+          const away = v.fdx * this.camRight.z - v.fdz * this.camRight.x;
+          v.dir = Math.abs(across) > Math.abs(away) * 0.9 ? 'side' : away > 0 ? 'up' : 'down';
+          flip = across < 0;
         } else {
           v.dir = undefined;
           flip = a.walking && (a.dirX || a.dirZ) ? a.dirX * this.camRight.x + a.dirZ * this.camRight.z < 0 : a.facing < 0;
         }
         const fr = frameOf({
-          move: a.move, beatF: tl.beatF, walking: a.walking, walkPhase: a.walkPhase, show: a.show !== false,
-          view: a.show === false ? v.dir : '', t: t + (a.id % 5) * 0.31,
+          move: a.move, beatF: tl.beatF, walking: a.walking && !seat, walkPhase: a.walkPhase, show: a.show !== false,
+          view: a.show === false ? v.dir : '', t: t + (a.id % 5) * 0.31, sit: !!seat,
         });
         const tex = v.sprite.material.map;
         if (v.pix.show(v.av.ci, v.av.vi, fr)) tex.needsUpdate = true;
@@ -1028,7 +1066,7 @@ export class Stage3D {
         pf = { dy: -(PFH - PIXEL_FOOT) * PIX * scale };
         lift = this.danceFlair(v, a, tl, dt);
       }
-      v.group.position.set(wx, 0, wz);
+      v.group.position.set(wx, gy, wz);
       faceCam(v.sprite);
       if (!v.char) {
         // stretch back to the true shape where this card stands on screen
@@ -1188,30 +1226,40 @@ export class Stage3D {
     return B.y;
   }
 
-  // Walking around: a fixed high view a little behind me (Brawl Stars style)
-  // that follows me and stays inside the room where it can.
+  // Walking around: a view low behind me that follows me anywhere (open air, past
+  // the railing too). Free look (2026-12-08): drag to turn around me (yaw) and tilt
+  // (pitch); below the lowest orbit angle the camera stays low and tilts up, so you
+  // can look at the sky, the truss and the moon.
+  addLook(dx, dy) {
+    const L = this.look;
+    L.yaw -= dx * 0.0062;
+    L.pitch = clamp(L.pitch + dy * 0.0045, LOOK.minPitch, LOOK.maxPitch);
+  }
+
   topDown(S, dt) {
-    const cam = this.camera, p = TOPDOWN.pitch;
+    const cam = this.camera, L = this.look;
     if (cam.fov !== TOPDOWN.fov) { cam.fov = TOPDOWN.fov; cam.updateProjectionMatrix(); }
     this.topView = true;
-    const dist = TOPDOWN.dist * (S.zoom || 1);
-    const halfW = dist * Math.tan((TOPDOWN.fov * Math.PI) / 360) * this.aspect;
+    const yaw = L.yaw, orbit = Math.max(L.pitch, LOOK.lowOrbit), up = Math.max(0, LOOK.lowOrbit - L.pitch);
+    this.lookUp = up;
+    // closer when looking up (more like standing there)
+    const dist = TOPDOWN.dist * (S.zoom || 1) * (1 - 0.4 * Math.min(1, up / 0.5));
+    const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
     const [wx, wz] = floorToWorld(S.roam.x, S.roam.y);
-    // open-air club (2026-12-08): the camera follows the walker anywhere, past the railing too
-    const goal = new THREE.Vector3(wx, TOPDOWN.lookY, wz - TOPDOWN.ahead);
+    const goal = new THREE.Vector3(wx + fx * TOPDOWN.ahead, TOPDOWN.lookY, wz + fz * TOPDOWN.ahead);
     const k = this.roamSnap ? 1 : 1 - Math.exp(-dt * 8);
     this.roamSnap = false;
     this.roamFocus.lerp(goal, k);
     const f = this.roamFocus;
-    // behind and above you; no entrance wall to dodge any more
-    const back = Math.cos(p) * dist;
-    cam.position.set(f.x, f.y + Math.sin(p) * dist, f.z + back);
+    const back = Math.cos(orbit) * dist;
+    cam.position.set(f.x - fx * back, f.y + Math.sin(orbit) * dist, f.z - fz * back);
     const bob = this.beatBob(S, S.tl, dt);
     cam.position.y += bob;
     cam.lookAt(f.x, f.y + bob * 0.6, f.z);
+    if (up > 0) cam.rotateX(up);
     // leaving for the show: its camera glides from here
     this.camPos.copy(cam.position); this.camLook.copy(f);
-    this.camRight.set(1, 0, 0);
+    this.camRight.set(Math.cos(yaw), 0, -Math.sin(yaw));
   }
 
   // Auto camera director: picks a shot from the music structure. Shots change at
