@@ -9,7 +9,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { getSheet, frameRect } from './sprites.js';
 import { box, circle } from './collide.js';
 
-const FONT = '"Pixelify Sans", Rubik, system-ui, sans-serif';
+const FONT = '"Lilita One", Rubik, system-ui, sans-serif'; // no pixel fonts (owner 2026-12-09)
 export const BOOTH_SCALE = 1.45; // DJ desk + gear size (see the DJ booth build)
 const ROOM = { x: 17, zBack: -13, zFront: 22, h: 17 };
 

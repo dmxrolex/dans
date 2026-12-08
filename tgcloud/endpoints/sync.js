@@ -69,7 +69,8 @@ export default async function (input, ctx) {
   let emoteSql = null;
   if (typeof input.emote === 'string' && input.emote) {
     const it = SHOP_ITEMS.find((x) => x.cat === 'emote' && x.emote === input.emote);
-    if (it && (await ownedSet(user.id)).has(it.id)) emoteSql = it.emote;
+    if (input.emote === 'plane') emoteSql = 'plane'; // free activity (quick-access tray)
+    else if (it && (await ownedSet(user.id)).has(it.id)) emoteSql = it.emote;
   }
 
   // Chat: one message per sync, rate-limited per player.

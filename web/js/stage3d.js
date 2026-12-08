@@ -19,11 +19,12 @@ import { DJ_NAME } from './music.js';
 import { makePost } from './bloom.js';
 import { Venue } from './venue.js';
 import { DiscoBall } from './discoball.js';
+import { PaperPlanes } from './paperplane.js';
 import { giftRenderer, tickGifts, rarityOf } from './giftanim.js';
 
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const FONT = '"Pixelify Sans", Rubik, system-ui, sans-serif';
+const FONT = '"Lilita One", Rubik, system-ui, sans-serif'; // no pixel fonts (owner 2026-12-09)
 
 // Dance-floor area in world units (fx/fy 0..1 map onto this).
 export const FLOOR = { x0: -7.4, x1: 7.4, z0: 0.5, z1: 9.4 };
@@ -548,12 +549,14 @@ export class Stage3D {
   // ------------------------------------------------------------ crowd views
   viewFor(a) {
     let v = this.views.get(a.id);
+    if (v) v.a = a;
     if (!v) {
       v = { look: null, name: null, bubbleText: null };
       v.group = new THREE.Group();
       v.shadow = { s: 1 };
       this.scene.add(v.group);
       this.views.set(a.id, v);
+      v.a = a;
     }
     const giftKey = a.gift ? a.gift.u + '|' + (a.gift.c ? a.gift.c.join(',') : '') : '';
     if (v.look !== a.look || v.giftKey !== giftKey) {
@@ -666,9 +669,18 @@ export class Stage3D {
   }
 
   // Emote: emojis burst up from a dancer for a couple of seconds (everyone sees it).
-  emote(id, kind) {
+  emote(id, kind, dir) {
     const v = this.views.get(id);
     if (!v) return;
+    if (kind === 'plane') {
+      // thrown the way the dancer last moved, else towards the stage, with a little spread
+      const a = v.a || {};
+      let dx = dir ? dir[0] : a.dirX || 0, dz = dir ? dir[1] : a.dirZ || 0;
+      if (!dx && !dz) { dx = (Math.random() - 0.5) * 0.5; dz = -1; }
+      this.planes = this.planes || new PaperPlanes(this.scene);
+      this.planes.throw(v.group.position, dx, dz);
+      return;
+    }
     const glyphs = kind === 'fire' ? ['🔥', '🔥', '💥', '✨'] : ['💖', '❤️', '💕', '✨'];
     this.emoteTex = this.emoteTex || new Map();
     for (let i = 0; i < 9; i++) {
@@ -975,6 +987,7 @@ export class Stage3D {
 
     // confetti + emotes
     this.updateConfetti(dt);
+    if (this.planes) this.planes.update(dt);
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i];
       p.life -= dt;
@@ -1056,13 +1069,35 @@ export class Stage3D {
     this.camPos.lerp(goalPos, k);
     this.camLook.lerp(goalLook, k);
     this.camera.position.copy(this.camPos);
-    // Beat shake: punchy on drops, light otherwise.
-    const sh = (S.shake === false ? 0 : 1) * tl.kick * tl.energy * (tl.isDrop ? 0.16 : 0.05);
-    this.camera.position.x += (Math.sin(t * 91) * 0.5) * sh;
-    this.camera.position.y += (Math.sin(t * 77 + 1) * 0.5 + 0.4) * sh;
-    this.camera.lookAt(this.camLook);
+    // Beat bounce (up-down only): see beatBob
+    const bob = this.beatBob(S, tl, dt);
+    this.camera.position.y += bob;
+    this.bobLook = this.bobLook || new THREE.Vector3();
+    this.camera.lookAt(this.bobLook.copy(this.camLook).setY(this.camLook.y + bob * 0.6));
     const m = this.camera.matrixWorld.elements;
     this.camRight.set(m[0], 0, m[2]).normalize();
+  }
+
+  // Screen shake as a smooth vertical bounce: every beat kicks the camera down and a
+  // slightly underdamped spring brings it back (a "boom" with a soft overshoot), strongest
+  // on drops (first beat of each bar hardest), softer in grooves, off in breaks.
+  beatBob(S, tl, dt) {
+    const B = this.bob || (this.bob = { y: 0, v: 0, beat: -1 });
+    if (S.shake === false) { B.y = 0; B.v = 0; return 0; }
+    const beat = Math.floor(tl.beatF);
+    if (beat !== B.beat) {
+      if (B.beat >= 0 && beat === B.beat + 1) {
+        const name = tl.section.name;
+        let a = name === 'break' || name === 'intro' ? 0 : tl.isDrop ? 0.9 : name === 'build' ? 0.25 + 0.35 * ((tl.bar - tl.section.start) % 8) / 8 : 0.3;
+        if (beat % 4 === 0) a *= 1.35;
+        B.v -= a * (0.45 + 0.55 * tl.energy) * (this.topView ? 0.45 : 1);
+      }
+      B.beat = beat;
+    }
+    const h = Math.min(dt, 0.05);
+    B.v += (-320 * B.y - 16 * B.v) * h; // ~2.8 Hz, slightly underdamped
+    B.y += B.v * h;
+    return B.y;
   }
 
   // Walking around: a fixed high view a little behind me (Brawl Stars style)
@@ -1085,7 +1120,9 @@ export class Stage3D {
     const back = Math.cos(p) * dist, room = Math.max(1.5, TOPDOWN.wallZ - f.z);
     const h = Math.min(back, room);
     cam.position.set(f.x, f.y + Math.sin(p) * dist + (back - h) * 0.55, f.z + h);
-    cam.lookAt(f);
+    const bob = this.beatBob(S, S.tl, dt);
+    cam.position.y += bob;
+    cam.lookAt(f.x, f.y + bob * 0.6, f.z);
     // leaving for the show: its camera glides from here
     this.camPos.copy(cam.position); this.camLook.copy(f);
     this.camRight.set(1, 0, 0);

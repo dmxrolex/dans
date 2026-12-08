@@ -41,7 +41,7 @@ dj.volume = settings.music;
 if (!settings.hq) scene.setHQ(false);
 loadPacks();
 loadPlaylist();
-const fontsReady = document.fonts ? document.fonts.load('700 40px "Pixelify Sans"').catch(() => {}) : Promise.resolve();
+const fontsReady = document.fonts ? Promise.all([document.fonts.load('40px "Lilita One"'), document.fonts.load('600 20px Rubik')]).catch(() => {}) : Promise.resolve();
 
 const state = {
   room: 'main',
@@ -578,6 +578,34 @@ for (const b of makeBots()) {
 }
 
 // ---------- enter ----------
+// ---- Quick items tray (activities): for now one item, the paper plane.
+{
+  const btn = document.getElementById('toysBtn'), tray = document.getElementById('toys');
+  const plane = document.getElementById('toyPlane');
+  const COOLDOWN = 1.2;
+  let ready = 0;
+  const setOpen = (on) => { tray.classList.toggle('hidden', !on); btn.setAttribute('aria-expanded', on ? 'true' : 'false'); };
+  btn.addEventListener('click', (e) => { e.stopPropagation(); setOpen(tray.classList.contains('hidden')); });
+  document.addEventListener('pointerdown', (e) => {
+    if (!tray.classList.contains('hidden') && !tray.contains(e.target) && !btn.contains(e.target)) setOpen(false);
+  });
+  plane.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const me = state.me;
+    if (!me || performance.now() < ready) return;
+    ready = performance.now() + COOLDOWN * 1000;
+    // throw the way I'm walking; standing still, towards the stage
+    let dx = me.dirX || 0, dz = me.dirZ || 0;
+    if (state.mode === 'show' || (!dx && !dz)) { dx = (Math.random() - 0.5) * 0.6; dz = -1; }
+    scene.emote(me.id, 'plane', [dx, dz]);
+    state.pendingEmote = 'plane';
+    syncSoon();
+    play('whoosh'); haptic('light');
+    plane.style.setProperty('--cd', COOLDOWN + 's');
+    plane.classList.remove('cooling', 'thrown'); void plane.offsetWidth; plane.classList.add('cooling', 'thrown');
+  });
+}
+
 ui.onEnter(async () => {
   if (inTelegram && !(tg.Serverless && tg.Serverless.call)) {
     ui.setEnterBusy(false, 'Please update Telegram to the latest version to enter the club.');
@@ -629,7 +657,7 @@ function frame() {
 
   if (tl.track.id !== state.lastTrackId) {
     state.lastTrackId = tl.track.id;
-    if (state.me && tl.track.credit) ui.addSystem(`Now playing: ${tl.track.credit}`);
+    // (the playing track is shown in the top pill and credited in the README, not in the chat)
     ui.setTrack(tl.track.kind === 'file'
       ? `♫ ${tl.track.title}${tl.track.artist ? ' · ' + tl.track.artist : ''}`
       : `♫ ${tl.track.title} · ${DJ_NAME}`);
@@ -698,9 +726,7 @@ function frame() {
   state.flash = Math.max(0, state.flash - dt * 2.2);
   if (!REDUCED_MOTION && settings.shake) {
     flashEl.style.opacity = state.flash.toFixed(3);
-    const k = tl.kick * tl.energy * (tl.isDrop ? 1 : 0.35);
-    const sx = (Math.sin(now * 0.091) * 4) * k, sy = (Math.cos(now * 0.077) * 3) * k;
-    stageEl.style.transform = `translate(${sx.toFixed(2)}px, ${sy.toFixed(2)}px) scale(${(1 + 0.014 * k).toFixed(4)})`;
+    // the shake itself is the camera's vertical beat bounce (stage3d beatBob)
   } else if (stageEl.style.transform) {
     stageEl.style.transform = '';
     flashEl.style.opacity = '0';
