@@ -804,3 +804,44 @@ body:has(#moves:not(.hidden)) .show-btn.exit { opacity: 0; pointer-events: none;
 .toy.full .toy-ic { box-shadow: 0 0 0 3px #ffcf3f, 0 0 16px #ff4fd8; }
 @keyframes toyShake { 50% { transform: rotate(-8deg) translate(1px, -1px) scale(1.08); } }
 .toy { touch-action: none; user-select: none; -webkit-user-select: none; }
+
+/* ================= friends + profiles ================= */
+.friends-hud { position: relative; margin-top: 10px; background: linear-gradient(160deg, #fff3b0, #ff7ab8); padding: 7px; }
+.fr-badge { position: absolute; top: -6px; right: -6px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: #ff3d4f; color: #fff;
+  border: 2.5px solid var(--ink); font: 13px/15px var(--game); font-style: normal; text-align: center; box-sizing: border-box; }
+.fr-badge.hidden { display: none; }
+.msg b.who { pointer-events: auto; cursor: pointer; text-decoration: underline dotted rgba(255, 255, 255, 0.35); text-underline-offset: 3px; }
+.fr-tabs { display: flex; gap: 6px; margin: 4px 0 10px; }
+.fr-tabs button { flex: 1; font: 17px var(--game); padding: 7px; border: 3px solid var(--ink); border-radius: 12px; background: #fff; color: var(--ink); cursor: pointer; }
+.fr-tabs button.on { background: linear-gradient(160deg, #ffe066, #ff7ab8); box-shadow: 2px 2px 0 var(--ink); }
+.fr-n { display: inline-block; min-width: 18px; padding: 0 4px; border-radius: 9px; background: #ff3d4f; color: #fff; font: 12px/18px Rubik, sans-serif; font-weight: 700; font-style: normal; }
+.fr-list { display: flex; flex-direction: column; gap: 6px; max-height: 48vh; overflow-y: auto; }
+.fr-row { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border: 2.5px solid var(--ink); border-radius: 14px; background: #fff; cursor: pointer; }
+.fr-face { position: relative; width: 42px; height: 42px; flex: none; border-radius: 12px; overflow: hidden; background: linear-gradient(160deg, #3a2160, #120a24); border: 2px solid var(--ink); }
+.fr-face img { width: 100%; height: 100%; image-rendering: pixelated; }
+.fr-dot { position: absolute; right: 2px; bottom: 2px; width: 10px; height: 10px; border-radius: 50%; background: #2ccf6b; border: 2px solid #fff; }
+.fr-who { flex: 1; min-width: 0; }
+.fr-who b { display: block; font: 17px var(--game); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fr-who small { font: 500 12px Rubik, sans-serif; opacity: 0.65; }
+.fr-act { font: 15px var(--game); padding: 6px 10px; border: 2.5px solid var(--ink); border-radius: 11px; background: linear-gradient(160deg, #b8fff0, #7cdcff); color: var(--ink); cursor: pointer; }
+.fr-act.ok { background: #2ccf6b; color: #fff; }
+.fr-act.no { background: #fff; }
+.pf-card { width: min(460px, 94vw); }
+.pf-top { display: flex; gap: 12px; align-items: stretch; }
+.pf-stage { width: 150px; height: 172px; flex: none; border: 3px solid var(--ink); border-radius: 18px; overflow: hidden; display: grid; place-items: end center;
+  background: radial-gradient(circle at 50% 85%, rgba(255, 79, 216, 0.55), transparent 55%), linear-gradient(180deg, #2a1650, #120a24); box-shadow: 3px 3px 0 var(--ink); }
+.pf-stage canvas { width: 150px; height: 172px; image-rendering: pixelated; }
+.pf-stage img { width: 100%; height: 100%; object-fit: cover; }
+.pf-id { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.pf-photo { width: 46px; height: 46px; border-radius: 50%; border: 3px solid var(--ink); object-fit: cover; }
+.pf-name { font: 26px/1.05 var(--game); overflow-wrap: anywhere; }
+.pf-kind { font: 600 13px Rubik, sans-serif; color: #7c4dff; }
+.pf-where, .pf-gift { font: 500 13px Rubik, sans-serif; opacity: 0.8; }
+.pf-bio { margin: 10px 0 2px; font: 500 15px/1.35 Rubik, sans-serif; overflow-wrap: anywhere; }
+.pf-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 10px; }
+.pf-stats span { padding: 7px 4px; border: 2.5px solid var(--ink); border-radius: 12px; background: #fff; text-align: center; }
+.pf-stats b { display: block; font: 19px var(--game); }
+.pf-stats small { font: 500 11px Rubik, sans-serif; opacity: 0.65; }
+.pf-btns { flex-wrap: wrap; align-items: center; margin-top: 12px; }
+.pf-friends { font: 18px var(--game); color: #e0a400; }
+.rm-btn.small { font-size: 14px; padding: 5px 10px; }

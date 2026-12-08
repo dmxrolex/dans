@@ -13,6 +13,7 @@ import { loadSettings } from './settings.js';
 import { Controls } from './controls.js';
 import { resolve } from './collide.js';
 import { Rooms } from './rooms.js';
+import { Social } from './social.js';
 
 loadIcons();
 installUiJuice();
@@ -320,7 +321,7 @@ function applySync(r) {
     if (cid <= state.chatSince) continue;
     state.chatSince = cid;
     const sender = state.avatars.get(uid);
-    ui.addChat(name, text, uid === state.me.id ? 'me' : '', sender ? sender.look : null);
+    ui.addChat(name, text, uid === state.me.id ? 'me' : '', sender ? sender.look : null, uid);
     if (state.firstSync) continue; // history: show in the feed only
     const a = state.avatars.get(uid);
     if (a) say(a, text);
@@ -636,6 +637,13 @@ for (const b of makeBots()) {
 }
 
 const rooms = new Rooms({ state, scene, ui, tg, play, haptic });
+const social = new Social({ state, ui, play, haptic, rooms });
+// tap a dancer to see their profile
+controls.onTap = (x, y) => {
+  if (!state.me) return;
+  const a = scene.pickAvatar(x, y);
+  if (a) { play('open'); social.openProfile(a.id); }
+};
 
 ui.onEnter(async () => {
   if (inTelegram && !(tg.Serverless && tg.Serverless.call)) {
@@ -668,6 +676,7 @@ ui.onEnter(async () => {
     if (m.isNew) setTimeout(() => ui.openWardrobe(), 900);
     doSync();
     rooms.load();
+    social.start();
     setTimeout(() => ui.shop.preloadMira(), 1200); // 3D shop host, ready before the shop opens
   } catch (e) {
     console.error(e);

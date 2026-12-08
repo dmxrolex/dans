@@ -109,3 +109,24 @@ export const scores = table('scores', {
 }, (t) => ({
   boardIdx: index('idx_scores_board').on(t.room, t.day, t.pts),
 }));
+
+// Player profiles: a short bio (the rest comes from players / scores / rooms).
+export const profiles = table('profiles', {
+  tgId:    integer('tg_id').primaryKey(),
+  bio:     text('bio').notNull().default(''),
+  updated: integer('updated').notNull().default(0),
+});
+
+// Friendships, one row per pair: key = "<lo>|<hi>" (smaller id first).
+// status 0 = request from `by` waiting for the other one, 1 = friends.
+export const friends = table('friends', {
+  key:    text('key').primaryKey(),
+  lo:     integer('lo').notNull(),
+  hi:     integer('hi').notNull(),
+  by:     integer('by').notNull(),
+  status: integer('status').notNull().default(0),
+  ts:     integer('ts').notNull(),
+}, (t) => ({
+  loIdx: index('idx_friends_lo').on(t.lo),
+  hiIdx: index('idx_friends_hi').on(t.hi),
+}));

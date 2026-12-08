@@ -29,7 +29,14 @@ export class Controls {
     this.hint.innerHTML = '<div class="joy-knob"></div>';
     document.body.append(this.hint);
 
-    surface.addEventListener('pointerdown', (e) => this.down(e));
+    surface.addEventListener('pointerdown', (e) => { this.tap0 = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() }; this.down(e); });
+    // a quick touch/click that didn't move = a tap (opens a dancer's profile)
+    window.addEventListener('pointerup', (e) => {
+      const t = this.tap0;
+      this.tap0 = null;
+      if (!t || t.id !== e.pointerId || !this.onTap) return;
+      if (performance.now() - t.t < 350 && Math.hypot(e.clientX - t.x, e.clientY - t.y) < 12) this.onTap(e.clientX, e.clientY);
+    });
     window.addEventListener('pointermove', (e) => this.moveEv(e), { passive: true });
     window.addEventListener('pointerup', (e) => this.up(e));
     window.addEventListener('pointercancel', (e) => this.up(e));

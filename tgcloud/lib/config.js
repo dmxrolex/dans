@@ -95,3 +95,8 @@ export const MAIN_ROOM = { slug: 'main', title: 'Club Neon', owner: 0, ownerName
 export const TARGET_POINTS = [0, 10, 25, 50, 100];
 export const SCORE_MIN_INTERVAL_MS = 1000;
 export const SCORE_DAILY_CAP = 20000;
+
+// ---- Friends and profiles (2026-12-09)
+export const BIO_MAX = 80;
+export const MAX_FRIENDS = 300;
+export const MAX_PENDING_SENT = 50;

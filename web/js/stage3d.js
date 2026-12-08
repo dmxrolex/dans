@@ -645,6 +645,27 @@ export class Stage3D {
   }
 
   // ------------------------------------------------------------ input
+  // the dancer under a screen point (nearest body centre within its card), or null
+  pickAvatar(clientX, clientY) {
+    const rect = this.canvas.getBoundingClientRect();
+    const v3 = new THREE.Vector3();
+    let best = null, bestD = Infinity;
+    for (const [id, v] of this.views) {
+      if (!v.group.visible || !v.a) continue;
+      const g = v.group.position;
+      const top = v.label ? v.label.position.y : 2;
+      v3.set(g.x, g.y + top * 0.5, g.z).project(this.camera);
+      if (v3.z > 1) continue;
+      const sx = rect.left + (v3.x + 1) / 2 * rect.width, sy = rect.top + (1 - v3.y) / 2 * rect.height;
+      v3.set(g.x, g.y + top, g.z).project(this.camera);
+      const half = Math.max(24, Math.abs(((1 - v3.y) / 2 * rect.height + rect.top) - sy));
+      const dx = (clientX - sx) / (half * 0.6), dy = (clientY - sy) / half;
+      const d = dx * dx + dy * dy;
+      if (d < 1 && d < bestD) { bestD = d; best = v.a; }
+    }
+    return best;
+  }
+
   toFloor(clientX, clientY) {
     const rect = this.canvas.getBoundingClientRect();
     const ndc = new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);

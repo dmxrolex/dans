@@ -121,7 +121,7 @@ export class UI {
   // ---------- top pill / feed / toast ----------
   setTrack(text) { $('nowPlaying').textContent = text; }
 
-  addChat(name, text, kind, look) {
+  addChat(name, text, kind, look, uid) {
     const div = document.createElement('div');
     div.className = 'msg' + (kind ? ' ' + kind : '');
     if (look) {
@@ -135,6 +135,7 @@ export class UI {
     }
     const b = document.createElement('b');
     b.textContent = name;
+    if (uid > 0 && this.onProfile) { b.classList.add('who'); b.addEventListener('click', () => this.onProfile(uid)); }
     if (kind !== 'me') {
       let h = 0;
       for (const ch of name) h = (h * 31 + ch.codePointAt(0)) >>> 0;
