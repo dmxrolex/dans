@@ -16,7 +16,7 @@ const KEYS = [
 ];
 
 const HELP = [
-  ['WASD', 'Walk'], ['Q E / drag', 'Look around'], ['Space', 'Jump (hold)'], ['Shift', 'Paper plane (hold)'], ['F', 'Join · exit · sit'],
+  ['WASD', 'Walk'], ['Mouse / Q E', 'Look around'], ['Right drag', 'See your character'], ['Space', 'Jump (hold)'], ['Shift', 'Paper plane (hold)'], ['F', 'Join · exit · sit'],
   ['Enter', 'Chat'], ['1–6', 'Dance moves'], ['B I C P', 'Shop · wardrobe · circles · friends'], ['V M', 'Camera · sound'],
 ];
 

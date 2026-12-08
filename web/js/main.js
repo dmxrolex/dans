@@ -573,6 +573,7 @@ function moveMe(dt) {
   // (up = the way the camera looks).
   const lk = controls.takeLook(dt);
   if (lk.dx || lk.dy) scene.addLook(lk.dx, lk.dy);
+  scene.addOrbit(lk.odx, lk.ody, lk.orbiting, dt);
   const inp = controls.read();
   if (me.seat) {
     // sitting: free look still works; pushing the stick stands you up

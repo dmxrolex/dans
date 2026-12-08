@@ -1260,17 +1260,31 @@ export class Stage3D {
     L.pitch = clamp(L.pitch + dy * 0.0045, LOOK.minPitch, LOOK.maxPitch);
   }
 
+  // Right mouse button: the camera circles round your character (to see her from the
+  // front or the side) without changing the way you walk; on release it swings back.
+  addOrbit(dx, dy, on, dt) {
+    const L = this.look;
+    L.orbit = L.orbit || 0;
+    if (dx || dy) { L.orbit -= dx * 0.0062; L.pitch = clamp(L.pitch + dy * 0.0045, LOOK.minPitch, LOOK.maxPitch); }
+    if (!on && L.orbit) {
+      L.orbit = Math.atan2(Math.sin(L.orbit), Math.cos(L.orbit)); // back the short way
+      L.orbit *= Math.exp(-(dt || 0.016) * 6);
+      if (Math.abs(L.orbit) < 1e-3) L.orbit = 0;
+    }
+  }
+
   topDown(S, dt) {
     const cam = this.camera, L = this.look;
     if (cam.fov !== TOPDOWN.fov) { cam.fov = TOPDOWN.fov; cam.updateProjectionMatrix(); }
     this.topView = true;
-    const yaw = L.yaw, orbit = Math.max(L.pitch, LOOK.lowOrbit), up = Math.max(0, LOOK.lowOrbit - L.pitch);
+    const yaw = L.yaw + (L.orbit || 0), orbit = Math.max(L.pitch, LOOK.lowOrbit), up = Math.max(0, LOOK.lowOrbit - L.pitch);
     this.lookUp = up;
     // closer when looking up (more like standing there)
     const dist = TOPDOWN.dist * (S.zoom || 1) * (1 - 0.4 * Math.min(1, up / 0.5));
     const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
     const [wx, wz] = floorToWorld(S.roam.x, S.roam.y);
-    const goal = new THREE.Vector3(wx + fx * TOPDOWN.ahead, TOPDOWN.lookY + groundAt(wx, wz), wz + fz * TOPDOWN.ahead);
+    const ahead = TOPDOWN.ahead * Math.max(0, Math.cos(L.orbit || 0)); // orbiting: look at the character herself
+    const goal = new THREE.Vector3(wx + fx * ahead, TOPDOWN.lookY + groundAt(wx, wz), wz + fz * ahead);
     const k = this.roamSnap ? 1 : 1 - Math.exp(-dt * 8);
     this.roamSnap = false;
     this.roamFocus.lerp(goal, k);
