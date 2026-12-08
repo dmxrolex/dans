@@ -34,10 +34,15 @@ await MeshoptSimplifier.ready;
 // ---- read: our own parse of the JSON for the VRM extension, gltf-transform for the rest
 const raw = fs.readFileSync(IN);
 const J = JSON.parse(raw.subarray(20, 20 + raw.readUInt32LE(12)).toString());
-const V = J.extensions && J.extensions.VRM;
-if (!V) throw new Error('not a VRM 0.x file');
+let V = J.extensions && J.extensions.VRM;
+// A plain GLB exported from Blender with VRoid's skeleton (J_Bip_* bones, Fcl_* shape keys),
+// e.g. a VRoid avatar edited in Blender: build the VRM facts from the names, and later
+// normalise the skeleton (Blender gives every bone its own rest rotation; the animator
+// needs VRM's: all rest rotations zero).
+const FROM_GLB = !V;
+if (FROM_GLB) V = vroidFacts(J);
 // licence gate: only CC0 avatars go into the game (checked in the file's own meta)
-if (V.meta.licenseName !== 'CC0' && !opts.allowLicense) throw new Error(`licence is ${V.meta.licenseName}, not CC0: refusing`);
+if (V.meta.licenseName !== 'CC0' && !opts.allowLicense && !(FROM_GLB && opts.ownerMade)) throw new Error(`licence is ${V.meta.licenseName}, not CC0: refusing`);
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
 const doc = await io.readBinary(new Uint8Array(raw));
 const root = doc.getRoot();
@@ -115,8 +120,14 @@ for (const n of skinNodes) {
       }
       return out;
     });
-    // face +Z: rotate 180 degrees about Y
-    for (const arr of [pos, nrm, ...targets]) if (arr) for (let i = 0; i < arr.length; i += 3) { arr[i] = -arr[i]; arr[i + 2] = -arr[i + 2]; }
+    if (FROM_GLB) {
+      // bake the exported pose into the vertices (bind == pose for a rest export, so this
+      // is usually a no-op) so the skeleton can be normalised underneath
+      bakeSkin(pos, nrm, targets, jnt, wgt);
+    } else {
+      // face +Z: rotate 180 degrees about Y
+      for (const arr of [pos, nrm, ...targets]) if (arr) for (let i = 0; i < arr.length; i += 3) { arr[i] = -arr[i]; arr[i + 2] = -arr[i + 2]; }
+    }
     prims.push({ key: meshJsonIndex + ':' + materials.indexOf(prim.getMaterial()), mat: prim.getMaterial(), idx, pos, nrm, uv, jnt, wgt, targets, isFace, isHair });
   }
 }
@@ -377,11 +388,23 @@ for (const n of skinNodes) n.setMesh(null).setSkin(null);
 const holder = skinNodes[0].setName('Character');
 holder.setMesh(outMesh).setSkin(skin);
 for (const j of joints) if (!skin.listJoints().includes(j)) skin.addJoint(j);
-for (const n of nodes) {
+if (FROM_GLB) {
+  // normalise: every node keeps its rest position, loses its rotation/scale
+  const wp = new Map(nodes.map((n) => { const m = n.getWorldMatrix(); return [n, [m[12], m[13], m[14]]]; }));
+  for (const n of nodes) {
+    const p = n.getParentNode(), a = wp.get(n), b = p ? wp.get(p) : [0, 0, 0];
+    n.setTranslation([a[0] - b[0], a[1] - b[1], a[2] - b[2]]).setRotation([0, 0, 0, 1]).setScale([1, 1, 1]);
+  }
+  const arr = new Float32Array(joints.length * 16);
+  joints.forEach((j, i) => { const a = wp.get(j); arr.set([1,0,0,0, 0,1,0,0, 0,0,1,0, -a[0],-a[1],-a[2],1], i * 16); });
+  const acc = skin.getInverseBindMatrices() || doc.createAccessor().setType('MAT4').setBuffer(buffer);
+  acc.setArray(arr); skin.setInverseBindMatrices(acc);
+}
+for (const n of FROM_GLB ? [] : nodes) {
   const t = n.getTranslation(), r = n.getRotation();
   n.setTranslation([-t[0], t[1], -t[2]]).setRotation([-r[0], r[1], -r[2], r[3]]);
 }
-const ibm = skin.getInverseBindMatrices();
+const ibm = FROM_GLB ? null : skin.getInverseBindMatrices();
 if (ibm) {
   const a = ibm.getArray().slice(), sgn = [-1, 1, -1, 1];
   for (let m = 0; m < a.length; m += 16) for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) a[m + c * 4 + r] *= sgn[r] * sgn[c];
@@ -403,3 +426,73 @@ root.listScenes()[0].setExtras({
 await doc.transform(prune({ keepLeaves: true, keepAttributes: false }));
 await io.write(OUT, doc);
 console.log(`${V.meta.title}: ${tris} tris, ${outMesh.listPrimitives().length} draw calls, ${joints.length} joints, ${springs.length} spring chains, atlas ${(atlasBuf.length / 1024).toFixed(0)} KB`);
+
+// ---- VRoid-in-Blender GLB support
+function vroidFacts(J) {
+  const idx = new Map(J.nodes.map((n, i) => [n.name, i]));
+  const side = { L: 'left', R: 'right' };
+  const map = { C_Hips: 'hips', C_Spine: 'spine', C_Chest: 'chest', C_UpperChest: 'upperChest', C_Neck: 'neck', C_Head: 'head' };
+  const limb = { Shoulder: 'Shoulder', UpperArm: 'UpperArm', LowerArm: 'LowerArm', Hand: 'Hand', UpperLeg: 'UpperLeg', LowerLeg: 'LowerLeg', Foot: 'Foot', ToeBase: 'Toes' };
+  const fing = { Thumb: 'Thumb', Index: 'Index', Middle: 'Middle', Ring: 'Ring', Little: 'Little' }, seg = ['Proximal', 'Intermediate', 'Distal'];
+  const humanBones = [];
+  for (const [name, i] of idx) {
+    let m = /^J_Bip_(C_\w+)$/.exec(name);
+    if (m && map[m[1]]) { humanBones.push({ bone: map[m[1]], node: i }); continue; }
+    m = /^J_Bip_([LR])_(\w+?)(\d)?$/.exec(name);
+    if (m && !m[3] && limb[m[2]]) { humanBones.push({ bone: side[m[1]] + limb[m[2]], node: i }); continue; }
+    if (m && m[3] && fing[m[2]]) { humanBones.push({ bone: side[m[1]] + fing[m[2]] + seg[+m[3] - 1], node: i }); continue; }
+    m = /^J_Adj_([LR])_FaceEye$/.exec(name);
+    if (m) humanBones.push({ bone: side[m[1]] + 'Eye', node: i });
+  }
+  if (!humanBones.some((b) => b.bone === 'hips')) throw new Error('no VRM extension and no VRoid J_Bip skeleton');
+  // spring chain roots: first non-humanoid bone under a humanoid bone (hair, skirt, tail...)
+  const human = new Set(humanBones.map((b) => b.node));
+  const parent = new Map(); J.nodes.forEach((n, i) => (n.children || []).forEach((c) => parent.set(c, i)));
+  const jointSet = new Set(J.skins.flatMap((s) => s.joints));
+  const bones = [];
+  for (const i of jointSet) {
+    const nm = J.nodes[i].name || '';
+    if (human.has(i) || /J_Adj|bust|^Root$/i.test(nm)) continue;
+    if (human.has(parent.get(i))) bones.push(i);
+  }
+  // shape keys
+  const binds = { blink: 'Fcl_EYE_Close', a: 'Fcl_MTH_A', joy: 'Fcl_ALL_Joy' };
+  const blendShapeGroups = [];
+  J.meshes.forEach((m, mi) => {
+    const names = (m.extras && m.extras.targetNames) || [];
+    for (const [preset, key] of Object.entries(binds)) {
+      const k = names.indexOf(key);
+      if (k >= 0) blendShapeGroups.push({ presetName: preset, binds: [{ mesh: mi, index: k, weight: 100 }] });
+    }
+  });
+  return {
+    meta: { title: opts.title || 'character', author: opts.author || 'owner', licenseName: 'owner-made' },
+    humanoid: { humanBones },
+    secondaryAnimation: { boneGroups: [{ bones, stiffiness: opts.springStiff || 1.2, dragForce: 0.4, gravityPower: 0, hitRadius: 0.02 }] },
+    blendShapeMaster: { blendShapeGroups },
+    materialProperties: [],
+  };
+}
+
+// skin positions / normals / shape-key deltas with the exported pose (world * inverse bind)
+var _skinMats;
+function bakeSkin(pos, nrm, targets, jnt, wgt) {
+  if (!_skinMats) {
+    const ibm = skin.getInverseBindMatrices().getArray();
+    _skinMats = joints.map((j, i) => mul(j.getWorldMatrix(), Array.from(ibm.subarray(i * 16, i * 16 + 16))));
+  }
+  const vc = pos.length / 3, M = new Float64Array(16);
+  for (let v = 0; v < vc; v++) {
+    M.fill(0);
+    for (let k = 0; k < 4; k++) { const w = wgt[v * 4 + k]; if (!w) continue; const S = _skinMats[jnt[v * 4 + k]]; for (let e = 0; e < 16; e++) M[e] += S[e] * w; }
+    const tf = (a, o, wv) => { const x = a[o], y = a[o + 1], z = a[o + 2]; a[o] = M[0] * x + M[4] * y + M[8] * z + M[12] * wv; a[o + 1] = M[1] * x + M[5] * y + M[9] * z + M[13] * wv; a[o + 2] = M[2] * x + M[6] * y + M[10] * z + M[14] * wv; };
+    tf(pos, v * 3, 1);
+    if (nrm) { tf(nrm, v * 3, 0); const L = Math.hypot(nrm[v * 3], nrm[v * 3 + 1], nrm[v * 3 + 2]) || 1; for (let c = 0; c < 3; c++) nrm[v * 3 + c] /= L; }
+    for (const t of targets) tf(t, v * 3, 0);
+  }
+}
+function mul(a, b) { // column-major 4x4
+  const o = new Array(16).fill(0);
+  for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k];
+  return o;
+}
