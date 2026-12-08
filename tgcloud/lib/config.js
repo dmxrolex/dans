@@ -29,7 +29,7 @@ export const CHAT_KEEP_MS = 6 * 60 * 60 * 1000;
 // Avatar look = 8 numbers joined by dots:
 // species . colourway . hair . hair colour . top . top colour . pants . extra
 // Keep in sync with LOOK_SIZES in web/js/sprites.js.
-export const LOOK_SIZES = [32, 8, 6, 8, 4, 10, 8, 8];
+export const LOOK_SIZES = [33, 8, 6, 8, 4, 10, 8, 8];
 // Species 16..31 = the pixel characters (web/js/pixelchars.js PIXEL_CHARS), the default
 // crowd since 2026-12-08. 8..14 = 3D characters (web/js/characters.js): only Rubi (13) is
 // offered, as a paid premium character; the other 3D looks and the old pixel species

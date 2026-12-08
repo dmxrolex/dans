@@ -3,7 +3,7 @@
 //   avatarOf(look) -> { kind: 'pix', ci, vi }  (PIXEL_CHARS index, colourway)
 //                  or { kind: '3d', index, item }  (CHARACTERS index, shop item that unlocks it)
 //
-// Look species (first number): 16..31 pixel characters, 13 = Rubi (3D, sold for Stars).
+// Look species (first number): 16..32 pixel characters, 13 = Rubi (3D, sold for Stars).
 // Anything else (old pixel looks 0-7, retired 3D looks) shows a pixel character picked
 // from the whole look, so it stays the same on every phone.
 
@@ -22,7 +22,7 @@ export function avatarOf(look) {
   if (!(ci >= 0 && ci < PIXEL_CHARS.length)) {
     let h = 7;
     for (const n of L) h = (h * 31 + n) % 9973;
-    ci = h % PIXEL_CHARS.length;
+    ci = h % 16; // the first 16 (keeps old looks on the same character)
   }
   return { kind: 'pix', ci, vi: L[1] % PIXEL_CHARS[ci].variants.length };
 }

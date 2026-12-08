@@ -468,6 +468,55 @@ export const PIXEL_CHARS = [
       ...animeEyes('#ff4f8b', 0.18, 0.08, 0.17, 0.9), ...blush(0.1, 0.14, 0.15),
     ],
   },
+  {
+    id: 'flutter', name: 'Flutter', kind: 'Butterfly',
+    variants: [['#ff8a1f', '#16151f', '#2a2030'], ['#36c8ff', '#1b2a5c', '#1d2236'], ['#ff7ac8', '#ffe14d', '#3a1d5c'], ['#9dffb0', '#ff4f8b', '#16303a']],
+    build: ([wing, accent, body]) => {
+      const fuzz = '#f4ecdc';
+      // one wing pair per side: big upper wing, smaller lower wing, with spots and a glowing rim
+      const wings = both((sd, s) => [
+        sph('upperChest', [s * 0.25, 0.15, -0.13], [0.23, 0.2, 0.018], accent),
+        sph('upperChest', [s * 0.25, 0.15, -0.13], [0.205, 0.175, 0.024], wing, 'g'),
+        sph('upperChest', [s * 0.34, 0.25, -0.13], [0.05, 0.045, 0.03], accent),
+        sph('upperChest', [s * 0.34, 0.25, -0.13], [0.028, 0.025, 0.034], '#ffffff', 'e'),
+        sph('upperChest', [s * 0.18, 0.1, -0.13], [0.04, 0.05, 0.03], '#ffffff', 'e'),
+        sph('upperChest', [s * 0.17, -0.1, -0.12], [0.16, 0.14, 0.018], accent),
+        sph('upperChest', [s * 0.17, -0.1, -0.12], [0.14, 0.12, 0.024], wing, 'g'),
+        sph('upperChest', [s * 0.2, -0.13, -0.12], [0.035, 0.035, 0.03], accent, 'e'),
+        cap('upperChest', [s * 0.14, -0.2, -0.12], null, [s * 0.2, -0.33, -0.12], 0.025, 0.0, wing),
+        // dark veins fanning out from the body, white dots along the rims
+        ...[[0.42, 0.22], [0.44, 0.08], [0.33, -0.0]].map(([x, y]) => cap('upperChest', [s * 0.06, 0.08, -0.105], null, [s * x, y, -0.105], 0.009, 0.006, accent)),
+        ...[[0.28, -0.2], [0.12, -0.23]].map(([x, y]) => cap('upperChest', [s * 0.05, -0.02, -0.095], null, [s * x, y, -0.095], 0.008, 0.006, accent)),
+        ...[[0.12, 0.32], [0.26, 0.34], [0.4, 0.3], [0.46, 0.16], [0.43, 0.02], [0.3, -0.21]].map(([x, y]) => sph('upperChest', [s * x, y, -0.1], 0.016, '#ffffff')),
+      ]);
+      const thin = '#1b1230';
+      return [
+        ...wings,
+        // six thin legs: arms are the front pair, a middle pair on the thorax, legs the back pair
+        ...limbs({ sleeve: thin, skin: thin, pants: thin, leg: 0.022, arm: 0.018, hand: 0.026, longSleeve: true }),
+        ...both((sd, s) => [cap('chest', [s * 0.06, -0.02, 0.04], null, [s * 0.16, -0.12, 0.08], 0.016, 0.012, thin),
+          sph(sd + 'Foot', [0, -0.005, 0.015], [0.026, 0.02, 0.03], thin)]),
+        // fluffy thorax, striped abdomen curling down behind
+        sph('upperChest', [0, 0.0, 0], [0.12, 0.1, 0.1], fuzz),
+        sph('chest', [0, 0.0, 0], [0.1, 0.1, 0.09], body, 'g'),
+        cap('hips', [0, 0.06, -0.02], 'hips', [0, -0.16, -0.1], 0.09, 0.05, body, 'g'),
+        ...[0.02, -0.05, -0.11].map((y, k) => sph('hips', [0, y, -0.02 - k * 0.03], [0.085 - k * 0.012, 0.016, 0.085 - k * 0.012], accent === '#16151f' ? wing : accent)),
+        sph('upperChest', [0, 0.08, 0.02], [0.13, 0.06, 0.11], fuzz),
+        // round head, huge shiny eyes, curly antennae with glowing tips
+        cap('neck', [0, -0.02, 0], 'head', [0, 0.02, 0], 0.05, 0.05, body),
+        sph('head', [0, 0.17, 0], [0.19, 0.18, 0.17], body, 'g'),
+        ...both((sd, s) => [
+          sph('head', [s * 0.085, 0.17, 0.13], [0.07, 0.085, 0.05], '#120a24', 'g'),
+          sph('head', [s * 0.07, 0.2, 0.17], [0.022, 0.026, 0.012], '#ffffff', 'e'),
+          sph('head', [s * 0.1, 0.13, 0.17], [0.012, 0.012, 0.01], '#ffffff', 'e'),
+          cap('head', [s * 0.06, 0.32, 0.04], null, [s * 0.13, 0.48, 0.06], 0.012, 0.01, thin),
+          cap('head', [s * 0.13, 0.48, 0.06], null, [s * 0.2, 0.52, 0.1], 0.01, 0.01, thin),
+          sph('head', [s * 0.2, 0.52, 0.1], 0.035, wing, 'e'),
+        ]),
+        ...blush(0.1, 0.13, 0.13), ...mouth(0.08, 0.165, '#ff8db0', 0.022),
+      ];
+    },
+  },
 ];
 export const PIXEL_COUNT = PIXEL_CHARS.length;
 
