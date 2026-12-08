@@ -7,10 +7,17 @@ import { LANGS, getLang, setLang } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'club.settings';
-export const DEFAULTS = { music: 0.85, sfx: 0.7, shake: true, names: true, bots: true, hq: true };
+export const DEFAULTS = { music: 0.85, sfx: 0.7, shake: true, names: true, bots: true, gfx: 'high', sens: 0.5 };
+const GFX = [['low', 'Low'], ['medium', 'Medium'], ['high', 'High']];
+// look sensitivity slider (0..1) -> camera turn multiplier, 0.5 = 1×, 0 = 0.25×, 1 = 4×
+export const sensMul = (v) => Math.pow(2, (v - 0.5) * 4);
 
 export function loadSettings() {
-  try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return { ...DEFAULTS }; }
+  let s;
+  try { s = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { s = { ...DEFAULTS }; }
+  if (s.hq === false && !s.gfxSet) s.gfx = 'medium'; // the old "High quality" switch
+  delete s.hq;
+  return s;
 }
 
 export class SettingsUI {
@@ -31,19 +38,22 @@ export class SettingsUI {
         ${row('shake', 'shake', 'Screen shake', toggle('shake'))}
         ${row('names', 'tag', 'Names', toggle('names'))}
         ${row('bots', 'bot', 'Bot dancers', toggle('bots'))}
-        ${row('hq', 'gfx', 'High quality', toggle('hq'))}
+        ${row('sens', 'camera', 'Look sensitivity', slider('sens'))}
+        <div class="st-row"><span class="st-ic">${icon('gfx')}</span><span class="st-label">Graphics</span>
+          <div class="ios-seg st-lang st-gfx" role="radiogroup" aria-label="Graphics">${GFX.map(([id, name]) => `<button type="button" data-gfx="${id}" data-sfx="settings">${name}</button>`).join('')}</div></div>
         <div class="st-row"><span class="st-ic">${icon('globe')}</span><span class="st-label">Language</span>
           <div class="ios-seg st-lang" role="radiogroup" aria-label="Language">${LANGS.map((l) => `<button type="button" data-lang="${l.id}" class="${l.id === getLang() ? 'on' : ''}" data-noi18n>${l.name}</button>`).join('')}</div></div>
       </div>`;
     $('stClose').addEventListener('click', () => this.close());
     this.el.addEventListener('click', (e) => { if (e.target === this.el) this.close(); });
-    for (const k of ['music', 'sfx']) {
+    for (const k of ['music', 'sfx', 'sens']) {
       const el = $('st-' + k);
       el.value = Math.round(this.s[k] * 100);
       el.addEventListener('input', () => this.set(k, el.value / 100));
       el.addEventListener('change', () => play('select'));
     }
-    for (const k of ['shake', 'names', 'bots', 'hq']) {
+    for (const b of this.el.querySelectorAll('[data-gfx]')) b.addEventListener('click', () => { this.s.gfxSet = true; this.set('gfx', b.dataset.gfx); });
+    for (const k of ['shake', 'names', 'bots']) {
       $('st-' + k).addEventListener('click', () => this.set(k, !this.s[k]));
     }
     for (const b of this.el.querySelectorAll('[data-lang]')) b.addEventListener('click', () => { play('select'); setLang(b.dataset.lang); });
@@ -60,12 +70,13 @@ export class SettingsUI {
   }
 
   paint() {
-    for (const k of ['shake', 'names', 'bots', 'hq']) {
+    for (const b of this.el.querySelectorAll('[data-gfx]')) b.classList.toggle('on', b.dataset.gfx === this.s.gfx);
+    for (const k of ['shake', 'names', 'bots']) {
       const b = $('st-' + k);
       b.classList.toggle('on', !!this.s[k]);
       b.setAttribute('aria-checked', String(!!this.s[k]));
     }
-    for (const k of ['music', 'sfx']) $('st-' + k).style.setProperty('--v', (this.s[k] * 100) + '%');
+    for (const k of ['music', 'sfx', 'sens']) $('st-' + k).style.setProperty('--v', (this.s[k] * 100) + '%');
   }
 
   open() {

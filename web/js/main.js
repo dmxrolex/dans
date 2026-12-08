@@ -9,7 +9,7 @@ import { makeBots, botMove, autoMove, botChatAt, BOT_CHAT_SLOT_MS } from './bots
 import { parseWorn, fetchMyGifts, giftTitle } from './giftanim.js';
 import { loadIcons } from './icons.js';
 import { installUiJuice, play } from './sfx.js';
-import { loadSettings } from './settings.js';
+import { loadSettings, sensMul } from './settings.js';
 import { Controls } from './controls.js';
 import { resolve } from './collide.js';
 import { Rooms } from './rooms.js';
@@ -51,7 +51,8 @@ const flashEl = document.getElementById('flash');
 const scene = new Stage3D(stageEl);
 const controls = new Controls(stageEl);
 dj.volume = settings.music;
-if (!settings.hq) scene.setHQ(false);
+scene.setGraphics(settings.gfx);
+scene.lookSens = sensMul(settings.sens);
 loadPacks();
 loadPlaylist();
 const fontsReady = document.fonts ? Promise.all([document.fonts.load('40px "Lilita One"'), document.fonts.load('600 20px Rubik')]).catch(() => {}) : Promise.resolve();
@@ -419,7 +420,8 @@ const ui = new UI({
   getPhoto: () => state.photo || '',
   onSetting(k, v) {
     if (k === 'music') { dj.volume = v; dj.setMuted(dj.muted); }
-    if (k === 'hq') scene.setHQ(v);
+    if (k === 'gfx') scene.setGraphics(v);
+    if (k === 'sens') scene.lookSens = sensMul(v);
     settings[k] = v;
   },
   // Stars top-up: 1 Telegram Star = 1 Star on the club balance.

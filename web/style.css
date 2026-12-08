@@ -1576,3 +1576,4 @@ body.pc #moveDock .dock-move::after {
 /* bigger windows: scale the HUD and panels a bit more */
 @media (min-width: 1300px) and (min-height: 780px) { :root { --dz: 1.3; --win-w: 1280px; --win-h: 820px; } }
 @media (min-width: 1700px) and (min-height: 980px) { :root { --dz: 1.5; --win-w: 1440px; --win-h: 920px; } }
+.st-gfx { width: 220px; }

@@ -212,12 +212,23 @@ export class Stage3D {
     this.mergedInfo = { before, after };
   }
 
-  setHQ(on) {
-    this.hq = !!on;
-    const pr = on ? Math.min(window.devicePixelRatio || 1, 2) : 1;
-    this.renderer.setPixelRatio(pr); if (this.perf) this.perf.pr = pr;
+  // Graphics (Settings): low = 0.75× resolution, no glow pass, shorter view distance;
+  // medium = 1× with glow; high = up to 2× (sharp on retina screens) with glow.
+  setGraphics(level) {
+    const L = level === 'low' || level === 'medium' ? level : 'high';
+    this.gfx = L;
+    this.hq = L === 'high';
+    this.maxPr = L === 'high' ? Math.min(window.devicePixelRatio || 1, 2) : L === 'medium' ? 1 : 0.75;
+    this.minPr = L === 'low' ? 0.75 : 1;
+    this.post.enabled = L !== 'low' && !/[?&]nopost\b/.test(location.search);
+    const far = L === 'low' ? 260 : 700;
+    this.camera.far = far; this.camera.updateProjectionMatrix();
+    if (this.scene.fog) { this.scene.fog.near = L === 'low' ? 80 : 140; this.scene.fog.far = L === 'low' ? 250 : 560; }
+    this.renderer.setPixelRatio(this.maxPr);
+    if (this.perf) { this.perf.pr = this.maxPr; this.perf.postOff = L === 'low'; }
     this.resize();
   }
+  setHQ(on) { this.setGraphics(on ? 'high' : 'medium'); }
 
   // Adaptive quality: when frames stay slow, first drop the post effect's cost,
   // then the render resolution, but never below 1x (blurry is what makes it look
@@ -229,11 +240,11 @@ export class Stage3D {
     if (P.t < 3) return;
     const avg = P.acc / P.n;
     P.acc = 0; P.n = 0; P.t = 0;
-    const r = this.renderer, max = this.hq === false ? 1 : Math.min(window.devicePixelRatio || 1, 2);
+    const r = this.renderer, max = this.maxPr || Math.min(window.devicePixelRatio || 1, 2), min = this.minPr || 1;
     if (avg > 0.03) {
       if (P.pr > 1.5) P.pr = 1.5;
       else if (this.post.enabled && !P.postOff) { this.post.enabled = false; P.postOff = true; return; }
-      else if (P.pr > 1) P.pr = Math.max(1, P.pr - 0.25);
+      else if (P.pr > min) P.pr = Math.max(min, P.pr - 0.25);
       else return;
       r.setPixelRatio(P.pr); this.resize();
     } else if (avg < 0.0175 && P.pr < max) {
@@ -1256,8 +1267,9 @@ export class Stage3D {
   // can look at the sky, the truss and the moon.
   addLook(dx, dy) {
     const L = this.look;
-    L.yaw -= dx * 0.0062;
-    L.pitch = clamp(L.pitch + dy * 0.0045, LOOK.minPitch, LOOK.maxPitch);
+    const k = this.lookSens || 1; // Settings → Look sensitivity
+    L.yaw -= dx * 0.0062 * k;
+    L.pitch = clamp(L.pitch + dy * 0.0045 * k, LOOK.minPitch, LOOK.maxPitch);
   }
 
   // Right mouse button: the camera circles round your character (to see her from the
@@ -1265,7 +1277,8 @@ export class Stage3D {
   addOrbit(dx, dy, on, dt) {
     const L = this.look;
     L.orbit = L.orbit || 0;
-    if (dx || dy) { L.orbit -= dx * 0.0062; L.pitch = clamp(L.pitch + dy * 0.0045, LOOK.minPitch, LOOK.maxPitch); }
+    const k = this.lookSens || 1;
+    if (dx || dy) { L.orbit -= dx * 0.0062 * k; L.pitch = clamp(L.pitch + dy * 0.0045 * k, LOOK.minPitch, LOOK.maxPitch); }
     if (!on && L.orbit) {
       L.orbit = Math.atan2(Math.sin(L.orbit), Math.cos(L.orbit)); // back the short way
       L.orbit *= Math.exp(-(dt || 0.016) * 6);
