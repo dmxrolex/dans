@@ -1798,3 +1798,21 @@ body.pc #moveDock .dock-move::after {
 }
 /* pixel characters in the shop: crisp pixels, no round crop */
 .sx-portrait.pix { border-radius: 0; image-rendering: pixelated; object-fit: contain; }
+
+/* ---------- table tennis (tennis.js) ---------- */
+.tt-pad { position: fixed; inset: 0; z-index: 5; background: transparent; touch-action: none; -webkit-user-select: none; user-select: none; }
+.tt-pad.hidden, .tt-hud.hidden { display: none; }
+body.tt-on #actions, body.tt-on .joy, body.tt-on .joy-hint { display: none !important; }
+.tt-hud { position: fixed; z-index: 8; left: 0; right: 0; top: calc(var(--safe-top, 0px) + 10px);
+  display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; font: 600 13px/1.2 -apple-system, system-ui, sans-serif; }
+.tt-score { display: flex; gap: 2px; background: rgba(28, 28, 30, 0.82); border-radius: 14px; padding: 4px; color: #fff; }
+.tt-p { display: flex; align-items: center; gap: 8px; padding: 4px 10px; border-radius: 10px; min-width: 96px; justify-content: flex-end; }
+.tt-p + .tt-p { justify-content: flex-start; }
+.tt-p b { font-weight: 600; max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: 0.85; }
+.tt-p i { font-style: normal; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.tt-p.srv { background: rgba(255, 255, 255, 0.14); }
+.tt-p.srv i::after { content: ''; display: inline-block; width: 6px; height: 6px; margin-left: 5px; vertical-align: middle; border-radius: 50%; background: #ffd60a; }
+.tt-hint { background: rgba(28, 28, 30, 0.6); color: rgba(255, 255, 255, 0.9); padding: 4px 10px; border-radius: 9px; font-weight: 500; font-size: 12px; }
+.tt-leave { position: fixed; pointer-events: auto; right: calc(var(--safe-right, 0px) + 14px); top: calc(var(--safe-top, 0px) + 10px);
+  display: flex; align-items: center; gap: 6px; border: 0; border-radius: 12px; padding: 8px 12px; background: rgba(28, 28, 30, 0.82); color: #fff; font: 600 13px/1 -apple-system, system-ui, sans-serif; }
+.tt-leave .gl { width: 16px; height: 16px; }

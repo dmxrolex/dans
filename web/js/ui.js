@@ -273,10 +273,11 @@ export class UI {
         const k = this.showKind;
         if (k === 'join') this.h.onJoinShow(); else if (k === 'exit') this.h.onExitShow();
         else if (k === 'sit') this.h.onSit(); else if (k === 'stand') this.h.onStand();
+        else if (k === 'play' && this.h.onPlay) this.h.onPlay();
       });
     }
-    const L = { join: ['join', 'Join show', 'Join the show'], exit: ['exit', 'Exit', 'Leave the show'], sit: ['sit', 'Sit', 'Sit down'], stand: ['stand', 'Stand', 'Stand up'] }[kind];
-    b.className = 'act-btn show-btn ' + (kind === 'sit' ? 'join' : kind === 'stand' ? 'join still' : kind || 'hidden');
+    const L = { join: ['join', 'Join show', 'Join the show'], exit: ['exit', 'Exit', 'Leave the show'], sit: ['sit', 'Sit', 'Sit down'], stand: ['stand', 'Stand', 'Stand up'], play: ['paddle', 'Play', 'Play table tennis'] }[kind];
+    b.className = 'act-btn show-btn ' + (kind === 'sit' || kind === 'play' ? 'join' : kind === 'stand' ? 'join still' : kind || 'hidden');
     b.innerHTML = L ? `<span class="ab-c">${glyph(L[0])}</span><small>${L[1]}</small>` : '';
     b.setAttribute('aria-label', L ? L[2] : '');
   }

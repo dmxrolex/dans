@@ -18,6 +18,7 @@ const P = {
   chat: '<path d="M12 4c4.8 0 8.6 3.1 8.6 7s-3.8 7-8.6 7c-1 0-2-.1-2.9-.4L5 19.6l1-3.4C4.4 14.9 3.4 13 3.4 11 3.4 7.1 7.2 4 12 4z"/>',
   plane: '<path d="M21 3.2 2.8 10.6l6.6 2.6 2.7 7.4z"/><path d="M21 3.2 9.4 13.2"/>',
   join: '<path d="M9 18V6.5l10-2V16"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>',
+  paddle: '<circle cx="10" cy="9" r="6"/><path d="M14.2 13.2l5.3 5.3"/><circle cx="19" cy="5" r="1.6"/>',
   sit: '<path d="M8 3v17M8 13h9v7"/>',
   jump: '<path d="M12 15V4M7 9l5-5 5 5M5 20h14"/>',
   stand: '<circle cx="12" cy="4.5" r="2"/><path d="M12 7v7M8 10l4-2 4 2M12 14l-3 6M12 14l3 6"/>',

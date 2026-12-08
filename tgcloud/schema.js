@@ -203,3 +203,28 @@ export const botChannels = table('bot_channels', {
 }, (t) => ({
   byIdx: index('idx_bot_channels_by').on(t.addedBy),
 }));
+
+// Table tennis (2026-12-08): one table per room, two seats (a = west end, b = east end).
+// ev = JSON array of the latest events [{n, k: 'start'|'shot'|'point'|'over', ...}];
+// ver guards concurrent writes (optimistic update).
+export const ttTables = table('tt_tables', {
+  room:   text('room').primaryKey(),
+  ver:    integer('ver').notNull().default(0),
+  a:      integer('a').notNull().default(0),
+  b:      integer('b').notNull().default(0),
+  aSeen:  integer('a_seen').notNull().default(0),
+  bSeen:  integer('b_seen').notNull().default(0),
+  phase:  text('phase').notNull().default('wait'), // wait | play | over
+  sa:     integer('sa').notNull().default(0),
+  sb:     integer('sb').notNull().default(0),
+  first:  text('first').notNull().default('a'),    // who served first this match
+  n:      integer('n').notNull().default(0),       // last event number
+  ev:     text('ev').notNull().default('[]'),
+  ts:     integer('ts').notNull().default(0),
+});
+
+// Table tennis challenges (rate limit): key = "<from>|<to>".
+export const ttInvites = table('tt_invites', {
+  key: text('key').primaryKey(),
+  ts:  integer('ts').notNull(),
+});

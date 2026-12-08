@@ -6,7 +6,7 @@
 //   front right         CAFE: counter with espresso machine and pastry case, menu board,
 //                       round tables with chairs
 //   back (by the bar)   high tables with stools
-//   back left           GAMES: pool table, benches
+//   back left           GAMES: table tennis table (tennis.js), benches
 //   back right          ROOMS portal: walk through it -> Rooms
 //
 // Everything is drawn in code (no outside assets). Furniture is built from plain
@@ -317,19 +317,34 @@ export function buildProps(v, { canvasTex, roundedBox, ROOM, FONT }) {
   }
   plant(-13.2, 41.6, 1.2); plant(13.2, 41.6, 1.2);
 
-  // ======================================================== GAMES (back left): pool table
+  // ======================================================== GAMES (back left): table tennis
+  // (owner 2026-12-08: replaces the pool table). Long side along x; seats at both
+  // ends (a = west, b = east), benches on the long sides for people watching.
+  // tennis.js adds the ball, paddles and scoreboard and runs the game.
   {
-    const X = -23, Z = 36;
-    put(roundedBox(3.1, 0.62, 1.8, 0.08), M.darkWood, X, 0.5, Z);
-    for (const sx of [-1.25, 1.25]) for (const sz of [-0.6, 0.6]) put(roundedBox(0.22, 0.4, 0.22, 0.04), M.darkWood, X + sx, 0.2, Z + sz);
-    const felt = put(new THREE.PlaneGeometry(2.7, 1.42), M.felt, X, 0.815, Z); felt.rotation.x = -Math.PI / 2;
-    const ballC = [M.white, M.cushion, M.sofaA, M.sofaC, M.sofaA, M.cushion, M.sofaC, M.black];
-    ballC.forEach((c, i) => put(new THREE.SphereGeometry(0.055, 10, 8), c, X - 0.6 + (i % 4) * 0.13 + (i > 3 ? 0.065 : 0), 0.87, Z - 0.2 + (i > 3 ? 0.11 : 0)));
-    put(new THREE.CylinderGeometry(0.015, 0.02, 1.5, 6), M.wood, X + 0.6, 0.86, Z + 0.4, 0).rotation.z = Math.PI / 2;
-    solidBox(X, Z, 3.1, 1.8, 0, 0.85);
-    pool(X, Z, 2.6, '#9dffb0', 0.18);
+    const X = -23, Z = 36, L = 3.3, W = 1.85, TOP = 0.8;
+    const top = new THREE.MeshStandardMaterial({ color: '#1d4f8f', roughness: 0.55, metalness: 0.05 });
+    const line = new THREE.MeshBasicMaterial({ color: '#f4f6fa' });
+    put(new THREE.BoxGeometry(L, 0.05, W), top, X, TOP - 0.025, Z);
+    // white edge lines + centre line
+    put(new THREE.BoxGeometry(L, 0.004, 0.035), line, X, TOP + 0.002, Z - W / 2 + 0.018);
+    put(new THREE.BoxGeometry(L, 0.004, 0.035), line, X, TOP + 0.002, Z + W / 2 - 0.018);
+    put(new THREE.BoxGeometry(0.035, 0.004, W), line, X - L / 2 + 0.018, TOP + 0.002, Z);
+    put(new THREE.BoxGeometry(0.035, 0.004, W), line, X + L / 2 - 0.018, TOP + 0.002, Z);
+    put(new THREE.BoxGeometry(L, 0.004, 0.012), line, X, TOP + 0.002, Z);
+    // legs and frame
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) put(new THREE.BoxGeometry(0.07, TOP - 0.05, 0.07), M.black, X + sx * (L / 2 - 0.3), (TOP - 0.05) / 2, Z + sz * (W / 2 - 0.2));
+    put(new THREE.BoxGeometry(L - 0.5, 0.06, 0.06), M.black, X, 0.25, Z);
+    // net with posts
+    const net = new THREE.MeshStandardMaterial({ color: '#e8ecf2', transparent: true, opacity: 0.55, side: THREE.DoubleSide });
+    put(new THREE.PlaneGeometry(W + 0.2, 0.17), net, X, TOP + 0.085, Z).rotation.y = Math.PI / 2;
+    put(new THREE.BoxGeometry(0.02, 0.02, W + 0.2), line, X, TOP + 0.17, Z);
+    for (const sz of [-1, 1]) put(new THREE.BoxGeometry(0.04, 0.2, 0.04), M.black, X, TOP + 0.1, Z + sz * (W / 2 + 0.1));
+    solidBox(X, Z, L, W, 0, TOP + 0.1);
+    pool(X, Z, 2.8, '#7cc4ff', 0.14);
     bench(X, Z + 3.1, Math.PI, 3); bench(X, Z - 3.1, 0, 3);
     plant(-31.2, 40.8, 1.2);
+    v.tennis = { x: X, z: Z, len: L, wid: W, top: TOP };
   }
 
   // ======================================================== ROOMS portal (back right)

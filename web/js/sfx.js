@@ -78,6 +78,7 @@ const SOUNDS = {
   settings(t) { noise(t, 0.025, 0.35, 'bandpass', 3000, 3000, 3); noise(t + 0.06, 0.03, 0.3, 'bandpass', 2200, 2200, 3); },
   // chat: bubble pop
   chat(t) { const p = rnd(0.07); tone(t, 'sine', 420 * p, 1300 * p, 0.08, 0.3); },
+  pong(t) { tone(t, 'sine', 1500, 900, 0.05, 0.3); noise(t, 0.03, 0.18, 'bandpass', 2500, 2500, 2); },
   whoosh(t) { noise(t, 0.32, 0.3, 'bandpass', 700, 3400, 1.2); tone(t + 0.02, 'sine', 520, 1100, 0.2, 0.08); },
   emote(t) { [784, 988, 1175, 1568].forEach((f, i) => tone(t + i * 0.045, 'triangle', f, f, 0.12, 0.13)); },
   // camera: shutter
