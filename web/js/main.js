@@ -930,5 +930,5 @@ requestAnimationFrame(frame);
 
 if (!inTelegram) {
   console.info('Club Neon dev mode: using local /api endpoints');
-  window.__club = { dj, state, controls, setMode, stage: scene, track: () => timeline(clock.now()).track.title }; // dev/test hook
+  window.__club = { dj, state, controls, setMode, stage: scene, circles, rooms, track: () => timeline(clock.now()).track.title }; // dev/test hook
 }

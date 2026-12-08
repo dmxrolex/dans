@@ -29,8 +29,7 @@ export class Circles {
     this.mine = null;   // slug of my circle
     this.info = null;   // my circle (for the chat sheet)
     this.data = null;   // last /api/circle answer
-    this.tab = 'members';
-    this.listeners = [];
+        this.listeners = [];
     $('circleBtn').addEventListener('click', () => this.open());
     this.panel = document.createElement('div');
     this.panel.className = 'settings ios-modal hidden'; this.panel.setAttribute('role', 'dialog'); this.panel.setAttribute('aria-label', 'Circles');
@@ -90,26 +89,30 @@ export class Circles {
     if (hub || !d.circle) this.renderHub(d); else this.renderPage(d);
   }
 
+  // Hub = a wall of enamel pins: every Circle is a round badge with a ring, my pin
+  // first (ringed in light), an empty dashed slot to start one, Rooms in a slim footer.
   renderHub(d) {
     this.view = 'hub';
     const top = d.top.filter((c) => c.slug !== d.mine);
-    const tile = (c) => `<button class="cc-tile" data-open="${esc(c.slug)}">${cPic(c)}<b>${esc(c.title)}</b><small>${glyph('people')}${c.members}</small></button>`;
-    const mine = d.mine && this.info ? `<button class="cc-banner" data-open="${esc(this.info.slug)}">
-        <span class="cc-banner-bg"${this.info.photo ? ` style="background-image:url('${this.info.photo}')"` : ''}></span>
-        ${cPic(this.info)}<span class="ios-row-txt"><small>Your Circle</small><b>${esc(this.info.title)}</b><small>${glyph('people')}${plural(this.info.members, 'member')}</small></span>${glyph('chevron', 'ios-chev')}</button>` : '';
-    this.show(`${this.head('Circles', d.mine ? 'mine' : '', tip('Circles are hangouts for a Telegram channel: members, a shared chat and soon events by the channel owner.'))}
-      ${mine}
-      <button class="cc-new" data-create><span class="cc-new-ic">${glyph('plus')}</span><span class="ios-row-txt"><b>Create a Circle</b><small>For your Telegram channel</small></span>${glyph('chevron', 'ios-chev')}</button>
-      <div class="ios-sec">Popular</div>
-      ${top.length ? `<div class="cc-tiles">${top.map(tile).join('')}</div>` : `<div class="ios-empty2"><span class="em-ic">${glyph('circle')}</span><b>No Circles yet</b><small>Be the first: make one for your Telegram channel.</small></div>`}
-      <div class="ios-sec">More</div>
-      <div class="ios-group"><button class="ios-row" data-rooms><span class="ios-row-ic">${glyph('door')}</span><span class="ios-row-txt"><b>Rooms</b><small>Creator rooms and plane contests</small></span>${glyph('chevron', 'ios-chev')}</button></div>`);
+    const pin = (c, mine) => `<button class="cx-pin ${mine ? 'mine' : ''}" data-open="${esc(c.slug)}">
+        <span class="cx-badge">${cPic(c)}<i class="cx-count">${glyph('people')}${c.members}</i></span>
+        <b>${esc(c.title)}</b>${mine ? '<em>Yours</em>' : ''}</button>`;
+    const mine = d.mine && this.info ? pin(this.info, true) : '';
+    const add = d.mine ? '' : `<button class="cx-pin add" data-create><span class="cx-badge">${glyph('plus')}</span><b>Start one</b></button>`;
+    this.show(`<div class="cx-top"><span class="cx-mark">${glyph('circle')}</span>
+        <span class="cx-h"><b>Circles</b><small>${d.top.length ? plural(d.top.length, 'crew') + ' in the club' : 'Crews of Telegram channels'}</small></span>
+        <button class="ios-icon-btn" data-x aria-label="Close">${glyph('close')}</button></div>
+      <div class="cx-wall">${mine}${add}${top.map((c) => pin(c)).join('')}</div>
+      ${top.length || mine ? '' : `<p class="cx-hint">No Circles yet. Own a Telegram channel? Start the first crew: members get a shared chat here.</p>`}
+      <button class="cx-foot" data-rooms>${glyph('ticket')}<span><b>Rooms</b><small>Creator rooms and plane contests</small></span>${glyph('chevron', 'ios-chev')}</button>`, 'cx-hub');
     const P = this.panel;
     P.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => this.open(b.dataset.open)));
-    P.querySelector('[data-create]').addEventListener('click', () => this.openCreate());
+    P.querySelectorAll('[data-create]').forEach((b) => b.addEventListener('click', () => this.openCreate()));
     P.querySelector('[data-rooms]').addEventListener('click', () => { this.close(); this.rooms.open(); });
   }
 
+  // Circle page = the crest (big pin, name, handle), one action bar, then the crowd:
+  // faces only, online ones first with a green ring, the owner wearing the crown.
   renderPage(d) {
     this.view = 'page';
     const c = d.circle;
@@ -117,34 +120,26 @@ export class Circles {
     const isOwner = c.owner === meId;
     const inIt = d.mine === c.slug;
     const online = d.members.filter((m) => m.online).length;
-    const act = (attr, ic, label, cls = '') => `<button class="pf-act ${cls}" ${attr}><span>${glyph(ic)}</span><small>${label}</small></button>`;
-    const actions = [
-      inIt ? (isOwner ? act('data-owner', 'crown', 'Owner', 'on') : act('data-leave', 'check', 'Joined', 'on')) : act('data-join', 'plus', 'Join', 'main'),
-      act('data-share', 'share', 'Invite'),
-      act('data-copy', 'link', 'Link'),
-      c.username ? act('data-chan', 'chat', 'Channel') : '',
-    ].join('');
-    const members = d.members.map((m) => `<button class="mb-tile" data-p="${m.id}">
-        <span class="mb-face big"><img src="${faceSrc(m.look, 64)}" alt="">${m.online ? '<i class="on-dot"></i>' : ''}${m.id === c.owner ? `<i class="mb-crown">${glyph('crown')}</i>` : ''}</span>
-        <small>${esc(m.name)}</small></button>`).join('');
-    this.show(`<div class="cc-cover"><span class="cc-cover-bg"${c.photo ? ` style="background-image:url('${c.photo}')"` : ''}></span>
-        <span class="cc-cover-nav">${backBtn('hub')}<button class="ios-icon-btn" data-x aria-label="Close">${glyph('close')}</button></span></div>
-      <div class="cc-id2">${cPic(c, 'big')}
-        <b class="cc-title">${esc(c.title)}</b>
-        ${c.username ? `<span class="cc-handle">@${esc(c.username)}</span>` : ''}
-        <span class="cc-stats"><span>${glyph('people')}${c.members}</span><span class="on">${glyph('dot')}${online} online</span>${c.about ? tip(c.about) : ''}</span>
-      </div>
-      <div class="pf-acts cc-acts">${actions}</div>
-      <div class="ios-seg" role="tablist">
-        <button class="${this.tab === 'members' ? 'on' : ''}" data-tab="members">${glyph('people')}Members</button>
-        <button class="${this.tab === 'events' ? 'on' : ''}" data-tab="events">${glyph('calendar')}Events</button>
-      </div>
-      ${this.tab === 'members'
-        ? (members ? `<div class="mb-grid">${members}</div>` : `<div class="ios-empty2"><span class="em-ic">${glyph('people')}</span><b>No members yet</b></div>`)
-        : `<div class="ios-empty2"><span class="em-ic">${glyph('calendar')}</span><b>Events are coming</b>${tip(isOwner ? 'Soon you can host dance parties, plane contests and drops for your members here.' : 'The owner will host parties and contests for members here.')}</div>`}
-      ${isOwner ? `<button class="cc-del" data-del>Delete Circle</button>` : ''}`, 'cc-page');
+    const main = inIt
+      ? (isOwner ? `<button class="cx-main on" data-owner>${glyph('crown')}<span>Your Circle</span></button>`
+        : `<button class="cx-main on" data-leave>${glyph('check')}<span>Joined</span></button>`)
+      : `<button class="cx-main" data-join>${glyph('plus')}<span>Join crew</span></button>`;
+    const ic = (attr, g, label) => `<button class="cx-ic" ${attr} aria-label="${label}" title="${label}">${glyph(g)}</button>`;
+    const crowd = [...d.members].sort((a, b) => (b.id === c.owner) - (a.id === c.owner) || b.online - a.online)
+      .map((m) => `<button class="cx-face ${m.online ? 'on' : ''}" data-p="${m.id}" title="${esc(m.name)}">
+        <img src="${faceSrc(m.look, 64)}" alt="">${m.id === c.owner ? `<i>${glyph('crown')}</i>` : ''}<small>${esc(m.name)}</small></button>`).join('');
+    this.show(`<div class="cx-top">${backBtn('hub')}<span class="cx-h"></span><button class="ios-icon-btn" data-x aria-label="Close">${glyph('close')}</button></div>
+      <div class="cx-crest"><span class="cx-badge big">${cPic(c)}</span>
+        <span class="cx-id"><b>${esc(c.title)}</b>
+          ${c.username ? `<button class="cx-handle" data-chan>@${esc(c.username)}</button>` : ''}
+          <small><span>${plural(c.members, 'member')}</span> · <span class="on">${online} online</span></small></span></div>
+      ${c.about ? `<p class="cx-about">${esc(c.about)}</p>` : ''}
+      <div class="cx-bar">${main}${ic('data-share', 'share', 'Invite')}${ic('data-copy', 'link', 'Copy link')}</div>
+      <div class="cx-sec"><span>Crew</span><i></i></div>
+      <div class="cx-crowd">${crowd || '<p class="cx-hint">No members yet.</p>'}</div>
+      <div class="cx-soon">${glyph('calendar')}<span><b>Events</b><small>${isOwner ? 'Soon: host dance parties and plane contests here.' : 'Parties and contests by the owner, soon.'}</small></span></div>
+      ${isOwner ? `<button class="cc-del" data-del>Delete Circle</button>` : ''}`, 'cx-page');
     const P = this.panel;
-    P.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { this.tab = b.dataset.tab; this.play('tab'); this.renderPage(d); }));
     P.querySelectorAll('[data-p]').forEach((b) => b.addEventListener('click', () => this.social.openProfile(Number(b.dataset.p))));
     P.querySelectorAll('[data-share]').forEach((b) => b.addEventListener('click', () => this.share(c, d.bot)));
     P.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', () => this.copy(this.link(c, d.bot))));

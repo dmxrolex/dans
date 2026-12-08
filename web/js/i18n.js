@@ -21,6 +21,31 @@ export const LANGS = [
 const KEY = 'club.lang';
 
 const RU = {
+  // circles v3 / rooms v3
+  'Crews of Telegram channels': 'Компании Telegram-каналов',
+  'Start one': 'Создать',
+  'Yours': 'Твой',
+  'No Circles yet. Own a Telegram channel? Start the first crew: members get a shared chat here.': 'Кругов пока нет. Есть Telegram-канал? Создай первый: у участников будет общий чат.',
+  'Join crew': 'Вступить',
+  'Copy link': 'Скопировать ссылку',
+  'Crew': 'Участники',
+  'Events': 'События',
+  'Soon: host dance parties and plane contests here.': 'Скоро: вечеринки и конкурсы самолётиков здесь.',
+  'Parties and contests by the owner, soon.': 'Скоро вечеринки и конкурсы от владельца.',
+  'No members yet.': 'Пока нет участников.',
+  'Pick a door, tear the stub': 'Выбери дверь и заходи',
+  'Now in': 'Ты здесь',
+  'here': 'здесь',
+  'in': 'внутри',
+  "You're here": 'Ты тут',
+  'Just dancing': 'Просто танцы',
+  'Plane Targets': 'Мишени для самолётиков',
+  'today': 'сегодня',
+  'No points yet. Throw paper planes from the white line at the back onto the glowing cells.': 'Очков пока нет. Бросай самолётики из-за белой линии сзади на светящиеся клетки.',
+  'Live now': 'Сейчас',
+  'Mine': 'Мои',
+  'Pick activities, set a prize, share the link': 'Выбери активности, приз и поделись ссылкой',
+  'Nobody is out tonight. Open your own room in Mine.': 'Сегодня пусто. Открой свою комнату во вкладке «Мои».',
   // enter / system
   'TAP TO CONTINUE': 'НАЖМИ, ЧТОБЫ ВОЙТИ',
   'Turn your phone sideways': 'Поверни телефон боком',
@@ -236,6 +261,13 @@ const RU = {
 
 // strings with numbers / names: [pattern, replacement]
 const RU_PATTERNS = [
+  [/^(\d+) members?$/, '$1 участн.'],
+  [/^(\d+) crews? in the club$/, '$1 в клубе'],
+  [/^by (.+) · level (\d+)$/, 'от $1 · уровень $2'],
+  [/^Club Neon · level (\d+)$/, 'Club Neon · уровень $1'],
+  [/^by (.+) · plane contest$/, 'от $1 · самолётики'],
+  [/^by (.+)$/, 'от $1'],
+  [/^(.+)'s prize:$/, 'Приз от $1:'],
   [/^Lv (\d+)$/, 'Ур. $1'],
   [/^(\d+)h (\d+)m$/, '$1ч $2м'],
   [/^(\d+)m (\d+)s$/, '$1м $2с'],

@@ -6,6 +6,7 @@
 // Activities now: Paper Plane Targets (targets.js): your planes that land in a floor cell
 // score its points on the room's daily board (server: /api/score).
 import { call } from './net.js';
+import { glyph } from './glyphs.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = (id) => document.getElementById(id);
@@ -102,46 +103,58 @@ export class Rooms {
     location.replace(u.pathname + u.search + location.hash);
   }
 
+  // Rooms panel = a door list of admit-one tickets (Habbo-navigator-like tabs: Live / Mine).
+  // The room you're in is the big ticket on top (its stub holds the headcount), the
+  // plane board is a three-step podium, every other room is a ticket you tear to enter.
   render() {
     const I = this.info;
     if (this.edit) return this.renderEdit();
-    const head = `<div class="st-head"><span class="rm-logo">🏠</span>Rooms<button class="bs-close" data-x aria-label="Close">✕</button></div>`;
-    if (!I) { this.panel.innerHTML = `<div class="st-card rm-card">${head}<p class="rm-muted">Loading…</p></div>`; this.wire(); return; }
-    const r = I.room, b = I.board;
+    const top = `<div class="rx-top"><span class="rx-mark">${glyph('ticket')}</span><span class="rx-h"><b>Rooms</b><small>Pick a door, tear the stub</small></span>
+      <button class="ios-icon-btn" data-x aria-label="Close">${glyph('close')}</button></div>`;
+    if (!I) { this.panel.innerHTML = `<div class="st-card rm-card rx">${top}<p class="rx-hint">Loading…</p></div>`; this.wire(); return; }
+    const r = I.room, b = I.board, me = this.state.me;
+    const tab = this.tab || 'live';
     const acts = r.acts.map((id) => (I.activities.find((a) => a.id === id) || {})).filter((a) => a.id);
-    const boardHtml = b ? `
-      <div class="rm-board">
-        <div class="rm-sub">✈️ Plane Targets · today</div>
-        ${b.top.length ? `<ol>${b.top.slice(0, 5).map(([id, n, p], i) => `<li class="${this.state.me && id === this.state.me.id ? 'me' : ''}"><span>${['🥇', '🥈', '🥉'][i] || i + 1}</span><b>${esc(n)}</b><i>${p}</i></li>`).join('')}</ol>`
-          : '<p class="rm-muted">No points yet today: be the first! Stand behind the white line at the back and throw paper planes (✈️ button) over the glowing cells.</p>'}
-        <div class="rm-mine">You: <b>${b.me.pts}</b> pts${b.me.rank ? ` · #${b.me.rank}` : ''} · ${b.me.throws} throws</div>
-        ${r.prize ? `<div class="rm-prize">🎁 <b>Prize from ${esc(r.ownerName || 'the creator')}:</b> ${esc(r.prize)}</div>` : ''}
-      </div>` : '';
-    const roomRow = (x) => `<button class="rm-room ${x.slug === r.slug ? 'here' : ''}" data-go="${esc(x.slug)}">
-        <b>${esc(x.title)}</b><small>${x.ownerName ? 'by ' + esc(x.ownerName) + ' · ' : ''}${x.acts.includes('targets') ? '✈️ ' : ''}</small>
-        <span class="rm-on">● ${x.online}</span></button>`;
-    this.panel.innerHTML = `<div class="st-card rm-card">${head}
-      <div class="rm-here">
-        <div class="rm-title">${esc(r.title)}</div>
-        <div class="rm-muted">${r.ownerName ? 'by ' + esc(r.ownerName) + ' · ' : ''}${r.online} here · level ${r.level}</div>
-        <div class="rm-acts">${acts.length ? acts.map((a) => `<span class="rm-chip">${a.icon} ${esc(a.name)}</span>`).join('') : '<span class="rm-muted">No activities</span>'}</div>
-        <div class="rm-btns">${r.slug !== 'main' ? `<button class="rm-btn" data-share>📨 Invite</button>` : ''}${r.isOwner ? `<button class="rm-btn alt" data-edit="${esc(r.slug)}">⚙️ Edit room</button>` : ''}</div>
-      </div>
-      ${boardHtml}
-      <div class="rm-sub">🔥 Rooms open now</div>
-      <div class="rm-list">${I.popular.map(roomRow).join('')}</div>
-      <div class="rm-sub">⭐ My rooms</div>
-      <div class="rm-list">${I.mine.map(roomRow).join('') || '<p class="rm-muted">Make a room for your community: pick its activities, add a prize for the top players and share the link.</p>'}</div>
-      ${I.mine.length < I.maxRooms ? '<button class="rm-btn wide" data-new>＋ Create a room</button>' : ''}
+    const by = (x) => (x.ownerName ? 'by ' + esc(x.ownerName) : 'Club Neon');
+    const here = `<div class="rx-ticket big">
+        <div class="rx-main"><small class="rx-k">Now in</small><b class="rx-title">${esc(r.title)}</b>
+          <small>${by(r)} · level ${r.level}</small>
+          <span class="rx-tags">${acts.map((a) => `<i>${a.id === 'targets' ? glyph('target') : ''}${esc(a.name)}</i>`).join('') || '<i>Just dancing</i>'}</span></div>
+        <div class="rx-stub"><b>${r.online}</b><small>here</small>
+          <span class="rx-stub-btns">${r.slug !== 'main' ? `<button class="cx-ic" data-share aria-label="Invite" title="Invite">${glyph('share')}</button>` : ''}${r.isOwner ? `<button class="cx-ic" data-edit="${esc(r.slug)}" aria-label="Edit room" title="Edit room">${glyph('pencil')}</button>` : ''}</span></div>
+      </div>`;
+    let board = '';
+    if (b) {
+      const t = b.top.slice(0, 3);
+      const step = (i) => { const x = t[i]; return `<span class="rx-step s${i + 1} ${x && me && x[0] === me.id ? 'me' : ''}"><small>${x ? esc(x[1]) : '—'}</small><b>${x ? x[2] : ''}</b><i>${i + 1}</i></span>`; };
+      board = `<div class="rx-board">
+        <div class="rx-board-h">${glyph('trophy')}<b>Plane Targets</b><small>today</small></div>
+        ${t.length ? `<div class="rx-podium">${step(1)}${step(0)}${step(2)}</div>` : '<p class="rx-hint">No points yet. Throw paper planes from the white line at the back onto the glowing cells.</p>'}
+        <div class="rx-you">You <b>${b.me.pts}</b> pts${b.me.rank ? ` · #${b.me.rank}` : ''} · ${b.me.throws} throws</div>
+        ${r.prize ? `<div class="rx-prize">${glyph('gift')}<span><b>${esc(r.ownerName || 'Creator')}'s prize:</b> ${esc(r.prize)}</span></div>` : ''}
+      </div>`;
+    }
+    const ticket = (x) => `<button class="rx-ticket ${x.slug === r.slug ? 'here' : ''}" data-go="${esc(x.slug)}">
+        <span class="rx-main"><b>${esc(x.title)}</b><small>${by(x)}${x.acts.includes('targets') ? ' · plane contest' : ''}</small></span>
+        <span class="rx-stub">${x.slug === r.slug ? '<em>You\'re here</em>' : `<b>${x.online}</b><small>in</small>`}</span></button>`;
+    const list = tab === 'live' ? I.popular : I.mine;
+    const canNew = I.mine.length < I.maxRooms;
+    this.panel.innerHTML = `<div class="st-card rm-card rx">${top}
+      ${here}${board}
+      <div class="rx-tabs" role="tablist"><button class="${tab === 'live' ? 'on' : ''}" data-tab="live"><i class="rx-live"></i>Live now</button><button class="${tab === 'mine' ? 'on' : ''}" data-tab="mine">${glyph('person')}Mine <small>${I.mine.length}/${I.maxRooms}</small></button></div>
+      <div class="rx-list">${list.map(ticket).join('')}
+        ${tab === 'mine' && canNew ? `<button class="rx-ticket add" data-new><span class="rx-main"><b>${glyph('plus')}New room</b><small>Pick activities, set a prize, share the link</small></span></button>` : ''}
+        ${tab === 'live' && !list.length ? '<p class="rx-hint">Nobody is out tonight. Open your own room in Mine.</p>' : ''}</div>
     </div>`;
+    this.panel.querySelectorAll('[data-tab]').forEach((x) => x.addEventListener('click', () => { this.tab = x.dataset.tab; this.play('tab'); this.render(); }));
     this.wire();
   }
 
   renderEdit() {
     const I = this.info, e = this.edit;
     const slots = (I.levels[e.level || 1] || { slots: 1 }).slots;
-    this.panel.innerHTML = `<div class="st-card rm-card">
-      <div class="st-head"><span class="rm-logo">${e.slug ? '⚙️' : '✨'}</span>${e.slug ? 'Edit room' : 'New room'}<button class="bs-close" data-back aria-label="Back">←</button></div>
+    this.panel.innerHTML = `<div class="st-card rm-card rx">
+      <div class="rx-top"><button class="ios-icon-btn" data-back aria-label="Back">${glyph('back')}</button><span class="rx-h"><b>${e.slug ? 'Edit room' : 'New room'}</b></span><span class="rx-sp"></span></div>
       <label class="rm-label">Room name<input id="rmTitle" maxlength="32" value="${esc(e.title || '')}" placeholder="e.g. Nika's Neon Party"></label>
       <div class="rm-sub">Activities <span class="rm-muted">· ${e.acts.length}/${slots} slots (level ${e.level || 1})</span></div>
       ${I.activities.map((a) => `<button class="rm-act ${e.acts.includes(a.id) ? 'on' : ''}" data-act="${a.id}">
