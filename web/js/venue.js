@@ -396,6 +396,62 @@ export class Venue {
       this.add(f, -0.25 + i * 0.25, 3.02, -3.05);
       this.faders.push(f);
     }
+    // ---- more DJ gear detail
+    // LED pixel strips along the desk's top and bottom front edges (chase on the beat)
+    this.deskLeds = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, 0.05, 0.03), new THREE.MeshBasicMaterial({ color: '#ffffff', fog: false }), 112);
+    for (let i = 0; i < 112; i++) {
+      const row = i < 56 ? 0 : 1, j = i % 56;
+      const m = new THREE.Matrix4().makeTranslation(-2.75 + j * 0.1, row ? 1.24 : 2.69, -2.645);
+      this.deskLeds.setMatrixAt(i, m);
+      this.deskLeds.setColorAt(i, new THREE.Color('#ffffff'));
+    }
+    this.S.add(this.deskLeds);
+    // vertical LED bars on both desk ends
+    this.sideBars = [];
+    for (const sx of [-2.93, 2.93]) for (let i = 0; i < 6; i++) {
+      const mat = new THREE.MeshBasicMaterial({ color: '#ffffff', fog: false });
+      this.sideBars.push({ mat, i, mesh: this.add(new THREE.Mesh(new THREE.BoxGeometry(0.04, 1.2, 0.05), mat), sx, 1.98, -2.75 - i * 0.2) });
+    }
+    // mixer VU meters (2 x 10 segments)
+    this.vu = [];
+    for (const vx of [-0.42, 0.42]) for (let i = 0; i < 10; i++) {
+      const mat = new THREE.MeshBasicMaterial({ color: i > 7 ? '#ff3d3d' : i > 5 ? '#ffd23d' : '#3dff7a', fog: false });
+      const seg = this.add(new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.012, 0.035), mat), vx, 3.0, -2.95 - i * 0.045);
+      this.vu.push({ mat, i, seg, base: mat.color.clone(), ch: vx > 0 ? 1 : 0 });
+    }
+    // performance pads on each deck (2 x 4, light up in patterns on the beat)
+    this.pads = [];
+    for (const sx of [-1.75, 1.75]) for (let r = 0; r < 2; r++) for (let c = 0; c < 4; c++) {
+      const mat = new THREE.MeshBasicMaterial({ color: '#331133', fog: false });
+      this.add(new THREE.Mesh(roundedBox(0.13, 0.03, 0.11, 0.01), mat), sx - 0.3 + c * 0.2, 2.985, -2.93 + r * 0.14);
+      this.pads.push({ mat, k: r * 4 + c, deck: sx > 0 ? 1 : 0 });
+    }
+    // tempo sliders beside the jogs
+    for (const sx of [-1.75, 1.75]) {
+      this.add(new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.02, 0.7), new THREE.MeshBasicMaterial({ color: '#0d0f16' })), sx + 0.62, 2.98, -3.4);
+      this.add(new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.05, 0.08), new THREE.MeshLambertMaterial({ color: '#e8ecf4' })), sx + 0.62, 3.0, -3.35);
+    }
+    // headphones resting on the desk
+    const hp = new THREE.Group();
+    const hpMat = new THREE.MeshPhongMaterial({ color: '#1a1c24', specular: '#889', shininess: 60 });
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.02, 8, 24, Math.PI), hpMat);
+    hp.add(band);
+    for (const ex of [-0.17, 0.17]) {
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.06, 16), hpMat);
+      cup.rotation.z = Math.PI / 2; cup.position.set(ex, 0, 0); hp.add(cup);
+      const glow = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.012, 6, 16), this.neonMat2);
+      glow.rotation.y = Math.PI / 2; glow.position.set(ex * 1.2, 0, 0); hp.add(glow);
+    }
+    hp.rotation.set(-Math.PI / 2 + 0.25, 0, 0.3);
+    this.add(hp, -2.6, 2.88, -3.1);
+    // a light-up logo plate on the mixer front
+    const plate = canvasTex(256, 64, (x, w, h) => {
+      x.fillStyle = '#05060a'; x.fillRect(0, 0, w, h);
+      x.font = `700 40px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.fillStyle = '#ff3d7f'; x.fillText('MIKA', w / 2, h / 2 + 2);
+    });
+    this.add(new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.15), new THREE.MeshBasicMaterial({ map: plate, fog: false })), 0, 2.83, -2.83);
+
     // laptop (screen faces the DJ; the lid's back shows our logo to the crowd)
     const lidBack = canvasTex(256, 160, (x, w, h) => {
       x.fillStyle = '#c9ced8'; x.fillRect(0, 0, w, h);
@@ -428,6 +484,7 @@ export class Venue {
 
     // ---- speaker stacks (subs + tops) with pumping cones
     this.cones = [];
+    this.spkRings = [];
     const grille = grilleTexture();
     const coneMat = new THREE.MeshPhongMaterial({ color: '#2a2e3a', specular: '#9aa', shininess: 25 });
     for (const sx of [-9.4, 9.4]) {
@@ -443,6 +500,11 @@ export class Venue {
           cone.add(cap);
           box.add(cone);
           this.cones.push(cone);
+          // LED ring around each cone: two stacked boxes make a glowing "8" per column
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.045, 8, 40), new THREE.MeshBasicMaterial({ color: '#ffffff', fog: false }));
+          ring.position.set(cx, 0, 0.76);
+          box.add(ring);
+          this.spkRings.push({ ring, k: k * 2 + (cx > 0 ? 1 : 0), side: sx > 0 ? 1 : 0 });
         }
       }
       const top = this.add(new THREE.Mesh(roundedBox(2.0, 0.9, 1.3, 0.08), darkMetal), sx, 1.2 + 2.44 + 0.45, -3.4);
@@ -543,8 +605,33 @@ export class Venue {
     this.skirtTex.offset.x -= dt * (drop ? 1.2 : 0.35) * (tl.track.bpm || 120) / 120;
     this.skirtMat.color.copy(hsl(hue + 60, 1, 0.45 + 0.35 * kick * e));
     this.neonMat2.color.copy(hsl(hue + 200, 1, 0.55 + 0.25 * kick));
-    // speaker cones pump on the kick
+    // speaker cones pump on the kick; their LED rings flash with it
     for (const c of this.cones) c.scale.set(1, 1 + 0.9 * kick * e, 1);
+    for (const r of this.spkRings) {
+      const lit = drop ? 0.35 + 0.55 * kick : (r.k + beat) % 4 === 0 ? 0.3 + 0.5 * kick : 0.18 + 0.2 * kick * e;
+      r.ring.material.color.copy(hsl(hue + 40 + r.side * 120 + r.k * 15, 1, lit));
+      const sc = 1 + 0.08 * kick * e; r.ring.scale.set(sc, sc, sc);
+    }
+    // desk LED strips: a chase that runs with the beat (both ways on drops)
+    const c = this._c || (this._c = new THREE.Color());
+    const head = (tl.beatF * 8) % 56;
+    for (let i = 0; i < 112; i++) {
+      const j = i % 56, row = i < 56 ? 0 : 1;
+      const pos = row && drop ? 55 - j : j;
+      let d = Math.abs(pos - head); d = Math.min(d, 56 - d);
+      const l = Math.max(0.1, 0.65 - d * 0.06) + 0.2 * kick * e;
+      this.deskLeds.setColorAt(i, c.copy(hsl(hue + j * 4 + row * 140, 1, Math.min(0.75, l))));
+    }
+    this.deskLeds.instanceColor.needsUpdate = true;
+    for (const b of this.sideBars) b.mat.color.copy(hsl(hue + 200 + b.i * 12, 1, (b.i + beat) % 3 === 0 ? 0.55 + 0.25 * kick : 0.15));
+    // VU meters follow the spectrum (or the kick when there is no audio)
+    const lv = [0, 1].map((ch) => spec ? Math.min(1, (spec[4 + ch * 20] || 0) / 230) : Math.min(1, 0.25 + 0.75 * kick * e * (0.8 + 0.2 * ch)));
+    for (const v of this.vu) v.mat.color.copy(v.base).multiplyScalar(v.i / 10 < lv[v.ch] ? 1 : 0.12);
+    // pads: a pattern per beat
+    for (const p of this.pads) {
+      const on = drop ? (p.k + beat) % 2 === 0 : (p.k === beat % 8);
+      p.mat.color.copy(hsl(hue + 300 + p.k * 20 + p.deck * 60, 1, on ? 0.6 : 0.1));
+    }
     // DJ gear
     for (const j of this.jogs) j.rotation.y -= dt * (tl.track.bpm || 120) / 60 * 1.6;
     this.faders.forEach((f, i) => { f.position.z = -3.05 + 0.12 * Math.sin(tl.beatF * Math.PI / 4 + i * 1.3) * (drop ? 1 : 0.5); });

@@ -10,6 +10,7 @@
 // live audio spectrum, so all phones see the same show.
 
 import * as THREE from '../vendor/three.module.min.js';
+import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { getSheet, poseFrame, frameRect, DJ_LOOK, VIEW_ANIMS, parseLook } from './sprites.js';
 import { makeCharacter, isCharacterLoaded, preloadCharacters } from './characters.js';
 import { avatarOf } from './avatar.js';
@@ -126,8 +127,79 @@ export class Stage3D {
     this.camRight = new THREE.Vector3(1, 0, 0);
 
     this.build();
+    this.mergeStatic();
     this.resize();
     preloadCharacters();
+    // adaptive quality: if frames run slow, lower the render resolution, then drop the post effect
+    this.perf = { acc: 0, n: 0, t: 0, pr: this.renderer.getPixelRatio() };
+  }
+
+  // Static props that nothing animates are merged into one mesh per material:
+  // ~400 separate meshes cost ~480 draw calls, far too many for a phone.
+  // Anything the code keeps a reference to (it may move or change) is left alone.
+  mergeStatic() {
+    const keep = new Set();
+    const note = (v) => { if (v && v.isObject3D) keep.add(v); };
+    for (const owner of [this, this.venue, this.disco]) {
+      if (!owner) continue;
+      for (const v of Object.values(owner)) {
+        note(v);
+        if (Array.isArray(v)) for (const it of v) { note(it); if (it && typeof it === 'object' && !it.isObject3D) Object.values(it).forEach(note); }
+      }
+    }
+    // materials the code holds on to (it may recolour them) only merge with themselves
+    const keepMat = new Set();
+    const noteM = (v) => { if (v && v.isMaterial) keepMat.add(v); };
+    for (const owner of [this, this.venue, this.disco]) {
+      if (!owner) continue;
+      for (const v of Object.values(owner)) {
+        noteM(v);
+        if (Array.isArray(v)) for (const it of v) { noteM(it); if (it && typeof it === 'object' && !it.isMaterial) Object.values(it).forEach(noteM); }
+        if (v && v.isObject3D && v.material) noteM(v.material);
+      }
+    }
+    for (const o of keep) if (o.material) noteM(o.material);
+    const hex = (c) => (c && c.isColor ? c.getHexString() : '');
+    const matKey = (m) => keepMat.has(m) || m.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile || m.isShaderMaterial ? m.uuid
+      : [m.type, hex(m.color), hex(m.emissive), m.emissiveIntensity, m.map && m.map.uuid, m.side, m.vertexColors, m.roughness, m.metalness, m.fog, m.toneMapped, m.depthWrite, m.wireframe, m.flatShading].join('/');
+    this.scene.updateMatrixWorld(true);
+    const groups = new Map();
+    for (const o of this.scene.children) {
+      if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || o.children.length || keep.has(o) || !o.visible) continue;
+      const m = o.material, g = o.geometry;
+      if (Array.isArray(m) || m.transparent || o.renderOrder || g.morphAttributes.position) continue;
+      const key = matKey(m) + '|' + (g.index ? 'i' : 'n') + '|' + Object.keys(g.attributes).sort().map((k) => k + g.attributes[k].itemSize).join(',');
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(o);
+    }
+    let before = 0, after = 0;
+    for (const list of groups.values()) {
+      if (list.length < 2) continue;
+      const merged = mergeGeometries(list.map((o) => o.geometry.clone().applyMatrix4(o.matrixWorld)));
+      if (!merged) continue;
+      const mm = new THREE.Mesh(merged, list[0].material);
+      mm.name = 'merged';
+      for (const o of list) this.scene.remove(o);
+      this.scene.add(mm);
+      before += list.length; after++;
+    }
+    this.mergedInfo = { before, after };
+  }
+
+  adaptQuality(dt) {
+    const P = this.perf;
+    if (!P || dt > 0.25 || document.hidden) return;
+    P.acc += dt; P.n++; P.t += dt;
+    if (P.t < 3) return;
+    const avg = P.acc / P.n;
+    P.acc = 0; P.n = 0; P.t = 0;
+    if (avg < 0.024) return; // ~40+ fps is fine
+    const r = this.renderer;
+    if (P.pr > 0.8) {
+      P.pr = Math.max(0.75, P.pr - 0.25);
+      r.setPixelRatio(P.pr);
+      this.resize();
+    } else if (this.post.enabled) this.post.enabled = false;
   }
 
   // ------------------------------------------------------------ build
@@ -255,28 +327,12 @@ export class Stage3D {
       this.lasers.push(l);
     }
 
-    // Neon rings (stage right)
-    this.rings = [];
-    const ringMat = new THREE.MeshBasicMaterial({ color: '#ffffff', fog: false });
-    for (const y of [2.6, 4.5]) {
-      const r = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.1, 12, 48), ringMat);
-      r.position.set(4.9, y, -6.2);
-      S.add(r);
-      this.rings.push(r);
-    }
-    this.ringMat = ringMat;
-
     // Glow / haze sprites
     const glowTex = radialTexture();
     this.glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: '#bfffe0', transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
     this.glow.position.set(0, 5, -8);
     this.glow.scale.set(22, 14, 1);
     S.add(this.glow);
-    const ringGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: '#ffffff', transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
-    ringGlow.position.set(4.9, 3.55, -6.3);
-    ringGlow.scale.set(4, 6, 1);
-    S.add(ringGlow);
-    this.ringGlow = ringGlow;
 
     // Disco ball: mirror tiles, pin spots, reflected rays and light spots (discoball.js)
     this.disco = new DiscoBall(S, new THREE.Vector3(0, 10.2, 2.5), glowTex);
@@ -332,7 +388,7 @@ export class Stage3D {
     if (!this.aboveList) {
       this.aboveList = [
         ...this.lasers, ...this.beams.map((b) => b.group), ...this.sharp.map((b) => b.group),
-        ...this.disco.rays.map((r) => r.mesh), this.glow, this.ringGlow, ...this.venue.onFrontWall,
+        ...this.disco.rays.map((r) => r.mesh), this.glow, ...this.venue.onFrontWall,
       ];
     }
     return this.aboveList;
@@ -614,6 +670,7 @@ export class Stage3D {
 
     // atmosphere
     this.dt = dt;
+    this.adaptQuality(dt);
     const dark = this.disco.dark; // blackout moments from the disco ball's light show
     const fogCol = hsl(hue, 0.45, (brk ? 0.35 : 0.62 + 0.08 * kick * e) * (1 - 0.7 * dark));
     this.scene.fog.color.copy(fogCol);
@@ -623,15 +680,14 @@ export class Stage3D {
     this.paintBackdrop(hue, e * (1 - dark), kick, brk || dark > 0.5);
     // camera look: lights blow out harder on kicks and drops; calmer when walking around
     const P = this.post, calm = this.topView ? 0.55 : 1;
-    P.bloom = (0.85 + 0.55 * e + 0.6 * kick * e * (tl.isDrop ? 1.4 : 0.8)) * calm * (1 - 0.5 * dark);
+    P.bloom = (0.6 + 0.35 * e + 0.8 * kick * e * (tl.isDrop ? 1.4 : 0.7)) * calm * (1 - 0.5 * dark);
     P.streak = (0.55 + 0.9 * e * (0.5 + 0.5 * kick)) * calm * (1 - 0.6 * dark);
-    P.haze = (brk ? 0.05 : 0.07 + 0.07 * e + 0.05 * kick * e) * calm * (1 - 0.8 * dark);
+    // haze flashes on the kicks (strongest on drops) and fades between them; tinted by the track
+    P.haze = (brk ? 0 : kick * kick * e * (tl.isDrop ? 0.2 : 0.09)) * calm * (1 - 0.8 * dark);
+    P.tint(hsl(hue + 60, 0.55, 0.62), hsl(hue + 40, 0.5, 0.82));
     this.neonMat.color.copy(hsl(hue + 60, 1, 0.6 + 0.2 * kick));
     this.glow.material.color.copy(hsl(hue + 30, 0.8, 0.8));
     this.glow.material.opacity = (0.12 + 0.2 * e + 0.2 * kick * e) * (this.post.enabled ? 0.45 : 1);
-    this.ringMat.color.copy(hsl(hue + 90, 0.6, 0.85 + 0.15 * kick));
-    this.rings.forEach((r, i) => { const s = 1 + 0.1 * kick * e; r.scale.set(s, s, s); r.rotation.y = Math.sin(t * 0.7 + i) * 0.4; });
-    this.ringGlow.material.opacity = 0.25 + 0.4 * kick * e;
 
     this.updateTiles(tl, hue);
     this.updateScenery(tl, hue, t, S.spectrum);
@@ -661,7 +717,7 @@ export class Stage3D {
       this.dj.visible = false;
     }
     if (this.djChar) {
-      this.djChar.anim.update(dt, { t, beatF: djBeat, energy: e, move: djMove, show: true, joy: tl.isDrop });
+      this.djChar.anim.update(dt, { t, beatF: djBeat, energy: e, move: djMove, show: true, joy: tl.isDrop, smooth: 14 });
       if (this.djChar.cat) this.djChar.cat.update(t, tl.beatF, e);
     } else {
       this.setFrame(this.dj, this.djSheet, poseFrame(tl.isDrop ? 1 : 0, tl.beatF, e, false, 0), false, 2.9);
@@ -986,15 +1042,17 @@ export class Stage3D {
     this.tiles.instanceColor.needsUpdate = true;
     this.tileGlow.instanceColor.needsUpdate = true;
     this.gridMat.color.copy(hsl(hue + 60, 1, 0.6));
-    this.gridMat.opacity = 0.25 + 0.45 * tl.kick * tl.energy;
+    this.gridMat.opacity = 0.05 + 0.5 * tl.kick * tl.kick * tl.energy; // dark between beats, flashes on the kick
   }
 
   updateEq(tl, hue, spec, t) {
     const m = new THREE.Matrix4();
     const zero = new THREE.Matrix4().makeScale(0, 0, 0);
-    // bodies just under the bloom threshold (blocks stay readable), tips glow
-    const white = new THREE.Color(0.5, 0.6, 0.66);
-    const tip = hsl(hue + 60, 0.85, 0.7).multiplyScalar(1.8);
+    // Bodies are dark, saturated LED colours that only brighten on the kick, so the wall
+    // never sits there as a flat pale glow; only the peak blocks are bright enough to bloom.
+    const kickL = tl.kick * tl.kick * (0.35 + 0.65 * tl.energy);
+    const bodyLo = hsl(hue + 40, 0.9, 0.04 + 0.14 * kickL), bodyHi = hsl(hue + 80, 0.9, 0.09 + 0.3 * kickL);
+    const tip = hsl(hue + 60, 0.85, 0.62).multiplyScalar(1.15 + 0.7 * kickL);
     const c = new THREE.Color();
     for (let col = 0; col < EQ_COLS; col++) {
       const mirrored = Math.abs(col - (EQ_COLS - 1) / 2) / (EQ_COLS / 2);
@@ -1014,9 +1072,8 @@ export class Stage3D {
         if (r < rows) {
           m.makeTranslation((col - (EQ_COLS - 1) / 2) * 0.98, 0.45 + r * 0.98, 0);
           this.eq.setMatrixAt(i, m);
-          c.copy(white);
           if (r === rows - 1) c.copy(tip);
-          else c.lerp(hsl(hue + 60, 0.5, 0.6), (r / EQ_ROWS) * 0.35);
+          else c.copy(bodyLo).lerp(bodyHi, r / EQ_ROWS);
           this.eq.setColorAt(i, c);
         } else {
           this.eq.setMatrixAt(i, zero);

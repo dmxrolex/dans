@@ -131,6 +131,7 @@ export function makeHumanoid(root, info = {}) {
   const hand = { 1: 'relax', '-1': 'relax' }; // shape per side for this frame
   const hset = (l, r = l) => { hand[1] = l; hand[-1] = r; };
 
+  const SM = {}; let smX = 0, smZ = 0, smD = 0;
   let walkW = 0, showW = 0, blinkAt = 1 + Math.random() * 3, blinkT = -1, joyW = 0;
   const sway = { x: 0, z: 0, vx: 0, vz: 0 };
   let lastYaw = null;
@@ -181,6 +182,16 @@ export function makeHumanoid(root, info = {}) {
       const side = Math.sin(PI * bf);                    // left/right every beat
       const m = s.move | 0;
       const k = (a) => a * W * amp;
+      // booty shake: the pelvis tilts/twists and pops back while the spine and chest
+      // counter-rotate, so the shoulders and head stay put (only the hips move)
+      const booty = (sh, a = 1) => {
+        shiftX += 0.03 * sh * a;
+        add('hips', -0.1 * Math.abs(sh) * a, 0.2 * sh * a, 0.34 * sh * a);
+        add('spine', 0.06 * a, -0.14 * sh * a, -0.27 * sh * a);
+        add('chest', 0, -0.06 * sh * a, -0.1 * sh * a);
+        add('head', 0, 0, 0.03 * sh * a);
+        knee(sh > 0 ? -1 : 1, 0.38 * Math.abs(sh) * a); knee(sh > 0 ? 1 : -1, 0.08 * a);
+      };
       const onHip = (sd) => { armZ(sd, W * 0.55); armX(sd, W * 1.2); elbow(sd, W * 1.9); }; // hand on the hip, elbow out
       switch (m) {
         case 0: // Bounce
@@ -400,22 +411,18 @@ export function makeHumanoid(root, info = {}) {
         case 18: { // Hands Behind Head: both hands behind the head, hips rock side to side on every beat
           hset('relax');
           for (const sd of [1, -1]) { armZ(sd, W * 1.6); armX(sd, W * -2.05); elbow(sd, W * 2.45); armFwd(sd, W * 0.25); }
-          const hip = Math.sin(PI * bf) * W;
-          shiftX += 0.11 * hip * amp; add('hips', 0, 0.18 * hip, 0.34 * hip * amp);
-          add('spine', 0, 0, -0.14 * hip); add('chest', -0.06 * W, -0.08 * hip, -0.08 * hip);
-          add('head', k(0.06 * dip), 0, 0.12 * hip);
-          knee(hip > 0 ? -1 : 1, W * 0.3 * Math.abs(hip));
+          booty(Math.sin(PI * bf) * W, amp);
+          add('chest', -0.06 * W); add('head', k(0.05 * dip));
           drop += crouch(k(0.18 + 0.08 * dip));
           break;
         }
         case 19: { // Hip Shake: hands on the hips, quick hip shakes left-right twice a beat
           hset('relax');
           for (const sd of [1, -1]) { onHip(sd); }
-          const sh = Math.sin(2 * PI * bf) * W * amp;
-          shiftX += 0.08 * sh; add('hips', 0, 0.16 * sh, 0.32 * sh);
-          add('spine', k(0.05), 0, -0.12 * sh); add('chest', 0, 0, -0.06 * sh);
-          knee(1, W * (0.22 + 0.2 * Math.max(0, -sh))); knee(-1, W * (0.22 + 0.2 * Math.max(0, sh)));
-          add('head', k(0.08 * dip), 0, 0.06 * sh);
+          // quick shakes, twice a beat, leaning in a little
+          booty(Math.sin(2 * PI * bf) * W, 0.85 * amp);
+          add('spine', W * 0.12); knee(1, W * 0.18); knee(-1, W * 0.18);
+          add('head', k(0.06 * dip) - W * 0.08);
           drop += crouch(k(0.3 + 0.06 * dip));
           break;
         }
@@ -447,8 +454,7 @@ export function makeHumanoid(root, info = {}) {
           const sd = Math.floor(bf / 8) % 2 ? 1 : -1;
           armZ(sd, W * 1.5); armX(sd, W * -2.0); elbow(sd, W * 2.3);
           onHip(-sd);
-          const hip = Math.sin(PI * bf) * W;
-          shiftX += 0.1 * hip * amp; add('hips', 0, 0.16 * hip, 0.32 * hip * amp); add('spine', 0, 0, -0.12 * hip);
+          booty(Math.sin(PI * bf) * W, amp);
           const q = (bf % 4) / 4, flip = q > 0.75 ? Math.sin(PI * (q - 0.75) * 4) : 0;
           add('head', W * (-0.3 * flip + 0.05), W * sd * 0.35 * flip, W * -sd * 0.4 * flip);
           add('chest', W * -0.12 * flip);
@@ -472,9 +478,21 @@ export function makeHumanoid(root, info = {}) {
     }
 
     // ---- apply the pose
-    for (const n of BONES) { const b = B[n]; if (b) b.rotation.set(P[n][0], P[n][1], P[n][2]); }
+    // s.smooth (the DJ): ease every joint toward its target, so a change of dance
+    // blends in (~0.2 s) instead of snapping; the beat accents still come through
+    if (s.smooth) {
+      const a = 1 - Math.exp(-dt * s.smooth);
+      for (const n of BONES) {
+        const b = B[n]; if (!b) continue;
+        const q = SM[n] || (SM[n] = [...P[n]]);
+        for (let i = 0; i < 3; i++) q[i] += (P[n][i] - q[i]) * a;
+        b.rotation.set(q[0], q[1], q[2]);
+      }
+      smX += (shiftX - smX) * a; smZ += (shiftZ - smZ) * a; smD += (drop - smD) * a;
+      shiftX = smX; shiftZ = smZ; drop = smD;
+    } else for (const n of BONES) { const b = B[n]; if (b) b.rotation.set(P[n][0], P[n][1], P[n][2]); }
     // hips tilt / shift with the feet left planted: the legs lean back the other way
-    const plant = -P.hips[2] - shiftX / (hipsY * 0.95);
+    const plant = -B.hips.rotation.z - shiftX / (hipsY * 0.95);
     B.leftUpperLeg.rotation.z += plant; B.rightUpperLeg.rotation.z += plant;
     B.hips.position.set(hipsX + shiftX, hipsY - drop + lift, hipsZ + shiftZ);
     hands.left = showW > 0.5 ? hand[1] : 'relax'; hands.right = showW > 0.5 ? hand[-1] : 'relax';

@@ -99,6 +99,7 @@ export function makePost(renderer) {
   const post = {
     enabled: true,
     bloom: 1.1, streak: 0.9, haze: 0.08,
+    tint(haze, streak) { comp.uniforms.uHazeCol.value.copy(haze); comp.uniforms.uStreakCol.value.copy(streak); },
     setSize(w, h) { // drawing-buffer pixels
       main.setSize(w, h);
       qw = Math.max(16, Math.round(Math.min(w / 4, 480)));

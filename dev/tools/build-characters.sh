@@ -29,4 +29,4 @@ build rubi     Victoria_Rubin.vrm    '{}'
 build shino    Sendagaya_Shino.vrm   '{}'
 # Mika (the DJ): HairSample_Female.vrm from https://opengameart.org/content/vroid-studio-cc0-models
 # (hairsample_female.zip, CC0 in its VRM meta); set OGA to the unzipped folder
-build mika     "${OGA:?folder with HairSample_Female.vrm}/HairSample_Female.vrm" '{"dye":{"_HAIR":[1,0.6,0.82,0.8]}}'
+build mika     "${OGA:?folder with HairSample_Female.vrm}/HairSample_Female.vrm" '{"dye":{"_HAIR":[1,0.6,0.82,0.8]},"hair":0.65,"body":1,"hairError":0.02,"bodyError":0.003,"atlas":2048}'
