@@ -61,7 +61,7 @@ const RU = {
   'Your Stars and Coins: open the shop': 'Твои Звёзды и Монеты: открыть магазин',
   'Throw a paper plane: hold to charge, let go to throw': 'Бумажный самолётик: удерживай, чтобы зарядить, отпусти, чтобы бросить',
   'Join show': 'В шоу',
-  'Walk': 'Ходьба', 'Jump': 'Прыжок', 'Look around': 'Осмотреться', 'Paper plane (hold)': 'Самолётик (удерживать)',
+  'Walk': 'Ходьба', 'Jump': 'Прыжок', 'Jump (hold)': 'Прыжок (удерживать)', 'Look around': 'Осмотреться', 'Paper plane (hold)': 'Самолётик (удерживать)',
   'Join · exit · sit': 'В шоу · выйти · сесть', 'Dance moves': 'Движения',
   'Shop · wardrobe · circles · friends': 'Магазин · гардероб · круги · друзья', 'Camera · sound': 'Камера · звук',
   'Show / hide keys': 'Показать / скрыть клавиши',

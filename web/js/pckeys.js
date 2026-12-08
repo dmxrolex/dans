@@ -11,12 +11,12 @@
 const $ = (id) => document.getElementById(id);
 
 const KEYS = [
-  ['F', 'showBtn'], ['Shift', 'planeBtn'], ['Enter', 'chatBtn'], ['B', 'shopBtn'], ['I', 'wardrobeBtn'],
+  ['F', 'showBtn'], ['Shift', 'planeBtn'], ['Space', 'jumpBtn'], ['Enter', 'chatBtn'], ['B', 'shopBtn'], ['I', 'wardrobeBtn'],
   ['C', 'circleBtn'], ['P', 'friendsBtn'], ['V', 'camBtn'], ['M', 'muteBtn'],
 ];
 
 const HELP = [
-  ['WASD', 'Walk'], ['Q E / drag', 'Look around'], ['Space', 'Jump'], ['Shift', 'Paper plane (hold)'], ['F', 'Join · exit · sit'],
+  ['WASD', 'Walk'], ['Q E / drag', 'Look around'], ['Space', 'Jump (hold)'], ['Shift', 'Paper plane (hold)'], ['F', 'Join · exit · sit'],
   ['Enter', 'Chat'], ['1–6', 'Dance moves'], ['B I C P', 'Shop · wardrobe · circles · friends'], ['V M', 'Camera · sound'],
 ];
 
@@ -77,7 +77,7 @@ export function installPcKeys(h = {}) {
     if (typing(e) || e.ctrlKey || e.metaKey || e.altKey) return;
     if (!entered()) return;
     const k = e.key;
-    if (k === ' ') { e.preventDefault(); if (!e.repeat && h.jump) h.jump(); return; }
+    if (k === ' ') { e.preventDefault(); if (h.jumpHold) h.jumpHold(true); return; }
     if (k === 'Shift') {
       if (!e.repeat && !planeDown) planeDown = ptr('pointerdown');
       return;
@@ -104,7 +104,8 @@ export function installPcKeys(h = {}) {
     if (done) e.preventDefault();
   });
   window.addEventListener('keyup', (e) => {
+    if (e.key === ' ' && h.jumpHold) h.jumpHold(false);
     if (e.key === 'Shift' && planeDown) { planeDown = false; ptr('pointerup'); e.preventDefault(); }
   });
-  window.addEventListener('blur', () => { if (planeDown) { planeDown = false; ptr('pointerup'); } });
+  window.addEventListener('blur', () => { if (h.jumpHold) h.jumpHold(false); if (planeDown) { planeDown = false; ptr('pointerup'); } });
 }

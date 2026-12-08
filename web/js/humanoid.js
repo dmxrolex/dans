@@ -176,9 +176,28 @@ export function makeHumanoid(root, info = {}) {
       drop += thigh * W;
     }
 
+    // ---- jump (s.jump = 0..1 through the hop): crouch to take off, legs tucked and
+    // arms thrown up in the air, a soft knee bend on landing. It takes over from the
+    // run / dance while she is off the ground.
+    const jp = s.jump || 0, air = jp > 0 && jp < 1 ? Math.sin(PI * jp) : 0;
+    const nj = 1 - air;
+    if (jp > 0 && jp < 1) {
+      const push = Math.max(0, 1 - jp / 0.12), land = Math.max(0, (jp - 0.85) / 0.15);
+      const bend = 0.5 * (push + land * (1 - land) * 4 * 0.6);
+      legX(1, -0.75 * air - 0.5 * bend); legX(-1, -0.6 * air - 0.5 * bend);
+      knee(1, 1.25 * air + 0.9 * bend); knee(-1, 1.0 * air + 0.9 * bend);
+      add('leftFoot', 0.35 * air); add('rightFoot', 0.35 * air);
+      armZ(1, 1.9 * air); armZ(-1, 1.9 * air);
+      armX(1, -0.35 * air); armX(-1, -0.35 * air);
+      elbow(1, -0.1 * air); elbow(-1, -0.1 * air);
+      add('spine', -0.12 * air + 0.15 * bend); add('head', -0.15 * air);
+      drop += 0.12 * bend; lift += 0.05 * air;
+      hset('open');
+    }
+
     // ---- run cycle
     if (walkW > 0.001) {
-      const ph = s.walkPhase || 0, A = 0.62 * walkW;
+      const ph = s.walkPhase || 0, A = 0.62 * walkW * nj;
       const sp = Math.sin(ph), cp = Math.cos(ph);
       add('leftUpperLeg', -sp * A); add('rightUpperLeg', sp * A);
       add('leftLowerLeg', (0.15 + 1.25 * Math.max(0, cp)) * A); add('rightLowerLeg', (0.15 + 1.25 * Math.max(0, -cp)) * A);
@@ -194,7 +213,7 @@ export function makeHumanoid(root, info = {}) {
 
     // ---- dances, on the beat
     if (showW > 0.001) {
-      const W = showW, bf = s.beatF || 0, p = bf - Math.floor(bf);
+      const W = showW * nj, bf = s.beatF || 0, p = bf - Math.floor(bf);
       const dip = 0.5 + 0.5 * Math.cos(2 * PI * p);     // 1 on the beat
       const side = Math.sin(PI * bf);                    // left/right every beat
       const m = s.move | 0;

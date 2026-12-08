@@ -26,7 +26,7 @@ installUiJuice();
 fillGlyphs();
 initI18n(tg); // interface language (Settings → Language); translates the page as it is built
 installTips();
-installPcKeys({ jump: () => jump() }); // keyboard shortcuts + key badges on computers
+installPcKeys({ jumpHold: (on) => holdJump(on) }); // keyboard shortcuts + key badges on computers
 const settings = loadSettings();
 
 const SYNC_MS = 1500;
@@ -682,6 +682,26 @@ function jump() {
   scene.emote(me.id, 'jump');
   state.pendingEmote = 'jump';
   syncSoon();
+}
+// holding Space or the jump button keeps jumping: a new hop as soon as one lands
+let jumpHeld = false;
+function holdJump(on) {
+  if (on === jumpHeld) return;
+  jumpHeld = on;
+  if (!on) return;
+  jump();
+  const loop = () => { if (!jumpHeld) return; jump(); requestAnimationFrame(loop); };
+  requestAnimationFrame(loop);
+}
+// jump button (phones; on a computer it shows the Space badge)
+{
+  const btn = document.getElementById('jumpBtn');
+  const up = (e) => { e.stopPropagation(); holdJump(false); btn.classList.remove('down'); };
+  btn.addEventListener('pointerdown', (e) => { e.stopPropagation(); btn.setPointerCapture?.(e.pointerId); btn.classList.add('down'); holdJump(true); });
+  btn.addEventListener('pointerup', up);
+  btn.addEventListener('pointercancel', up);
+  btn.addEventListener('lostpointercapture', () => { holdJump(false); btn.classList.remove('down'); });
+  btn.addEventListener('contextmenu', (e) => e.preventDefault());
 }
 
 // ---------- enter ----------

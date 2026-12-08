@@ -1043,6 +1043,7 @@ export class Stage3D {
         c.anim.update(dt, {
           t: t + (a.id % 7) * 0.37, beatF: tl.beatF, energy: e, move: a.move, walking: !!walking,
           walkPhase: a.walkPhase, show: a.show !== false, joy: tl.isDrop, vx, vz, yaw: v.yaw, sit: !!seat,
+          jump: v.jump ? Math.min(1, v.jump / 0.6) : 0,
         });
         c.root.position.y = seat ? seat.y - (c.anim.sitHip - 0.06) * c.root.scale.y : 0;
         pf = { dy: 0 };

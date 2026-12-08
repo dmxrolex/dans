@@ -1447,7 +1447,7 @@ button.sx-bal { padding-right: 4px; cursor: pointer; }
 
 /* ---- computer: key badges on the HUD buttons + the H help card (pckeys.js) ---- */
 body.pc [data-key] { position: relative; }
-#actions #showBtn[data-key], #actions #planeBtn[data-key] { position: fixed; }
+#actions #showBtn[data-key], #actions #planeBtn[data-key], #actions #jumpBtn[data-key] { position: fixed; }
 body.pc [data-key]::after {
   content: attr(data-key); position: absolute; right: -4px; bottom: -4px; min-width: 16px; height: 16px; padding: 0 3px;
   border-radius: 5px; background: rgba(10, 12, 20, 0.88); border: 1px solid rgba(255, 255, 255, 0.28); color: #fff;
@@ -1475,3 +1475,9 @@ body.pc #moveDock .dock-move::after {
 }
 #keyHelp .kh-foot { grid-column: 1 / -1; justify-content: center; opacity: 0.7; }
 @media (max-width: 760px) { #keyHelp { grid-template-columns: repeat(2, auto); } }
+
+/* jump button (left of the plane; hold to keep jumping) */
+#actions #jumpBtn { position: fixed; z-index: 7; right: calc(var(--safe-right) + 100px); bottom: calc(var(--safe-bottom) + 24px); }
+#jumpBtn .ab-c { width: 54px; height: 54px; }
+#jumpBtn .ab-c .gl { width: 24px; height: 24px; }
+#jumpBtn.down .ab-c { transform: scale(0.92); background: rgba(255, 255, 255, 0.22); }

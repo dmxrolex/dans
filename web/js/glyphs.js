@@ -11,6 +11,7 @@ const P = {
   plane: '<path d="M21 3.2 2.8 10.6l6.6 2.6 2.7 7.4z"/><path d="M21 3.2 9.4 13.2"/>',
   join: '<path d="M9 18V6.5l10-2V16"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>',
   sit: '<path d="M8 3v17M8 13h9v7"/>',
+  jump: '<path d="M12 15V4M7 9l5-5 5 5M5 20h14"/>',
   stand: '<circle cx="12" cy="4.5" r="2"/><path d="M12 7v7M8 10l4-2 4 2M12 14l-3 6M12 14l3 6"/>',
   exit: '<path d="M14 4h3.5A2.5 2.5 0 0 1 20 6.5v11a2.5 2.5 0 0 1-2.5 2.5H14"/><path d="M10 8l-4 4 4 4M6 12h10"/>',
   close: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
