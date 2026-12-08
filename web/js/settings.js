@@ -3,6 +3,7 @@
 
 import { icon } from './icons.js';
 import { play, setSfxVolume } from './sfx.js';
+import { LANGS, getLang, setLang } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'club.settings';
@@ -31,6 +32,8 @@ export class SettingsUI {
         ${row('names', 'tag', 'Names', toggle('names'))}
         ${row('bots', 'bot', 'Bot dancers', toggle('bots'))}
         ${row('hq', 'gfx', 'High quality', toggle('hq'))}
+        <div class="st-row"><span class="st-ic">${icon('globe')}</span><span class="st-label">Language</span>
+          <div class="ios-seg st-lang" role="radiogroup" aria-label="Language">${LANGS.map((l) => `<button type="button" data-lang="${l.id}" class="${l.id === getLang() ? 'on' : ''}" data-noi18n>${l.name}</button>`).join('')}</div></div>
       </div>`;
     $('stClose').addEventListener('click', () => this.close());
     this.el.addEventListener('click', (e) => { if (e.target === this.el) this.close(); });
@@ -43,6 +46,7 @@ export class SettingsUI {
     for (const k of ['shake', 'names', 'bots', 'hq']) {
       $('st-' + k).addEventListener('click', () => this.set(k, !this.s[k]));
     }
+    for (const b of this.el.querySelectorAll('[data-lang]')) b.addEventListener('click', () => { play('select'); setLang(b.dataset.lang); });
     this.paint();
     $('settingsBtn').addEventListener('click', () => this.open());
   }

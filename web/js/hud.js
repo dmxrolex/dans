@@ -37,7 +37,7 @@ export class ProfilePill {
     const b = document.createElement('button');
     b.id = 'profilePill'; b.className = 'pp hidden'; b.type = 'button'; b.dataset.sfx = 'open';
     b.innerHTML = `<span class="pp-face"><img alt=""></span>
-      <span class="pp-body"><b class="pp-name"></b>
+      <span class="pp-body"><b class="pp-name" data-noi18n></b>
         <span class="pp-row"><span class="pp-lv"></span><span class="pp-bar"><i></i></span></span></span>`;
     b.addEventListener('click', () => onOpen && onOpen());
     document.body.appendChild(b);

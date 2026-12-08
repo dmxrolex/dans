@@ -41,7 +41,7 @@ export class ChatSheet {
             <button data-tab="circle">${glyph('circle')}<span id="csCircleName">Circle</span></button>
           </div>
         </div>
-        <div class="cs-list" id="csList"></div>
+        <div class="cs-list" id="csList" data-noi18n></div>
         <form class="cs-input" id="csForm" autocomplete="off">
           <input id="csText" maxlength="140" placeholder="Message" enterkeyhint="send">
           <button class="cs-send" type="submit" aria-label="Send">${glyph('send')}</button>

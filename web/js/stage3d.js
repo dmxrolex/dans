@@ -127,7 +127,7 @@ export class Stage3D {
     if (/[?&]nopost\b/.test(location.search)) this.post.enabled = false;
 
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(50, 1, 0.1, 180);
+    this.camera = new THREE.PerspectiveCamera(50, 1, 0.1, 700);
     this.topView = false;          // walking-around camera active
     this.roamFocus = new THREE.Vector3();
     this.cutPlanes = [new THREE.Plane(new THREE.Vector3(0, -1, 0), TOPDOWN.cut)];
@@ -146,7 +146,7 @@ export class Stage3D {
 
     this.build();
     // the low walking camera sees the floor and walls at a grazing angle: sharp textures there
-    const aniso = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
+    const aniso = Math.min(16, this.renderer.capabilities.getMaxAnisotropy());
     this.scene.traverse((o) => {
       for (const m of [].concat(o.material || [])) for (const k of ['map', 'emissiveMap', 'normalMap', 'roughnessMap']) {
         const tx = m[k];
@@ -248,7 +248,7 @@ export class Stage3D {
     // open-air island club at night (island.js): starry sky, fog = the sky's horizon
     S.background = skyTexture(canvasTex);
     S.background.mapping = THREE.EquirectangularReflectionMapping;
-    S.fog = new THREE.Fog(NIGHT, 55, 165);
+    S.fog = new THREE.Fog(NIGHT, 140, 560); // far things stay crisp; only the horizon melts into the sky
     this.night = new THREE.Color(NIGHT);
 
     this.hemi = new THREE.HemisphereLight('#ffffff', '#5a8a8a', 2.4);
@@ -457,7 +457,7 @@ export class Stage3D {
     // from above; the walking view leaves them out (the floor spots stay).
     const top = this.topView;
     const hide = top ? this.hiddenFromAbove() : [];
-    const cut = top && this.lookUp < 0.02 ? this.cutPlanes : []; // looking up: nothing is cut
+    const cut = []; // open air (2026-12-08): nothing is cut any more (the lighthouse and palms are taller than the old 11 m cut)
     for (const o of hide) { o.userData.wasVisible = o.visible; o.visible = false; }
     if (this.post.enabled) this.post.render(r, this.scene, this.camera, cut);
     else {
@@ -961,7 +961,7 @@ export class Stage3D {
       this.dj.visible = false;
     }
     if (this.djChar) {
-      this.djChar.anim.update(dt, { t, beatF: djBeat, energy: e, move: djMove, show: true, joy: tl.isDrop, smooth: 14 });
+      this.djChar.anim.update(dt, { t, beatF: djBeat, energy: e, move: djMove, show: true, joy: tl.isDrop, smooth: 14, clipDriven: !!this.djChar.clips.length });
       if (this.djChar.cat) this.djChar.cat.update(t, tl.beatF, e);
       if (this.djChar.clips.length) this.updateDjClips(tl, dt);
     } else {

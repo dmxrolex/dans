@@ -133,6 +133,11 @@
     <path d="M12 18h24M12 24h15" stroke="#7c4dff" stroke-width="3.5" stroke-linecap="round"/>
   </symbol>
 
+  <symbol id="i-globe" viewBox="0 0 48 48">
+    <circle cx="24" cy="24" r="17" fill="#38c8ff" stroke="#1a0f2e" stroke-width="3"/>
+    <path d="M7 24h34M24 7c-6 5-8 11-8 17s2 12 8 17M24 7c6 5 8 11 8 17s-2 12-8 17" fill="none" stroke="#1a0f2e" stroke-width="2.5" stroke-linecap="round"/>
+  </symbol>
+
   <symbol id="i-bot" viewBox="0 0 48 48">
     <rect x="9" y="13" width="30" height="26" rx="7" fill="#c9ced8" stroke="#1a0f2e" stroke-width="3"/>
     <path d="M24 13V7" stroke="#1a0f2e" stroke-width="3"/><circle cx="24" cy="6" r="3" fill="#ff3d7f" stroke="#1a0f2e" stroke-width="2"/>

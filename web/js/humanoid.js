@@ -495,6 +495,11 @@ export function makeHumanoid(root, info = {}) {
     }
 
     // ---- apply the pose
+    // s.clipDriven (the DJ once her mocap clips play): the clips own the body and the
+    // fingers. Writing them here as well made her hands flick to this animator's pose
+    // whenever a clip held still (three's mixer only rewrites a bone when the clip's
+    // value changes), most visibly when one emote ended and the next began.
+    if (!s.clipDriven) {
     // s.smooth (the DJ): ease every joint toward its target, so a change of dance
     // blends in (~0.2 s) instead of snapping; the beat accents still come through
     if (s.smooth) {
@@ -515,6 +520,7 @@ export function makeHumanoid(root, info = {}) {
     hands.left = showW > 0.5 ? hand[1] : 'relax'; hands.right = showW > 0.5 ? hand[-1] : 'relax';
     if (s.hands) { hands.left = s.hands[0]; hands.right = s.hands[1]; }
     shapeHands(dt);
+    }
 
     // ---- hair / skirt follow-through: one spring per character, driven by its
     // velocity in its own frame (it trails behind) and by turning

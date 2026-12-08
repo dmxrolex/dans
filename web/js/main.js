@@ -18,10 +18,12 @@ import { Circles } from './circles.js';
 import { ChatSheet } from './chatsheet.js';
 import { ProfilePill, fillGlyphs } from './hud.js';
 import { installTips } from './ios.js';
+import { initI18n } from './i18n.js';
 
 loadIcons();
 installUiJuice();
 fillGlyphs();
+initI18n(tg); // interface language (Settings → Language); translates the page as it is built
 installTips();
 const settings = loadSettings();
 

@@ -875,6 +875,7 @@ body.chat-open #feed { opacity: 0; }
 .ios-seg button span { overflow: hidden; text-overflow: ellipsis; }
 .ios-seg button.on { background: rgba(255, 255, 255, 0.22); box-shadow: 0 3px 8px rgba(0, 0, 0, 0.18); }
 .ios-seg .gl { width: 15px; height: 15px; }
+.st-lang { flex: 0 0 auto; width: 190px; }
 .ios-empty { margin: 0; padding: 18px 14px; text-align: center; font: 400 14px/1.4 var(--ios); color: var(--l2); }
 .ios-loading { display: grid; place-items: center; padding: 40px 0; }
 .ios-field { display: flex; gap: 8px; }
