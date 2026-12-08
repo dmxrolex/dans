@@ -198,7 +198,7 @@ export class Circles {
     const P = this.panel;
     P.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { this.tab = b.dataset.tab; this.play('tab'); this.renderPage(d); }));
     P.querySelectorAll('[data-p]').forEach((b) => b.addEventListener('click', () => this.social.openProfile(Number(b.dataset.p))));
-    P.querySelectorAll('[data-share]').forEach((b) => b.addEventListener('click', () => this.share(`https://t.me/${d.bot}?start=c_${c.slug}`, `Join ${c.title} in Club Neon`)));
+    P.querySelectorAll('[data-share]').forEach((b) => b.addEventListener('click', () => this.share(`https://t.me/${d.bot}?start=c_${c.slug}`, `Join ${c.title} in Zuvo`)));
     P.querySelectorAll('[data-chan]').forEach((b) => b.addEventListener('click', () => this.openLink('https://t.me/' + c.username)));
     P.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => this.renderEdit(c)));
     P.querySelectorAll('[data-chat]').forEach((b) => b.addEventListener('click', () => {
@@ -212,7 +212,7 @@ export class Circles {
     }));
     P.querySelectorAll('[data-pshare]').forEach((b) => b.addEventListener('click', () => {
       const p = d.parties.find((x) => x.slug === b.dataset.pshare);
-      this.share(`https://t.me/${d.bot}?start=r_${p.slug}${p.code ? '__' + p.code : ''}`, `${p.title} on ${c.title}, Club Neon`);
+      this.share(`https://t.me/${d.bot}?start=r_${p.slug}${p.code ? '__' + p.code : ''}`, `${p.title} on ${c.title}, Zuvo`);
     }));
     P.querySelectorAll('[data-pedit]').forEach((b) => b.addEventListener('click', () => this.renderParty(c, d.parties.find((x) => x.slug === b.dataset.pedit))));
     P.querySelectorAll('[data-pnew]').forEach((b) => b.addEventListener('click', () => this.renderParty(c, null)));

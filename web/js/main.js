@@ -1,4 +1,4 @@
-// Club Neon: boot, game state, sync loop and render loop.
+// Zuvo: boot, game state, sync loop and render loop.
 
 import { tg, inTelegram, Clock, timedCall, call } from './net.js';
 import { DJEngine, timeline, DJ_NAME, loadPlaylist } from './music.js';
@@ -133,13 +133,15 @@ function checkOrientation() {
   }
 }
 
+// Fullscreen on every device (owner 2026-12-08: on PC the app opened in a small window).
+// Inside Telegram (phone or desktop, Bot API 8.0+) ask Telegram; in a plain browser use the
+// Fullscreen API (needs the tap, so this also runs from the Enter button).
 function goImmersive() {
-  if (!isPhone) return;
-  if (tgAtLeast('8.0')) {
+  if (inTelegram && tgAtLeast('8.0')) {
     try { if (!tg.isFullscreen) tg.requestFullscreen(); } catch { /* not supported */ }
-  } else if (!inTelegram && document.documentElement.requestFullscreen) {
+  } else if (!inTelegram && !document.fullscreenElement && document.documentElement.requestFullscreen && !new URLSearchParams(location.search).has('dev')) {
     document.documentElement.requestFullscreen()
-      .then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'))
+      .then(() => isPhone && screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'))
       .catch(() => { /* browser refused; the rotate screen still guides the player */ });
   }
 }
@@ -150,9 +152,9 @@ if (tg) {
   for (const ev of ['viewportChanged', 'fullscreenChanged']) tg.onEvent(ev, checkOrientation);
   tg.onEvent('fullscreenFailed', (e) => console.warn('fullscreen failed', e && e.error));
 }
-// Go Telegram-fullscreen as soon as the app opens on a phone (Bot API 8.0+).
-if (isPhone && tgAtLeast('8.0') && !tg.isFullscreen) {
-  try { tg.requestFullscreen(); } catch { /* not supported */ }
+// Go Telegram-fullscreen as soon as the app opens, phone or PC (Bot API 8.0+).
+if (inTelegram && tgAtLeast('8.0') && !tg.isFullscreen) {
+  try { tg.expand(); tg.requestFullscreen(); } catch { /* not supported */ }
 }
 
 function haptic(kind) {
@@ -827,7 +829,7 @@ ui.onEnter(async () => {
   } catch (e) {
     console.error(e);
     const why = e && e.type === 'UNAUTHORIZED'
-      ? 'Please open Club Neon from Telegram.'
+      ? 'Please open Zuvo from Telegram.'
       : 'Could not reach the club. Try again.';
     ui.setEnterBusy(false, why);
   }
@@ -940,6 +942,6 @@ function frame() {
 requestAnimationFrame(frame);
 
 if (!inTelegram) {
-  console.info('Club Neon dev mode: using local /api endpoints');
+  console.info('Zuvo dev mode: using local /api endpoints');
   window.__club = { dj, state, controls, setMode, stage: scene, circles, rooms, track: () => timeline(clock.now()).track.title }; // dev/test hook
 }

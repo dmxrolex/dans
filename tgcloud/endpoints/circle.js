@@ -1,5 +1,5 @@
 // POST /api/circle { slug? } -> the planet page (or my planet), its members and parties,
-// planets to discover, and the parties live right now (public ones, plus Club Neon).
+// planets to discover, and the parties live right now (public ones, plus Zuvo).
 import { db, EndpointError } from 'sdk';
 import { sql } from 'sdk/db';
 import { botInfo, getCircle, myCircleSlug, view, members } from '../lib/circles.js';

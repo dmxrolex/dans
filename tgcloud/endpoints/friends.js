@@ -14,7 +14,7 @@ export default async function (input, ctx) {
   for (const s of slugs) { const t = await db.get(sql`SELECT title FROM rooms WHERE slug = ${s}`); if (t) titles[s] = t.title; }
   const card = (r, withRoom) => ({
     id: r.tg_id, name: r.name, look: r.look, photo: r.photo,
-    ...(withRoom ? { online: isOnline(r.last_seen, now), seen: r.last_seen, room: r.room, roomTitle: r.room === 'main' ? 'Club Neon' : titles[r.room] || r.room } : {}),
+    ...(withRoom ? { online: isOnline(r.last_seen, now), seen: r.last_seen, room: r.room, roomTitle: r.room === 'main' ? 'Zuvo' : titles[r.room] || r.room } : {}),
   });
   const friends = rows.filter((r) => r.status === 1).map((r) => card(r, true))
     .sort((a, b) => (b.online - a.online) || (b.seen - a.seen));

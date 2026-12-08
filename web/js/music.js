@@ -1,4 +1,4 @@
-// Club Neon DJ engine.
+// Zuvo DJ engine.
 //
 // Two sources of music:
 //  1. Licensed audio files listed in web/music/tracks.json (played as a shared

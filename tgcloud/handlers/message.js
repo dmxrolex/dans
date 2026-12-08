@@ -38,28 +38,29 @@ export default async function (message) {
   if (!MINI_APP_URL) {
     await api.sendMessage({
       chat_id: message.chat.id,
-      text: '🪩 Club Neon is being set up. Set MINI_APP_URL in tgcloud/lib/config.js and push again.',
+      text: '🪩 Zuvo is being set up. Set MINI_APP_URL in tgcloud/lib/config.js and push again.',
     });
     return;
   }
 
-  // Room invite link: t.me/<bot>?start=r_<room> -> a button straight into that room
-  const m = typeof message.text === 'string' && message.text.match(/^\/start r_([a-z0-9_-]{1,32})$/i);
+  // Party invite link: t.me/<bot>?start=r_<room>[__<code>] -> a button straight into it
+  const m = typeof message.text === 'string' && message.text.match(/^\/start r_([a-z0-9-]{1,32}|[a-z0-9_-]{1,32}?)(?:__([a-z0-9]{4,12}))?$/i);
   if (m) {
     const room = await getRoom(m[1].toLowerCase());
+    const code = m[2] ? '&code=' + m[2].toLowerCase() : '';
     if (room) {
       const safe = room.title.replace(/[<>&]/g, '');
       await api.sendMessage({
         chat_id: message.chat.id,
         parse_mode: 'HTML',
-        text: `🪩 <b>${safe}</b>${room.ownerName ? ` by ${room.ownerName.replace(/[<>&]/g, '')}` : ''}\n\nYou're invited to this room in Club Neon. Tap to enter!` + (room.prize ? `\n\n🎁 <i>${room.prize.replace(/[<>&]/g, '')}</i>` : ''),
-        reply_markup: { inline_keyboard: [[{ text: `🎧 Enter ${room.title.slice(0, 24)}`, web_app: { url: MINI_APP_URL + '?room=' + room.slug } }]] },
+        text: `🪩 <b>${safe}</b>${room.ownerName ? ` by ${room.ownerName.replace(/[<>&]/g, '')}` : ''}\n\nYou're invited to this party in Zuvo. Tap to enter!` + (room.prize ? `\n\n🎁 <i>${room.prize.replace(/[<>&]/g, '')}</i>` : ''),
+        reply_markup: { inline_keyboard: [[{ text: `🎧 Enter ${room.title.slice(0, 24)}`, web_app: { url: MINI_APP_URL + '?room=' + room.slug + code } }]] },
       });
       return;
     }
   }
 
-  // Circle invite link: t.me/<bot>?start=c_<slug> -> a button that opens the circle
+  // Planet invite link: t.me/<bot>?start=c_<slug> -> a button that opens the circle
   const mc = typeof message.text === 'string' && message.text.match(/^\/start c_([a-z0-9_]{2,40})$/);
   if (mc) {
     const c = await getCircle(mc[1]);
@@ -68,8 +69,8 @@ export default async function (message) {
       await api.sendMessage({
         chat_id: message.chat.id,
         parse_mode: 'HTML',
-        text: `◎ <b>${safe}</b>\n\nYou're invited to this Circle in Club Neon: ${c.members} member${c.members === 1 ? '' : 's'}, its own chat and events. Tap to join!`,
-        reply_markup: { inline_keyboard: [[{ text: `◎ Join ${c.title.slice(0, 24)}`, web_app: { url: MINI_APP_URL + '?circle=' + c.slug } }]] },
+        text: `🪐 <b>${safe}</b>\n\nYou're invited to this planet in Zuvo: ${c.members} member${c.members === 1 ? '' : 's'}, its own chat and parties. Tap to join!`,
+        reply_markup: { inline_keyboard: [[{ text: `🪐 Open ${c.title.slice(0, 24)}`, web_app: { url: MINI_APP_URL + '?circle=' + c.slug } }]] },
       });
       return;
     }
@@ -78,12 +79,12 @@ export default async function (message) {
   const name = (message.from && message.from.first_name ? message.from.first_name : 'friend')
     .replace(/[<>&]/g, '').slice(0, 32);
   const me = await api.getMe();
-  const share = `https://t.me/share/url?url=${encodeURIComponent('https://t.me/' + me.username)}&text=${encodeURIComponent('Come dance with me in Club Neon 🪩')}`;
+  const share = `https://t.me/share/url?url=${encodeURIComponent('https://t.me/' + me.username)}&text=${encodeURIComponent('Come dance with me in Zuvo 🪩')}`;
   await api.sendMessage({
     chat_id: message.chat.id,
     parse_mode: 'HTML',
     text: [
-      `🪩 <b>Welcome to Club Neon, ${name}!</b>`,
+      `🪩 <b>Welcome to Zuvo, ${name}!</b>`,
       '',
       'A live DJ set is playing right now and everyone dances to the same beat.',
       '',

@@ -123,5 +123,5 @@ http.createServer(async (req, res) => {
   }
   handleStatic(req, res, url.pathname);
 }).listen(PORT, '127.0.0.1', () => {
-  console.log(`Club Neon dev server: http://localhost:${PORT}`);
+  console.log(`Zuvo dev server: http://localhost:${PORT}`);
 });

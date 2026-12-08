@@ -29,7 +29,7 @@ export default async function (input, ctx) {
     id: p.tg_id, name: p.name, look: p.look, photo: p.photo, bio: prof ? prof.bio : '',
     since: p.created, rel, xp: prog ? prog.xp : 0, circle: cm ? { slug: cm.slug, title: cm.title } : null,
     online: close ? isOnline(p.last_seen) : null,
-    room: close ? { slug: p.room, title: p.room === 'main' ? 'Club Neon' : roomRow ? roomRow.title : p.room } : null,
+    room: close ? { slug: p.room, title: p.room === 'main' ? 'Zuvo' : roomRow ? roomRow.title : p.room } : null,
     gift: gift && gift.t ? gift.t + (gift.n ? ' #' + gift.n : '') : null,
     stats: { pts: pts.pts, throws: pts.throws, friends: nf.n, rooms: nr.n },
   };

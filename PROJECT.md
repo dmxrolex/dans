@@ -1,4 +1,4 @@
-# PROJECT.md — Club Neon: vision, plan and handover guide
+# PROJECT.md — Zuvo (was Club Neon): vision, plan and handover guide
 
 > **Read this first.** This is the single source of truth for *what* we are
 > building and *why*. Code-level rules live in `AGENTS.md` (Telegram Serverless
@@ -84,7 +84,7 @@ free coin drops, items, gifting and later trading give people reasons to come ba
 
 ## 4. Current state (what exists now)
 
-Live on the **test bot @ClanWarrior_bot** (Mini App: `https://app8371071817.tgcloud.ai/`).
+Live on **@zuvo_game** (Mini App: `https://app9080694196.tgcloud.ai/`, menu button "Play"). The old test bot @ClanWarrior_bot (`app8371071817`) still runs the previous build with its own data; nothing was copied from it. Deploy with the new bot's CLI token (`TGCLOUD_TOKEN`), never committed. Prices are still the test prices (`TEST_PRICE_STARS`).
 Production will be a different bot later.
 
 | Area | Status |
@@ -285,6 +285,7 @@ decision, licensed music, polling load test).
 | 2026-12-09 | Owner: shake should be a beautiful up-down bounce; no pixel fonts (ugly); don't post the playing song in chat; first activity = a quick-access item tray with a paper plane that flies with natural physics. → vertical spring bounce on the beat, Pixelify Sans replaced by Lilita One (titles/game text) + Rubik (body), "Now playing" chat line removed, paper planes (glider physics, trail, shadow, synced). More quick items can be added to the tray later. |
 | 2026-12-09 | Owner: plane bigger and pure white, random trick animations so every flight differs, and collisions (hit → falls, disappears after a few seconds). Done in `paperplane.js` with 2D venue colliders + heights (no mesh raycasts, cheap on phones). |
 | 2026-12-09 | Owner: make the concert room 4× bigger, DJ wall stays, other three walls move out. → width and depth doubled (ROOM x 34, zFront 44), everything that was tied to the walls follows. |
+| 2026-12-08 | Owner: the game is called **Zuvo**; moved to the new bot @zuvo_game (new tgcloud app 9080694196, fresh database, schema migrated; menu button, description and /start command set); the app now asks for fullscreen on PC too (Telegram Desktop via `requestFullscreen`, plain browsers via the Fullscreen API on Enter). Party invite links with a code (`r_<slug>__<code>`) now carry the code through the bot's /start button. |
 | 2026-12-08 | Owner: merge Circles and Rooms into **Planets** (anyone creates, image + name + bio, optional channel proven by bot admin, delete but no transfer, join/leave one at a time, own chat, parties public / members / invite code); new UI with less text, iOS style, round icons, no neon or gradients; Friends neutral instead of pink. → done as above; existing circles/rooms data kept in the same tables; new parties need a planet. |
 | 2026-12-08 | Owner: Circles UI "too bloated, feels AI made, lacks creativity", same for Rooms, better icons; research first. → looked at Habbo's room navigator (tabs, my rooms, popular), neon/neobrutalist game community UIs and ticket-stub card patterns; rebuilt Circles as a pin wall + crest page and Rooms as ticket stubs with Live/Mine tabs and a podium; new ring/ticket/trophy glyphs. Same fixed card size as before. |
 | 2026-12-08 | Owner: Friends / Circles / Rooms need better colours and a stable size (not a card that grows as the API fills it); keys don't work on a Russian keyboard layout. → the three panels are one fixed size (480×640, lists scroll inside) with their own accent (Friends pink, Circles teal, Rooms amber), centred empty states with a help line; keys read the physical key (`keyOf(e)` = `e.code`), so WASD/F/Space/… work on any layout. |

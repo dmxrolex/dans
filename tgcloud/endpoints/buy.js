@@ -15,7 +15,7 @@ export default async function (input, ctx) {
     if ((await ownedSet(user.id)).has(item.id)) throw new EndpointError('You already own this', { code: 'OWNED' });
     inv = {
       title: item.name,
-      description: `${item.name}${item.premium ? ' (' + item.premium + ' character)' : ''} for Club Neon, yours forever`,
+      description: `${item.name}${item.premium ? ' (' + item.premium + ' character)' : ''} for Zuvo, yours forever`,
       payload: makePayload(user.id, item.id),
       label: item.name, amount: itemStars(item),
     };
@@ -24,7 +24,7 @@ export default async function (input, ctx) {
     if (!pack) throw new EndpointError('Unknown pack', { code: 'NO_PACK' });
     inv = {
       title: `${pack.stars} Stars`,
-      description: `${pack.stars} Stars for your Club Neon balance (1 Star = 1 Star)`,
+      description: `${pack.stars} Stars for your Zuvo balance (1 Star = 1 Star)`,
       payload: makePayload(user.id, pack.id),
       label: `${pack.stars} Stars`, amount: packStars(pack),
     };

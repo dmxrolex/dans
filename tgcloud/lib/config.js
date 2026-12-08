@@ -2,7 +2,7 @@
 
 // After the first `npx tgcloud push`, paste the Mini App address it prints
 // (https://app<id>.tgcloud.ai/) here so /start can show an "Enter the club" button.
-export const MINI_APP_URL = 'https://app8371071817.tgcloud.ai/'; // test bot @ClanWarrior_bot; change for production
+export const MINI_APP_URL = 'https://app9080694196.tgcloud.ai/'; // @zuvo_game (old test bot @ClanWarrior_bot: app8371071817)
 
 export const ROOM_DEFAULT = 'main';
 
@@ -92,7 +92,7 @@ export const ACTIVITIES = [
 ];
 export const ROOM_LEVELS = { 1: { slots: 2 } };
 export const MAX_ROOMS_PER_USER = 3;
-export const MAIN_ROOM = { slug: 'main', title: 'Club Neon', owner: 0, ownerName: '', level: 1, acts: ['targets'], prize: '' };
+export const MAIN_ROOM = { slug: 'main', title: 'Zuvo', owner: 0, ownerName: '', level: 1, acts: ['targets'], prize: '' };
 // Plane targets: points a landing can score, and limits against spam.
 export const TARGET_POINTS = [0, 10, 25, 50, 100];
 export const SCORE_MIN_INTERVAL_MS = 1000;

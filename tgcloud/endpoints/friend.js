@@ -34,7 +34,7 @@ export default async function (input, ctx) {
       await api.sendMessage({
         chat_id: id,
         parse_mode: 'HTML',
-        text: `👋 <b>${from.name.replace(/[<>&]/g, '')}</b> wants to be your friend in Club Neon!`,
+        text: `👋 <b>${from.name.replace(/[<>&]/g, '')}</b> wants to be your friend in Zuvo!`,
         reply_markup: MINI_APP_URL ? { inline_keyboard: [[{ text: '👥 Open friends', web_app: { url: MINI_APP_URL + '?open=friends' } }]] } : undefined,
       });
     } catch { /* they haven't started the bot, or blocked it */ }

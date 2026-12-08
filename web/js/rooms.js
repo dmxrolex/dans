@@ -84,7 +84,7 @@ export class Rooms {
   share(room) {
     const url = this.link(room.slug, room.code);
     if (!url) { this.ui.toast('Invite link not ready, try again'); return; }
-    const share = `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(`Come to ${room.title} in Club Neon`)}`;
+    const share = `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(`Come to ${room.title} in Zuvo`)}`;
     try { this.tg && this.tg.openTelegramLink ? this.tg.openTelegramLink(share) : window.open(share, '_blank'); }
     catch { navigator.clipboard && navigator.clipboard.writeText(url).then(() => this.ui.toast('Link copied')); }
   }
@@ -115,7 +115,7 @@ export class Rooms {
           <div class="pl-row you"><span class="pl-n">${b.me.rank || '–'}</span><span class="pl-row-t"><b>You</b><small>${b.me.throws} throws</small></span><span class="pl-pts">${b.me.pts}</span></div></div>
         ${r.prize ? `<div class="pl-note">${glyph('gift')}<span>${esc(r.prize)}</span></div>` : ''}`;
     }
-    this.panel.innerHTML = `<div class="ios-card pl-card pl-room">${nav(r.slug === 'main' ? 'Club Neon' : 'Party')}
+    this.panel.innerHTML = `<div class="ios-card pl-card pl-room">${nav(r.slug === 'main' ? 'Zuvo' : 'Party')}
       <div class="pl-hero"><span class="pl-pic big ${r.slug === 'main' ? 'main' : 'none'}" style="--tone:#5e5ce6">${glyph(r.slug === 'main' ? 'sparkle' : 'party')}</span>
         <b>${esc(r.title)}</b>
         ${r.planetTitle ? `<p>on ${esc(r.planetTitle)}</p>` : ''}
