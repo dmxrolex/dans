@@ -4,6 +4,7 @@
 import { api } from 'sdk';
 import { MINI_APP_URL } from '../lib/config.js';
 import { parsePayload, creditPayment, grantItem, wallet } from '../lib/shop.js';
+import { getRoom } from '../lib/rooms.js';
 
 export default async function (message) {
   if (!message.chat || message.chat.type !== 'private') return;
@@ -39,6 +40,22 @@ export default async function (message) {
       text: '🪩 Club Neon is being set up. Set MINI_APP_URL in tgcloud/lib/config.js and push again.',
     });
     return;
+  }
+
+  // Room invite link: t.me/<bot>?start=r_<room> -> a button straight into that room
+  const m = typeof message.text === 'string' && message.text.match(/^\/start r_([a-z0-9_-]{1,32})$/i);
+  if (m) {
+    const room = await getRoom(m[1].toLowerCase());
+    if (room) {
+      const safe = room.title.replace(/[<>&]/g, '');
+      await api.sendMessage({
+        chat_id: message.chat.id,
+        parse_mode: 'HTML',
+        text: `🪩 <b>${safe}</b>${room.ownerName ? ` by ${room.ownerName.replace(/[<>&]/g, '')}` : ''}\n\nYou're invited to this room in Club Neon. Tap to enter!` + (room.prize ? `\n\n🎁 <i>${room.prize.replace(/[<>&]/g, '')}</i>` : ''),
+        reply_markup: { inline_keyboard: [[{ text: `🎧 Enter ${room.title.slice(0, 24)}`, web_app: { url: MINI_APP_URL + '?room=' + room.slug } }]] },
+      });
+      return;
+    }
   }
 
   const name = (message.from && message.from.first_name ? message.from.first_name : 'friend')

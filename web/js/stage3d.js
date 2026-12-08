@@ -20,6 +20,7 @@ import { makePost } from './bloom.js';
 import { Venue } from './venue.js';
 import { DiscoBall } from './discoball.js';
 import { PaperPlanes } from './paperplane.js';
+import { PlaneTargets } from './targets.js';
 import { giftRenderer, tickGifts, rarityOf } from './giftanim.js';
 
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -713,6 +714,13 @@ export class Stage3D {
     this.particles.push({ m: sp, emote: true, small: true, group: v.group, vx: (Math.random() - 0.5) * 0.5, vy: 0.9 + Math.random() * 0.6, vz: 0, life: 1.4 + Math.random() * 0.5, t0: 0 });
   }
 
+  // Room activities (rooms.js): show/hide the plane target grid.
+  setActivities(acts = []) {
+    const want = acts.includes('targets');
+    if (want && !this.targets) this.targets = new PlaneTargets(this.scene);
+    if (!want && this.targets) { this.targets.dispose(); this.targets = null; }
+  }
+
   // Emote: emojis burst up from a dancer for a couple of seconds (everyone sees it).
   emote(id, kind, dir) {
     const v = this.views.get(id);
@@ -722,8 +730,11 @@ export class Stage3D {
       const a = v.a || {};
       let dx = dir ? dir[0] : a.dirX || 0, dz = dir ? dir[1] : a.dirZ || 0;
       if (!dx && !dz) { dx = (Math.random() - 0.5) * 0.5; dz = -1; }
-      this.planes = this.planes || new PaperPlanes(this.scene, this.venue.colliders);
-      this.planes.throw(v.group.position, dx, dz, id);
+      if (!this.planes) {
+        this.planes = new PaperPlanes(this.scene, this.venue.colliders);
+        this.planes.onRest = (p) => { if (this.onPlaneRest) this.onPlaneRest(p); };
+      }
+      this.planes.throw(v.group.position, dx, dz, id, Math.random(), dir && dir[2] != null ? dir[2] : null);
       return;
     }
     const glyphs = kind === 'fire' ? ['🔥', '🔥', '💥', '✨'] : ['💖', '❤️', '💕', '✨'];
@@ -1034,6 +1045,7 @@ export class Stage3D {
 
     // confetti + emotes
     this.updateConfetti(dt);
+    if (this.targets) this.targets.update(dt, S.tl);
     if (this.planes && this.planes.list.length) {
       // dancers are obstacles for planes
       const ds = this.planes.dancers; ds.length = 0;

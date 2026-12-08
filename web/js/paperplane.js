@@ -65,7 +65,8 @@ export class PaperPlanes {
   }
 
   // from: world position of the thrower's feet; dir: horizontal direction (x, z)
-  throw(from, dx, dz, owner = null, seed = Math.random()) {
+  // power 0..1 (hold-to-charge throw); null = a normal throw
+  throw(from, dx, dz, owner = null, seed = Math.random(), power = null) {
     if (this.list.length >= MAX) this.kill(0);
     const d = Math.hypot(dx, dz) || 1;
     const mat = new THREE.MeshStandardMaterial({
@@ -96,9 +97,9 @@ export class PaperPlanes {
     const p = {
       mesh, trail, shadow, owner,
       x: from.x + (dx / d) * 0.5, y: (from.y || 0) + 1.8, z: from.z + (dz / d) * 0.5,
-      v: 7.4 + r(1) * 1.6, gam: 0.1 + r(2) * 0.12, psi: Math.atan2(dx / d, dz / d), phi: 0,
+      v: power == null ? 7.4 + r(1) * 1.6 : 3.6 + power * 6.2 + r(1) * 0.5, gam: power == null ? 0.1 + r(2) * 0.12 : 0.04 + power * 0.14, psi: Math.atan2(dx / d, dz / d), phi: 0,
       ph: r(3) * 50, wob: 0.14 + r(4) * 0.14, side: r(5) < 0.5 ? -1 : 1,
-      t: 0, mode: 'fly', life: LIE, pts: [], r, nTrick: 0,
+      aimed: power != null, t: 0, mode: 'fly', life: LIE, pts: [], r, nTrick: 0,
       trick: null, nextTrick: 0.35 + r(6) * 0.9, roll: 0, lift: 1,
       // crash/fall state
       vx: 0, vy: 0, vz: 0, spin: [0, 0, 0], rx: 0, ry: 0, rz: 0,
@@ -122,6 +123,7 @@ export class PaperPlanes {
       const p = this.list[i];
       const n = h > 0.02 ? 2 : 1; // sub-steps keep it smooth at low frame rates
       for (let k = 0; k < n; k++) this.step(p, h / n);
+      if (p.mode === 'rest' && !p.reported) { p.reported = true; if (this.onRest) this.onRest(p); }
       if (p.mode === 'rest' && p.life <= 0) this.kill(i);
     }
   }
@@ -172,7 +174,9 @@ export class PaperPlanes {
   }
 
   startTrick(p) {
-    const name = TRICKS[Math.floor(p.r(30 + p.nTrick) * TRICKS.length)];
+    // aimed (charged) throws only do tricks that don't change where they land
+    const list = p.aimed ? ['roll', 'wobble', 'roll'] : TRICKS;
+    const name = list[Math.floor(p.r(30 + p.nTrick) * list.length)];
     // a loop needs room to swing up and over
     const pick = name === 'loop' && (p.y < 2.2 || p.y > 6.5) ? 'roll' : name;
     p.trick = { name: pick, t: 0, dir: p.r(40 + p.nTrick) < 0.5 ? -1 : 1, g0: p.gam };
@@ -238,6 +242,8 @@ export class PaperPlanes {
       p.v = Math.max(1.2, p.v);
       p.gam += (G * (q * p.lift * Math.cos(p.phi) - cg) / p.v) * h;
       if (!p.trick || p.trick.name !== 'loop') p.gam = Math.max(-1.3, Math.min(1.3, p.gam));
+      // a well-trimmed (aimed) throw: the climb/dive wave settles into a steady glide
+      if (p.aimed) p.gam += (-0.14 - p.gam) * Math.min(1, h * 1.6);
       p.psi += (G * q * p.lift * Math.sin(p.phi) / (p.v * Math.max(0.35, Math.abs(cg)))) * h;
       const nx = p.x + p.v * cg * Math.sin(p.psi) * h;
       const nz = p.z + p.v * cg * Math.cos(p.psi) * h;

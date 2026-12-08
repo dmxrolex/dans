@@ -12,6 +12,7 @@ import { installUiJuice, play } from './sfx.js';
 import { loadSettings } from './settings.js';
 import { Controls } from './controls.js';
 import { resolve } from './collide.js';
+import { Rooms } from './rooms.js';
 
 loadIcons();
 installUiJuice();
@@ -88,7 +89,12 @@ if (tg) {
     }
   } catch (e) { console.warn('Telegram setup', e); }
   const sp = tg.initDataUnsafe && tg.initDataUnsafe.start_param;
-  if (sp && /^[a-z0-9_-]{1,32}$/i.test(sp)) state.room = sp.toLowerCase();
+  if (sp && /^[a-z0-9_-]{1,32}$/i.test(sp)) state.room = sp.toLowerCase().replace(/^r_/, '');
+}
+{
+  // a room picked in the rooms panel or from an invite button (?room=)
+  const q = new URLSearchParams(location.search).get('room');
+  if (q && /^[a-z0-9_-]{1,32}$/i.test(q)) state.room = q.toLowerCase();
 }
 applySafeArea();
 window.addEventListener('resize', applySafeArea);
@@ -589,22 +595,47 @@ for (const b of makeBots()) {
   document.addEventListener('pointerdown', (e) => {
     if (!tray.classList.contains('hidden') && !tray.contains(e.target) && !btn.contains(e.target)) setOpen(false);
   });
-  plane.addEventListener('click', (e) => {
+  // hold to charge (power fills the icon), let go to throw; a quick tap is a medium throw
+  let charge = 0;
+  const fill = plane.querySelector('.toy-pw');
+  const tick = () => {
+    if (!charge) return;
+    const k = Math.min(1, (performance.now() - charge) / 1100);
+    fill.style.transform = `scaleY(${k})`;
+    plane.classList.toggle('full', k >= 1);
+    requestAnimationFrame(tick);
+  };
+  plane.addEventListener('pointerdown', (e) => {
     e.stopPropagation();
+    if (!state.me || performance.now() < ready) return;
+    charge = performance.now(); plane.classList.add('charging'); tick();
+  });
+  const release = (e) => {
+    if (!charge) return;
+    e.stopPropagation();
+    const held = performance.now() - charge;
+    charge = 0; plane.classList.remove('charging', 'full'); fill.style.transform = 'scaleY(0)';
+    const power = held < 160 ? 0.55 : Math.min(1, held / 1100);
     const me = state.me;
-    if (!me || performance.now() < ready) return;
+    if (!me) return;
     ready = performance.now() + COOLDOWN * 1000;
-    // throw the way I'm walking; standing still, towards the stage
-    let dx = me.dirX || 0, dz = me.dirZ || 0;
-    if (state.mode === 'show' || (!dx && !dz)) { dx = (Math.random() - 0.5) * 0.6; dz = -1; }
-    scene.emote(me.id, 'plane', [dx, dz]);
+    // throw the way I am running; standing still, towards the stage (aim at the targets)
+    let dx = me.walking ? me.dirX || 0 : 0, dz = me.walking ? me.dirZ || 0 : 0;
+    if (state.mode === 'show' || (!dx && !dz)) { dx = (Math.random() - 0.5) * 0.3; dz = -1; }
+    scene.emote(me.id, 'plane', [dx, dz, power]);
     state.pendingEmote = 'plane';
     syncSoon();
-    play('whoosh'); haptic('light');
+    play('whoosh'); haptic(power > 0.8 ? 'medium' : 'light');
     plane.style.setProperty('--cd', COOLDOWN + 's');
     plane.classList.remove('cooling', 'thrown'); void plane.offsetWidth; plane.classList.add('cooling', 'thrown');
-  });
+  };
+  plane.addEventListener('pointerup', release);
+  plane.addEventListener('pointerleave', release);
+  plane.addEventListener('pointercancel', release);
+  plane.addEventListener('click', (e) => e.stopPropagation());
 }
+
+const rooms = new Rooms({ state, scene, ui, tg, play, haptic });
 
 ui.onEnter(async () => {
   if (inTelegram && !(tg.Serverless && tg.Serverless.call)) {
@@ -636,6 +667,7 @@ ui.onEnter(async () => {
     ui.addSystem(`Welcome, ${m.name}! Walk to the dance floor and join the show 🎶`);
     if (m.isNew) setTimeout(() => ui.openWardrobe(), 900);
     doSync();
+    rooms.load();
     setTimeout(() => ui.shop.preloadMira(), 1200); // 3D shop host, ready before the shop opens
   } catch (e) {
     console.error(e);

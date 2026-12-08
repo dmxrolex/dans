@@ -80,3 +80,18 @@ export const SHOP_ITEMS = [
   { id: 'emote_hearts',  cat: 'emote', emote: 'hearts', name: 'Love Burst', gold: 120 },
   { id: 'emote_fire',    cat: 'emote', emote: 'fire',   name: 'Fire Hype',  gold: 200 },
 ];
+
+// ---- Rooms and activities (creator rooms, 2026-12-09)
+// Anyone can open a room; its creator picks activities for it. The room level sets how
+// many activities fit (more levels later, e.g. bought with Stars by the creator).
+export const ACTIVITIES = [
+  { id: 'targets', name: 'Paper Plane Targets', icon: '✈️',
+    desc: 'Glowing cells on the floor worth 10–100 points. Land your paper planes in them; the best score today tops the room board.' },
+];
+export const ROOM_LEVELS = { 1: { slots: 2 } };
+export const MAX_ROOMS_PER_USER = 3;
+export const MAIN_ROOM = { slug: 'main', title: 'Club Neon', owner: 0, ownerName: '', level: 1, acts: ['targets'], prize: '' };
+// Plane targets: points a landing can score, and limits against spam.
+export const TARGET_POINTS = [0, 10, 25, 50, 100];
+export const SCORE_MIN_INTERVAL_MS = 1000;
+export const SCORE_DAILY_CAP = 20000;

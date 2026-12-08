@@ -80,3 +80,32 @@ export const clientErrors = table('client_errors', {
   ua:   text('ua').notNull().default(''),
   ts:   integer('ts').notNull(),
 });
+
+// Creator rooms (influencers / communities). 'main' is built in and not stored here.
+// acts = JSON array of activity ids (config.js ACTIVITIES); level sets the activity slots.
+export const rooms = table('rooms', {
+  slug:    text('slug').primaryKey(),
+  title:   text('title').notNull(),
+  owner:   integer('owner').notNull(),
+  ownerName: text('owner_name').notNull().default(''),
+  level:   integer('level').notNull().default(1),
+  acts:    text('acts').notNull().default('[]'),
+  prize:   text('prize').notNull().default(''), // the creator's own prize note for the leaderboard
+  created: integer('created').notNull().default(0),
+}, (t) => ({
+  ownerIdx: index('idx_rooms_owner').on(t.owner),
+}));
+
+// Activity points per player per room per UTC day (leaderboards). key = "<room>|<day>|<tg_id>".
+export const scores = table('scores', {
+  key:    text('key').primaryKey(),
+  room:   text('room').notNull(),
+  day:    text('day').notNull(),
+  tgId:   integer('tg_id').notNull(),
+  name:   text('name').notNull(),
+  pts:    integer('pts').notNull().default(0),
+  throws: integer('throws').notNull().default(0),
+  lastTs: integer('last_ts').notNull().default(0),
+}, (t) => ({
+  boardIdx: index('idx_scores_board').on(t.room, t.day, t.pts),
+}));
