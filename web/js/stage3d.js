@@ -41,6 +41,12 @@ const DJ_SETS = {
   other: [20, 22, 18, 23, 19, 21],
 };
 const DJ_HALF = new Set([18, 20, 22, 23]);
+// The DJ's own animation clips (owner-made emotes, in her GLB), by name prefix, picked by
+// song section and switched every 4 bars (same on every phone). One clip loop = one bar.
+const DJ_CLIP_SETS = {
+  drop: ['03', '06', '01', '05'], build: ['04', '02'], break: ['05', '07', '08'],
+  other: ['08', '02', '04', '01', '07', '06'],
+};
 // Walking around: a Brawl Stars-style camera, high and a little behind me,
 // looking down at `pitch` radians, fixed (no turning). Distance scales with zoom.
 // Everything above `cut` metres is cut away so the room reads like a dollhouse.
@@ -713,6 +719,29 @@ export class Stage3D {
     if (w) { this.confetti.instanceMatrix.needsUpdate = true; this.confetti.instanceColor.needsUpdate = true; }
   }
 
+  // DJ clips on top of the procedural animator (it still drives the hair/skirt springs
+  // and the face): clip time follows the beat, 0.45 s crossfade on each change.
+  updateDjClips(tl, dt) {
+    const c = this.djChar;
+    if (!c.mixer) {
+      c.mixer = new THREE.AnimationMixer(c.root);
+      c.actions = new Map(c.clips.map((cl) => { const a = c.mixer.clipAction(cl); a.play(); a.timeScale = 0; a.setEffectiveWeight(0); return [cl.name, a]; }));
+      c.cur = null; c.prev = null; c.fade = 1;
+    }
+    const set = DJ_CLIP_SETS[tl.section.name] || DJ_CLIP_SETS.other;
+    const want = set[Math.floor(tl.beatF / 16) % set.length];
+    const names = [...c.actions.keys()];
+    const name = names.find((n) => n.startsWith(want)) || names[0];
+    if (name !== c.cur) { c.prev = c.cur; c.cur = name; c.fade = c.prev ? 0 : 1; }
+    c.fade = Math.min(1, c.fade + dt / 0.45);
+    const phase = (((tl.beatF / 4) % 1) + 1) % 1;
+    for (const [n, a] of c.actions) {
+      a.setEffectiveWeight(n === c.cur ? c.fade : n === c.prev ? 1 - c.fade : 0);
+      a.time = phase * a.getClip().duration;
+    }
+    c.mixer.update(0);
+  }
+
   // ------------------------------------------------------------ frame
   draw(S) {
     const tl = S.tl;
@@ -789,6 +818,7 @@ export class Stage3D {
     if (this.djChar) {
       this.djChar.anim.update(dt, { t, beatF: djBeat, energy: e, move: djMove, show: true, joy: tl.isDrop, smooth: 14 });
       if (this.djChar.cat) this.djChar.cat.update(t, tl.beatF, e);
+      if (this.djChar.clips.length) this.updateDjClips(tl, dt);
     } else {
       this.setFrame(this.dj, this.djSheet, poseFrame(tl.isDrop ? 1 : 0, tl.beatF, e, false, 0), false, 2.9);
       this.dj.scale.y *= st;

@@ -87,7 +87,7 @@ export function loadCharacter(i) {
       o.material = mats.get(o.material);
       o.frustumCulled = false; // skinned: the bind-pose box is wrong once posed
     });
-    loaded.set(i, { scene: gltf.scene, info });
+    loaded.set(i, { scene: gltf.scene, info, clips: gltf.animations || [] });
     return loaded.get(i);
   }).catch((e) => { console.warn('character failed to load', ch.id, e); loading.delete(i); throw e; });
   loading.set(i, p);
@@ -109,5 +109,5 @@ export function makeCharacter(i) {
   const root = cloneSkinned(L.scene);
   const anim = makeHumanoid(root, L.info);
   const cat = CHARACTERS[i].cat ? addCatParts(anim.bones, CHARACTERS[i].cat) : null;
-  return { root, anim, cat, index: i, height: L.info.height || 1.6 };
+  return { root, anim, cat, clips: L.clips || [], index: i, height: L.info.height || 1.6 };
 }
