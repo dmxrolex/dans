@@ -23,7 +23,7 @@ const DEV_SHIFT = inTelegram ? 0 : Number(new URLSearchParams(location.search).g
 const GLIDE_SPEED = 0.3; // how fast avatars slide into their spot (floor units per second)
 const RUN_SPEED = 5.2;   // walking around the club (world units per second)
 // Where you can walk (world units): the club minus the stage.
-const WALK = { x0: -15.6, x1: 15.6, z0: 0.4, z1: 20.8 };
+const WALK = { x0: -32.6, x1: 32.6, z0: 0.4, z1: 42.8 };
 const PLAYER_R = 0.35;    // walker radius for collisions (world units)
 // Close enough to the dance floor to join the show (floor fractions).
 const JOIN_ZONE = { x0: -0.1, x1: 1.1, y0: -0.12, y1: 1.18 };

@@ -52,7 +52,7 @@ const DJ_CLIP_SETS = {
 // looking down at `pitch` radians, fixed (no turning). Distance scales with zoom.
 // Everything above `cut` metres is cut away so the room reads like a dollhouse.
 // Walking camera: low behind the character (owner 2026-12-09: the old 52° view was too high).
-const TOPDOWN = { pitch: 0.42, fov: 44, dist: 10.5, ahead: 2.2, lookY: 1.5, cut: 11, wallZ: 21.2 };
+const TOPDOWN = { pitch: 0.42, fov: 44, dist: 10.5, ahead: 2.2, lookY: 1.5, cut: 11, wallZ: 43.2 };
 
 // Characters are upright cards that turn to face the camera (not camera-facing
 // sprites), so with a steep camera they still stand in front of what is behind
@@ -121,7 +121,7 @@ export class Stage3D {
     if (/[?&]nopost\b/.test(location.search)) this.post.enabled = false;
 
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(50, 1, 0.1, 140);
+    this.camera = new THREE.PerspectiveCamera(50, 1, 0.1, 170);
     this.topView = false;          // walking-around camera active
     this.roamFocus = new THREE.Vector3();
     this.cutPlanes = [new THREE.Plane(new THREE.Vector3(0, -1, 0), TOPDOWN.cut)];
@@ -238,7 +238,7 @@ export class Stage3D {
   build() {
     const S = this.scene;
     S.background = new THREE.Color('#0d1a22');
-    S.fog = new THREE.Fog('#7fd6c8', 30, 95);
+    S.fog = new THREE.Fog('#7fd6c8', 40, 130);
 
     this.hemi = new THREE.HemisphereLight('#ffffff', '#5a8a8a', 2.4);
     S.add(this.hemi);

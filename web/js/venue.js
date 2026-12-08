@@ -11,7 +11,8 @@ import { box, circle } from './collide.js';
 
 const FONT = '"Lilita One", Rubik, system-ui, sans-serif'; // no pixel fonts (owner 2026-12-09)
 export const BOOTH_SCALE = 1.45; // DJ desk + gear size (see the DJ booth build)
-const ROOM = { x: 17, zBack: -13, zFront: 22, h: 17 };
+// 4× the old floor (2026-12-09): twice as wide and twice as deep; the DJ wall stays where it was
+const ROOM = { x: 34, zBack: -13, zFront: 44, h: 17 };
 
 const hsl = (h, s, l) => new THREE.Color().setHSL((((h % 360) + 360) % 360) / 360, s, l);
 
@@ -70,7 +71,7 @@ function panelTexture() {
       for (let k = 0; k < 9; k++) { x.fillStyle = 'rgba(0,0,0,0.18)'; x.fillRect(px + 8 + k * 12, py + 8, 3, ph - 16); }
     }
     noise(x, w, h, 900, 0.05);
-  }, { repeat: [10, 4] });
+  }, { repeat: [18, 4] });
 }
 
 function concreteTexture() {
@@ -83,7 +84,7 @@ function concreteTexture() {
     for (let i = 0; i <= 4; i++) { x.beginPath(); x.moveTo(i * 128, 0); x.lineTo(i * 128, h); x.stroke(); x.beginPath(); x.moveTo(0, i * 128); x.lineTo(w, i * 128); x.stroke(); }
     x.strokeStyle = 'rgba(255,255,255,0.05)'; x.lineWidth = 1;
     for (let i = 0; i < 8; i++) { x.beginPath(); x.moveTo(Math.random() * w, 0); x.lineTo(Math.random() * w, h); x.stroke(); }
-  }, { repeat: [8, 9] });
+  }, { repeat: [16, 15] });
 }
 
 function deckTexture() {
@@ -241,6 +242,14 @@ export class Venue {
       const strip = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.12, sideLen), this.neonMat2);
       this.add(strip, side * (ROOM.x - 0.05), 0.3, (ROOM.zFront + ROOM.zBack) / 2);
     }
+    // the DJ wall keeps its glow screen (34 m, stage3d.js); panels fill out to the wider side walls
+    for (const side of [-1, 1]) {
+      const w = ROOM.x - 17;
+      const ext = new THREE.Mesh(new THREE.PlaneGeometry(w, ROOM.h), lam('#ffffff', { map: wallTex }));
+      this.add(ext, side * (17 + w / 2), ROOM.h / 2, ROOM.zBack + 0.02);
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(w, 0.12, 0.08), this.neonMat2);
+      this.add(strip, side * (17 + w / 2), 0.3, ROOM.zBack + 0.06);
+    }
     const front = new THREE.Mesh(new THREE.PlaneGeometry(ROOM.x * 2, ROOM.h), lam('#ffffff', { map: wallTex }));
     front.rotation.y = Math.PI;
     this.add(front, 0, ROOM.h / 2, ROOM.zFront);
@@ -250,7 +259,7 @@ export class Venue {
       for (let i = 0; i <= 4; i++) { x.beginPath(); x.moveTo(i * 64, 0); x.lineTo(i * 64, h); x.stroke(); x.beginPath(); x.moveTo(0, i * 64); x.lineTo(w, i * 64); x.stroke(); }
       x.fillStyle = 'rgba(255,255,255,0.5)';
       for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) x.fillRect(i * 64 + 31, j * 64 + 31, 2, 2);
-    }, { repeat: [6, 6] });
+    }, { repeat: [12, 10] });
     const ceil = new THREE.Mesh(new THREE.PlaneGeometry(ROOM.x * 2, sideLen), lam('#ffffff', { map: ceilTex }));
     ceil.rotation.x = Math.PI / 2;
     this.add(ceil, 0, ROOM.h, (ROOM.zFront + ROOM.zBack) / 2);
@@ -258,7 +267,7 @@ export class Venue {
     // wall LED strips (vertical) on both side walls
     this.wallLeds = [];
     for (const side of [-1, 1]) {
-      for (let i = 0; i < 7; i++) {
+      for (let i = 0; i < 12; i++) {
         const mat = new THREE.MeshBasicMaterial({ color: '#ffffff', fog: false });
         const z = ROOM.zBack + 3 + i * 5;
         const led = new THREE.Mesh(new THREE.BoxGeometry(0.1, ROOM.h - 2, 0.16), mat);
@@ -269,7 +278,7 @@ export class Venue {
 
     // columns with LED rings
     this.colRings = [];
-    for (const x of [-15.4, 15.4]) for (const z of [-2, 9, 18]) {
+    for (const x of [-(ROOM.x - 1.6), ROOM.x - 1.6]) for (const z of [-2, 9, 20, 31, 41]) {
       this.add(new THREE.Mesh(roundedBox(1.1, ROOM.h, 1.1, 0.12), metal), x, ROOM.h / 2, z);
       this.colliders.push(box(x - 0.55, z - 0.55, x + 0.55, z + 0.55));
       for (let k = 0; k < 4; k++) {
@@ -292,7 +301,7 @@ export class Venue {
     this.murals = [];
     murals.forEach((m, i) => {
       const side = i % 2 ? 1 : -1;
-      const z = [-6, -6, 4, 4, 13, 13][i];
+      const z = [-6, -6, 12, 12, 30, 30][i];
       const mat = new THREE.MeshBasicMaterial({
         map: muralTexture(m.look, m.word, m.hue, m.flip ? 'flip' : null),
         transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false,

@@ -19,7 +19,7 @@ const MAX = 14;       // planes alive at once
 const TRAIL = 34;     // trail points
 const SIZE = 2.3;     // drawn size (the model below is ~0.7 long)
 const LIE = 3.2;      // seconds lying on the floor before fading out
-const ROOM = { x0: -16.8, x1: 16.8, z0: -12.5, z1: 21.4, top: 10 };
+const ROOM = { x0: -33.8, x1: 33.8, z0: -12.5, z1: 43.4, top: 10 };
 const STAGE_Z = 0;    // the stage deck (y 1.2) is everything behind this line
 const DECK_Y = 1.2;
 const BOOTH = { x0: -4, x1: 4, z0: -6.6, z1: -1.1, top: 4 }; // desk, gear and the DJ
@@ -58,7 +58,7 @@ export class PaperPlanes {
     this.shadowGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     this.shadowTex = shadowTexture();
     this.solids = colliders.map((c) => {
-      const tall = c.r === undefined && c.x1 - c.x0 < 1.3 && Math.abs(c.x0 + c.x1) > 20;
+      const tall = c.r === undefined && c.x1 - c.x0 < 1.3 && Math.abs(c.x0 + c.x1) > 40;
       return { ...c, top: tall ? 99 : c.r !== undefined ? 1.05 : 1.3 };
     });
     this.dancers = []; // [{ id, x, z }] refreshed by the stage every frame
@@ -126,7 +126,7 @@ export class PaperPlanes {
     }
   }
 
-  floorAt(x, z) { return z < STAGE_Z && Math.abs(x) < 15 ? DECK_Y : 0; }
+  floorAt(x, z) { return z < STAGE_Z && Math.abs(x) < 11 ? DECK_Y : 0; }
 
   // what the plane at (x, y, z) runs into, as an outward normal [nx, nz], else null
   hit(p, x, y, z) {
@@ -227,7 +227,7 @@ export class PaperPlanes {
       const ax = p.x + Math.sin(p.psi) * 3, az = p.z + Math.cos(p.psi) * 3;
       let steer = 0;
       if (ax < ROOM.x0 + 1 || ax > ROOM.x1 - 1 || az < STAGE_Z - 2 || az > ROOM.z1 - 1) {
-        steer = Math.sign(Math.sin(Math.atan2(-p.x, 9 - p.z) - p.psi)) * 0.5;
+        steer = Math.sign(Math.sin(Math.atan2(-p.x, 20 - p.z) - p.psi)) * 0.5;
       }
       let want = p.side * p.wob * 0.5 + Math.sin(p.t * 0.9 + p.ph) * p.wob + steer;
       want = this.trickStep(p, h, want);
