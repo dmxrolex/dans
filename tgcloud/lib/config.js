@@ -39,6 +39,11 @@ export const FIRST_3D_SPECIES = 8;
 export const CHARACTERS_3D = 7;
 export const FIRST_PIXEL_SPECIES = 16;
 export const PIXEL_CHARACTERS = 17;
+// Everyone starts as Gloop (pixel character 11, the plain slime); every other character
+// is bought with Stars (owner 2026-12-08: one plain default, the rest 100-500 Stars).
+export const DEFAULT_SPECIES = FIRST_PIXEL_SPECIES + 11;
+// Species a look may use: the pixel characters and the premium 3D Lalalisa (13).
+export const validSpecies = (n) => (n >= FIRST_PIXEL_SPECIES && n < FIRST_PIXEL_SPECIES + PIXEL_CHARACTERS) || n === 13;
 
 // Number of dance moves (keep in sync with MOVES in web/js/sprites.js).
 export const MOVES = 18;
@@ -62,7 +67,7 @@ export const STAR_PACKS = [
 ];
 
 // TEST BOT ONLY: every top-up and item invoice costs this many Stars (null for production).
-export const TEST_PRICE_STARS = 1;
+export const TEST_PRICE_STARS = null; // real prices since the move to @zuvo_game (owner 2026-12-08)
 export function packStars(pack) { return TEST_PRICE_STARS == null ? pack.stars : TEST_PRICE_STARS; }
 // What a Telegram invoice for an item charges (the test bot charges TEST_PRICE_STARS).
 export function itemStars(item) { return TEST_PRICE_STARS == null || item.realStars ? item.stars : TEST_PRICE_STARS; }
@@ -73,14 +78,31 @@ export function itemStars(item) { return TEST_PRICE_STARS == null || item.realSt
 export const SHOP_ITEMS = [
   // realStars: its invoice is charged at the real price even on the test bot (owner 2026-12-09)
   { id: 'char_rubi', cat: 'character', part: 0, value: 13, name: 'Lalalisa', stars: 2500, premium: '3D', realStars: true },
+  // pixel characters (value = species); Gloop (27) is the free default
+  { id: 'char_neko', cat: 'character', part: 0, value: 16, name: 'Neko', stars: 400 },
+  { id: 'char_froggo', cat: 'character', part: 0, value: 17, name: 'Froggo', stars: 100 },
+  { id: 'char_bolt', cat: 'character', part: 0, value: 18, name: 'Bolt', stars: 150 },
+  { id: 'char_bones', cat: 'character', part: 0, value: 19, name: 'Bones', stars: 200 },
+  { id: 'char_boo', cat: 'character', part: 0, value: 20, name: 'Boo', stars: 100 },
+  { id: 'char_shroom', cat: 'character', part: 0, value: 21, name: 'Shroomie', stars: 100 },
+  { id: 'char_kit', cat: 'character', part: 0, value: 22, name: 'Kit', stars: 200 },
+  { id: 'char_kage', cat: 'character', part: 0, value: 23, name: 'Kage', stars: 300 },
+  { id: 'char_pengu', cat: 'character', part: 0, value: 24, name: 'Pengu', stars: 100 },
+  { id: 'char_zork', cat: 'character', part: 0, value: 25, name: 'Zork', stars: 150 },
+  { id: 'char_astro', cat: 'character', part: 0, value: 26, name: 'Astro', stars: 200 },
+  { id: 'char_jack', cat: 'character', part: 0, value: 28, name: 'Jack', stars: 150 },
+  { id: 'char_rumble', cat: 'character', part: 0, value: 29, name: 'Rumble', stars: 300 },
+  { id: 'char_midnight', cat: 'character', part: 0, value: 30, name: 'Midnight', stars: 500 },
+  { id: 'char_hopper', cat: 'character', part: 0, value: 31, name: 'Hopper', stars: 300 },
+  { id: 'char_flutter', cat: 'character', part: 0, value: 32, name: 'Flutter', stars: 400 },
   { id: 'char_robot',    cat: 'character', part: 0, value: 4, name: 'Robot',    stars: 25, retired: true },
   { id: 'char_skeleton', cat: 'character', part: 0, value: 5, name: 'Skeleton', stars: 25, retired: true },
   { id: 'char_ninja',    cat: 'character', part: 0, value: 6, name: 'Ninja',    stars: 50, retired: true },
   { id: 'char_alien',    cat: 'character', part: 0, value: 7, name: 'Alien',    stars: 50, retired: true },
   { id: 'acc_crown',     cat: 'accessory', part: 7, value: 6, name: 'Crown',    stars: 100, retired: true },
   { id: 'acc_halo',      cat: 'accessory', part: 7, value: 7, name: 'Halo',     stars: 75, retired: true },
-  { id: 'emote_hearts',  cat: 'emote', emote: 'hearts', name: 'Love Burst', stars: 25 },
-  { id: 'emote_fire',    cat: 'emote', emote: 'fire',   name: 'Fire Hype',  stars: 50 },
+  { id: 'emote_hearts',  cat: 'emote', emote: 'hearts', name: 'Love Burst', stars: 50 },
+  { id: 'emote_fire',    cat: 'emote', emote: 'fire',   name: 'Fire Hype',  stars: 100 },
 ];
 
 // ---- Rooms and activities (creator rooms, 2026-12-09)

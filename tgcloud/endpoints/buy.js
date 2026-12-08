@@ -24,7 +24,7 @@ export default async function (input, ctx) {
     if (!pack) throw new EndpointError('Unknown pack', { code: 'NO_PACK' });
     inv = {
       title: `${pack.stars} Stars`,
-      description: `${pack.stars} Stars for your Zuvo balance (1 Star = 1 Star)`,
+      description: `${pack.stars} Stars for your Zuvo balance`,
       payload: makePayload(user.id, pack.id),
       label: `${pack.stars} Stars`, amount: packStars(pack),
     };

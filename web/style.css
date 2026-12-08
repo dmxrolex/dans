@@ -1796,3 +1796,5 @@ body.pc #moveDock .dock-move::after {
   .pl-act { padding: 7px 4px 6px; }
   .pl-sec { margin-top: 12px; }
 }
+/* pixel characters in the shop: crisp pixels, no round crop */
+.sx-portrait.pix { border-radius: 0; image-rendering: pixelated; object-fit: contain; }

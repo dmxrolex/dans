@@ -35,7 +35,7 @@ export default async function (input, ctx) {
   const existing = await db.get(sql`SELECT look, move FROM players WHERE tg_id = ${user.id}`);
   const owned = await ownedSet(user.id);
   let look = (existing && existing.look) || cleanLook(input.look) || randomLook();
-  if (missingItems(look, owned).length) look = randomLook();
+  if (!cleanLook(look) || missingItems(look, owned).length) look = randomLook();
   const move = existing ? existing.move : 0;
   // Spawn near the entrance (front of the club, behind the dance floor) in the
   // emptiest spot; players walk to the show and join it themselves.

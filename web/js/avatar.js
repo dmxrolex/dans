@@ -12,6 +12,8 @@ import { PIXEL_CHARS } from './pixelchars.js';
 
 export const FIRST_PIXEL_SPECIES = 16;
 export const FIRST_3D_SPECIES = 8;
+// Gloop, the plain slime: everyone's free character; the others are sold (tgcloud/lib/config.js)
+export const DEFAULT_PIXEL = 11;
 // 3D characters still offered: species -> shop item (tgcloud/lib/config.js SHOP_ITEMS)
 export const PREMIUM_3D = { 13: 'char_rubi' };
 
@@ -20,9 +22,7 @@ export function avatarOf(look) {
   if (PREMIUM_3D[L[0]]) return { kind: '3d', index: L[0] - FIRST_3D_SPECIES, item: PREMIUM_3D[L[0]] };
   let ci = L[0] - FIRST_PIXEL_SPECIES;
   if (!(ci >= 0 && ci < PIXEL_CHARS.length)) {
-    let h = 7;
-    for (const n of L) h = (h * 31 + n) % 9973;
-    ci = h % 16; // the first 16 (keeps old looks on the same character)
+    ci = DEFAULT_PIXEL; // unknown / old species: the free default (the server resets them too)
   }
   return { kind: 'pix', ci, vi: L[1] % PIXEL_CHARS[ci].variants.length };
 }

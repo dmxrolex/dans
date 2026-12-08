@@ -16,7 +16,9 @@ export async function wallet(tgId) {
 
 export function catalog() {
   return {
-    items: SHOP_ITEMS.filter((it) => !it.retired).map((it) => ({
+    items: SHOP_ITEMS.filter((it) => !it.retired)
+      .sort((a, b) => (a.cat === 'character' ? 0 : 1) - (b.cat === 'character' ? 0 : 1) || (b.premium ? 1 : 0) - (a.premium ? 1 : 0) || a.stars - b.stars)
+      .map((it) => ({
       id: it.id, cat: it.cat, part: it.part, value: it.value, emote: it.emote, name: it.name,
       price: it.stars, charge: itemStars(it), premium: it.premium || '',
     })),

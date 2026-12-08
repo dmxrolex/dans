@@ -5,7 +5,7 @@
 
 import { parseLook, randomLook, lookToString, MOVES } from './sprites.js';
 import { CHARACTERS } from './characters.js';
-import { avatarOf, pixelLook, FIRST_3D_SPECIES, PREMIUM_3D } from './avatar.js';
+import { avatarOf, pixelLook, FIRST_3D_SPECIES, FIRST_PIXEL_SPECIES, PREMIUM_3D, DEFAULT_PIXEL } from './avatar.js';
 import { PIXEL_CHARS, drawPixel, frameOf, PIX_TOP } from './pixelchars.js';
 import { makeCharPreview } from './charpreview.js';
 import { giftRenderer, tickGifts, rarityOf, toWorn, giftTitle } from './giftanim.js';
@@ -130,11 +130,11 @@ export class InventoryUI {
   }
 
   randomize() {
-    for (let i = 0; i < 60; i++) {
-      const ci = Math.floor(Math.random() * PIXEL_CHARS.length);
-      this.look = pixelLook(randomLook(), ci, Math.floor(Math.random() * PIXEL_CHARS[ci].variants.length));
-      if (!this.lockedParts(this.look).length) break;
-    }
+    // a random character you can wear (Gloop or one you own), random colourway
+    const free = PIXEL_CHARS.map((c, ci) => ci).filter((ci) => { const it = this.itemFor(0, FIRST_PIXEL_SPECIES + ci); return !it || this.owns(it.id); });
+    const ci = free.length ? free[Math.floor(Math.random() * free.length)] : DEFAULT_PIXEL;
+    this.look = pixelLook(randomLook(), ci, Math.floor(Math.random() * PIXEL_CHARS[ci].variants.length));
+    for (let p = 2; p < this.look.length; p++) if (this.lockedParts(this.look).some((it) => it.part === p)) this.look[p] = 0;
     this.gift = null;
     jelly(this.pv ? $('invChar3d') : $('invChar'));
     this.render();
@@ -238,7 +238,7 @@ export class InventoryUI {
     t.append(cv);
   }
 
-  // Premium 3D Rubi first (Stars), then the 16 free pixel characters, plus the
+  // Premium 3D Rubi first (Stars), then the pixel characters (Gloop free, the rest Stars), plus the
   // colourways of the one you wear.
   renderChars(box) {
     const av = this.avatar();
@@ -278,22 +278,34 @@ export class InventoryUI {
       });
       box.append(t);
     }
-    PIXEL_CHARS.forEach((ch, ci) => {
+    // Pixel characters: the free default and the ones you own first, then the rest by price.
+    const priceOf = (ci) => this.itemFor(0, FIRST_PIXEL_SPECIES + ci);
+    const order = PIXEL_CHARS.map((ch, ci) => ci).sort((a, b) => {
+      const ia = priceOf(a), ib = priceOf(b);
+      const ka = !ia || this.owns(ia.id) ? 0 : ia.price, kb = !ib || this.owns(ib.id) ? 0 : ib.price;
+      return ka - kb || a - b;
+    });
+    for (const ci of order) {
+      const ch = PIXEL_CHARS[ci];
+      const it = priceOf(ci);
+      const locked = it && !this.owns(it.id);
       const on = !this.gift && av.kind === 'pix' && av.ci === ci;
       const vi = on ? av.vi : 0;
-      const t = this.tile(n++, 'pix' + (on ? ' on' : ''));
+      const t = this.tile(n++, 'pix' + (on ? ' on' : '') + (locked ? ' locked' : ''));
       this.pixTile(t, ci, vi);
       t.insertAdjacentHTML('beforeend', `<span class="cname">${esc(ch.name)}</span>`);
+      if (locked) t.insertAdjacentHTML('beforeend', `<span class="lockic">${glyph('lock')}</span><span class="price"><img src="assets/star.svg" alt="">${it.price}</span>`);
       if (on) t.insertAdjacentHTML('beforeend', `<span class="tick">${glyph('check')}</span>`);
       t.setAttribute('aria-label', ch.name);
       t.addEventListener('click', () => {
         this.look = pixelLook(this.look, ci, on ? av.vi : 0);
         this.gift = null;
+        if (locked) this.ui.toast(`${ch.name} · ⭐ ${it.price} Stars`, 1400);
         jelly($('invChar'));
         this.render();
       });
       box.append(t);
-    });
+    }
   }
 
   renderGifts(box, gifts) {

@@ -3,7 +3,7 @@
 // control / direction-override characters, looks are checked against LOOK_SIZES.
 
 import {
-  ROOM_DEFAULT, LOOK_SIZES, MOVES, CHAT_MAX_LEN, SHOP_ITEMS, FIRST_PIXEL_SPECIES, PIXEL_CHARACTERS,
+  ROOM_DEFAULT, LOOK_SIZES, MOVES, CHAT_MAX_LEN, SHOP_ITEMS, DEFAULT_SPECIES, validSpecies,
 } from './config.js';
 
 // Control chars, zero-width chars and bidi overrides (used for spoofing names/messages).
@@ -23,6 +23,7 @@ export function cleanLook(look) {
     const n = Number(parts[i]);
     if (!/^\d+$/.test(parts[i]) || n >= LOOK_SIZES[i]) return null;
   }
+  if (!validSpecies(Number(parts[0]))) return null; // old species would show a pixel character for free
   return parts.map(Number).join('.');
 }
 
@@ -39,9 +40,9 @@ export function missingItems(look, ownedSet) {
 }
 
 export function randomLook() {
-  // Free options only: one of the pixel characters, extras that aren't sold.
+  // Free options only: the default character (any colourway), extras that aren't sold.
   for (;;) {
-    const look = LOOK_SIZES.map((n, i) => (i === 0 ? FIRST_PIXEL_SPECIES + Math.floor(Math.random() * PIXEL_CHARACTERS) : Math.floor(Math.random() * n))).join('.');
+    const look = LOOK_SIZES.map((n, i) => (i === 0 ? DEFAULT_SPECIES : Math.floor(Math.random() * n))).join('.');
     if (missingItems(look, new Set()).length === 0) return look;
   }
 }

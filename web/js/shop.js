@@ -9,6 +9,19 @@ import { parseLook } from './sprites.js';
 import { CHARACTERS } from './characters.js';
 import { glyph } from './glyphs.js';
 import { play } from './sfx.js';
+import { drawPixel, PIX_TOP } from './pixelchars.js';
+
+// A pixel character as an image (drawn once per character, crisp pixels).
+const pixCache = new Map();
+function pixPortrait(ci) {
+  if (!pixCache.has(ci)) {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 192;
+    const c = cv.getContext('2d'); c.imageSmoothingEnabled = false;
+    drawPixel(c, ci, 0, 'idle', 0, 96, 188, 180 / (PIX_TOP + 4));
+    pixCache.set(ci, cv.toDataURL());
+  }
+  return pixCache.get(ci);
+}
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -190,7 +203,7 @@ export class ShopUI {
     if (it.cat === 'character' && it.part === 0) {
       const av = avatarOf([it.value, 0, 0, 0, 0, 0, 0, 0]);
       if (av.kind === '3d') return `<img class="sx-portrait" src="assets/characters/${CHARACTERS[av.index].id}.webp" alt="">`;
-      return `<span class="sx-glyph">${glyph('person')}</span>`;
+      return `<img class="sx-portrait pix" src="${pixPortrait(av.ci)}" alt="">`;
     }
     if (it.cat === 'emote') {
       const art = ART[it.id] ? `<img class="sx-orb-art" src="assets/shop/${ART[it.id]}.webp" alt="">` : '';
