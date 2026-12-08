@@ -8,7 +8,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 
 let gradient = null;
-function toon(color) {
+function toon(color, glow = 0.4) {
   if (!gradient) {
     const d = new Uint8Array([150, 150, 150, 255, 205, 205, 205, 255, 255, 255, 255, 255]);
     gradient = new THREE.DataTexture(d, 3, 1, THREE.RGBAFormat);
@@ -16,7 +16,7 @@ function toon(color) {
     gradient.needsUpdate = true;
   }
   const c = new THREE.Color(color);
-  return new THREE.MeshToonMaterial({ color: c, gradientMap: gradient, emissive: c.clone().multiplyScalar(0.4) });
+  return new THREE.MeshToonMaterial({ color: c, gradientMap: gradient, emissive: c.clone().multiplyScalar(glow) });
 }
 
 // A soft, slightly curved triangular ear (flat on the back, pointing up +y).
@@ -30,9 +30,9 @@ function earGeometry(w, h, d) {
 const PI4 = Math.PI / 4;
 
 export function addCatParts(bones, opt = {}) {
-  const hairM = toon(opt.hair || '#ff8fd0');
-  const innerM = toon(opt.inner || '#ffd6ec');
-  const tipM = toon(opt.tip || '#ffffff');
+  const hairM = toon(opt.hair || '#ff8fd0', 0.16);
+  const innerM = toon(opt.inner || '#ffd6ec', 0.25);
+  const tipM = toon(opt.tip || '#ffffff', 0.2);
   const head = bones.head, hips = bones.hips;
   const S = opt.scale || 1;
 
@@ -72,6 +72,68 @@ export function addCatParts(bones, opt = {}) {
     parent = g;
   }
 
+  // ---- long hair: flat strands from the back of the head down past the hips.
+  // Their root is turned against the head every frame so they always hang
+  // down (gravity), then a wave runs down them on the beat.
+  const hairStrands = [];
+  let hairRoot = null;
+  if (opt.longHair) {
+    const H = opt.longHair, NS = H.strands || 17, NSEG = 8, len = (H.length || 0.62) * S, sl = len / NSEG;
+    // a little darker at the roots, lighter at the tips (shaded, not paper-flat)
+    const root = new THREE.Color(H.root || '#cdb595'), tip = new THREE.Color(H.color || opt.hair || '#fff4e0');
+    const segMats = [];
+    for (let k = 0; k < NSEG; k++) segMats.push(toon('#' + root.clone().lerp(tip, Math.min(1, k / (NSEG - 2))).getHexString(), 0.18));
+    hairRoot = new THREE.Group();
+    head.add(hairRoot);
+    const geos = [];
+    for (let k = 0; k < NSEG; k++) {
+      const w = (0.068 - 0.036 * (k / NSEG)) * S;
+      geos.push(new THREE.CapsuleGeometry(0.5 * w, sl * 0.9, 2, 6).scale(1, 1, 0.32).translate(0, -sl / 2, 0));
+    }
+    for (let i = 0; i < NS; i++) {
+      const a = -1.3 + 2.6 * (i / (NS - 1)); // around the back of the head
+      const layer = i % 2; // two layers, so there are no gaps
+      const g = new THREE.Group();
+      const r = (0.072 + 0.014 * layer) * S;
+      g.position.set(-Math.sin(a) * r, (H.y ?? 0.06) * S, -Math.cos(a) * r);
+      g.rotation.y = a;
+      hairRoot.add(g);
+      const segsH = [];
+      let par = g;
+      for (let k = 0; k < NSEG; k++) {
+        const sg = new THREE.Group();
+        if (k) sg.position.y = -sl;
+        sg.add(new THREE.Mesh(geos[k], segMats[k]));
+        par.add(sg); par = sg;
+        segsH.push(sg);
+      }
+      const edge = Math.abs(a) / 1.3;
+      hairStrands.push({ segs: segsH, phase: i * 0.7, edge, lenMul: 1 - 0.18 * edge });
+      g.scale.y = 1 - 0.18 * edge; // side strands a little shorter
+    }
+  }
+  const qa = new THREE.Quaternion(), qb = new THREE.Quaternion();
+
+  // ---- ribbons: a bow at the base of each ear
+  if (opt.ribbon) {
+    const rib = toon(opt.ribbon, 0.3);
+    const R = 1.7 * S; // big enough to read from the crowd
+    const loop = new THREE.ConeGeometry(0.03 * R, 0.055 * R, 4).rotateZ(Math.PI / 2).translate(-0.028 * R, 0, 0).scale(1, 1, 0.45);
+    const tailG = new THREE.ConeGeometry(0.014 * R, 0.06 * R, 4).translate(0, -0.03 * R, 0).scale(1, 1, 0.4);
+    const knot = new THREE.SphereGeometry(0.014 * R, 8, 6);
+    for (const side of [1, -1]) {
+      const bow = new THREE.Group();
+      bow.position.set(side * 0.09 * S, 0.125 * S, -0.005 * S);
+      bow.rotation.set(0, side * 0.5, side * 0.35);
+      const l1 = new THREE.Mesh(loop, rib), l2 = new THREE.Mesh(loop, rib);
+      l2.rotation.z = Math.PI;
+      const t1 = new THREE.Mesh(tailG, rib); t1.rotation.z = 0.35;
+      const t2 = new THREE.Mesh(tailG, rib); t2.rotation.z = -0.35;
+      bow.add(l1, l2, t1, t2, new THREE.Mesh(knot, rib));
+      head.add(bow);
+    }
+  }
+
   let twitchAt = 1 + Math.random() * 3, twitchT = -1, twitchSide = 1;
   return {
     update(t, beatF = 0, energy = 0.5) {
@@ -82,6 +144,19 @@ export function addCatParts(bones, opt = {}) {
         const wave = Math.sin(Math.PI * beatF - k * 0.55) * amp * (0.4 + f);
         const lazy = Math.sin(t * 0.9 - k * 0.4) * 0.08;
         segs[k].rotation.set(k === 0 ? -2.0 : f < 0.35 ? -0.12 : 0.26, 0, wave + lazy); // out and down, then curling up (S-curve)
+      }
+      // long hair hangs from the head but keeps the hips' orientation (gravity)
+      if (hairRoot) {
+        head.getWorldQuaternion(qa).invert();
+        hips.getWorldQuaternion(qb);
+        hairRoot.quaternion.copy(qa.multiply(qb));
+        for (const h of hairStrands) {
+          for (let k = 0; k < h.segs.length; k++) {
+            const f = k / (h.segs.length - 1);
+            const sw = Math.sin(Math.PI * beatF - k * 0.5 + h.phase * 0.2) * (0.05 + 0.08 * energy) * (0.3 + f);
+            h.segs[k].rotation.set(k === 0 ? 0.32 + 0.15 * h.edge : k < 3 ? -0.06 : k > 5 ? -0.14 : -0.02, 0, sw + 0.03 * Math.sin(t * 1.1 + h.phase - k * 0.4));
+          }
+        }
       }
       // ears: a quick twitch every few seconds, a little bob on the beat
       if (t > twitchAt) { twitchT = 0; twitchSide = Math.random() < 0.5 ? 1 : -1; twitchAt = t + 1.5 + Math.random() * 3.5; }
