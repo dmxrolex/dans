@@ -2,7 +2,10 @@
 // of sections (Daily Pick, Gold, Characters, Accessories, Emotes) with
 // painted card art, a purchase confirm pop-up and Mira, our 3D mascot.
 
-import { drawPreview, parseLook, lookToString } from './sprites.js';
+import { parseLook } from './sprites.js';
+import { avatarOf } from './avatar.js';
+import { drawPixel, PIX_TOP } from './pixelchars.js';
+import { portrait } from './inventory.js';
 import { icon } from './icons.js';
 import { play } from './sfx.js';
 
@@ -214,7 +217,13 @@ export class ShopUI {
     if (fig) c.querySelector('.bc-art').append(fig);
     const btn = document.createElement('button');
     btn.type = 'button';
-    if (!owned) {
+    if (!owned && it.stars) {
+      btn.className = 'bc-price stars';
+      btn.dataset.sfx = 'coin';
+      btn.innerHTML = `<span class="star">★</span>${fmt(it.stars)}`;
+      btn.addEventListener('click', () => this.confirm({ item: it }));
+      if (it.premium) c.insertAdjacentHTML('beforeend', `<div class="bc-tag">${esc(it.premium)} PREMIUM</div>`);
+    } else if (!owned) {
       btn.className = 'bc-price gold';
       btn.dataset.sfx = 'coin';
       btn.innerHTML = `<img src="assets/gold.svg" alt="">${fmt(it.gold)}`;
@@ -232,9 +241,18 @@ export class ShopUI {
     return c;
   }
 
-  // What stands on the card art: the pixel avatar wearing the item, or the
-  // hearts for Love Burst. The other painted cards need nothing on top.
+  // What stands on the card art: the character (3D portrait / pixel figure), or
+  // the hearts for Love Burst. The other painted cards need nothing on top.
   itemFig(it, size) {
+    if (it.cat === 'character' && it.part === 0) {
+      const av = avatarOf([it.value, 0, 0, 0, 0, 0, 0, 0]);
+      if (av.kind === '3d') {
+        const img = portrait(av.index).cloneNode();
+        img.className = 'bc-portrait';
+        img.style.width = img.style.height = size + 'px';
+        return img;
+      }
+    }
     if (it.cat === 'emote') {
       if (it.emote !== 'hearts') return null;
       const d = document.createElement('div');
@@ -246,10 +264,9 @@ export class ShopUI {
     const cv = document.createElement('canvas');
     cv.width = cv.height = size * dpr;
     cv.style.width = cv.style.height = size + 'px';
-    const look = [...parseLook(this.h.getLook())];
-    look[it.part] = it.value;
-    if (it.part === 7 && look[0] >= 4) look[0] = 0;
-    drawPreview(cv.getContext('2d'), lookToString(look), 'dance', 0, cv.width / 2, cv.height - 2 * dpr, cv.height * 0.96);
+    const av = avatarOf(parseLook(this.h.getLook()));
+    if (av.kind !== 'pix') return null;
+    drawPixel(cv.getContext('2d'), av.ci, av.vi, 'm0', 0, cv.width / 2, cv.height - 2 * dpr, cv.height * 0.94 / (PIX_TOP + 4));
     return cv;
   }
 
@@ -263,16 +280,19 @@ export class ShopUI {
   confirm({ item, pack }) {
     const box = $('shopConfirm');
     const s = this.shop();
-    const short = item && (s.gold || 0) < item.gold;
+    const starsItem = !!(item && item.stars);
+    const short = item && !starsItem && (s.gold || 0) < item.gold;
+    // the test bot charges 1 Star; say so instead of pretending
+    const testNote = starsItem && s.test && item.charge !== item.stars ? ` · test bot charges ⭐${fmt(item.charge)}` : '';
     box.innerHTML = `
       <div class="cf-card">
         <div class="cf-art"><img class="bc-img" src="${artUrl(item ? item.id : pack.id, item && item.cat)}" alt=""><div class="bc-shade"></div></div>
         <div class="cf-body">
           <div class="cf-title">${esc(item ? item.name : pack.name)}</div>
-          <div class="cf-sub">${item ? (short ? `You need <b>${fmt(item.gold - (s.gold || 0))}</b> more gold` : 'Yours forever') : `<b>${fmt(pack.gold)}</b> gold for your treasury`}</div>
+          <div class="cf-sub">${item ? (short ? `You need <b>${fmt(item.gold - (s.gold || 0))}</b> more gold` : starsItem ? `Premium ${esc(item.premium || '')} character, yours forever${testNote}` : 'Yours forever') : `<b>${fmt(pack.gold)}</b> gold for your treasury`}</div>
           <div class="cf-btns">
             <button class="bc-price no" data-sfx="close" aria-label="Cancel">${icon('close')}</button>
-            <button class="bc-price ${pack ? 'stars' : 'gold'} go" data-sfx="${short ? 'tab' : 'coin'}">${pack ? `<span class="star">★</span>${fmt(pack.stars)}` : short ? 'Get gold' : `<img src="assets/gold.svg" alt="">${fmt(item.gold)}`}</button>
+            <button class="bc-price ${pack || starsItem ? 'stars' : 'gold'} go" data-sfx="${short ? 'tab' : 'coin'}">${pack || starsItem ? `<span class="star">★</span>${fmt((pack || item).stars)}` : short ? 'Get gold' : `<img src="assets/gold.svg" alt="">${fmt(item.gold)}`}</button>
           </div>
         </div>
       </div>`;
@@ -284,6 +304,7 @@ export class ShopUI {
     box.querySelector('.go').addEventListener('click', async () => {
       box.classList.add('hidden');
       if (pack) return this.h.onBuyGold(pack);
+      if (starsItem) return this.h.onBuyItem(item);
       if (short) { play('error'); this.ui.toast('Not enough gold, grab some here 🪙'); return this.scrollTo('gold'); }
       const ok = await this.h.onSpend(item);
       if (ok) { play('buy'); this.render(); }

@@ -3,7 +3,7 @@
 // control / direction-override characters, looks are checked against LOOK_SIZES.
 
 import {
-  ROOM_DEFAULT, LOOK_SIZES, MOVES, CHAT_MAX_LEN, SHOP_ITEMS, FIRST_3D_SPECIES, CHARACTERS_3D,
+  ROOM_DEFAULT, LOOK_SIZES, MOVES, CHAT_MAX_LEN, SHOP_ITEMS, FIRST_PIXEL_SPECIES, PIXEL_CHARACTERS,
 } from './config.js';
 
 // Control chars, zero-width chars and bidi overrides (used for spoofing names/messages).
@@ -39,9 +39,9 @@ export function missingItems(look, ownedSet) {
 }
 
 export function randomLook() {
-  // Free options only: one of the 3D characters, extras that aren't sold.
+  // Free options only: one of the pixel characters, extras that aren't sold.
   for (;;) {
-    const look = LOOK_SIZES.map((n, i) => (i === 0 ? FIRST_3D_SPECIES + Math.floor(Math.random() * CHARACTERS_3D) : Math.floor(Math.random() * n))).join('.');
+    const look = LOOK_SIZES.map((n, i) => (i === 0 ? FIRST_PIXEL_SPECIES + Math.floor(Math.random() * PIXEL_CHARACTERS) : Math.floor(Math.random() * n))).join('.');
     if (missingItems(look, new Set()).length === 0) return look;
   }
 }

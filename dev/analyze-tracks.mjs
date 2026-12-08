@@ -60,8 +60,9 @@ function onsetFlux(low, full) {
   return out;
 }
 
-function estimateTempo(flux) {
+function estimateTempo(flux, hint) {
   // Autocorrelation over 85..175 BPM, then fine search for the best comb fit.
+  // hint = the composer's BPM (tracks.json "bpmHint"): search only near it.
   let best = { bpm: 120, score: -1 };
   for (let bpm = 85; bpm <= 175; bpm += 0.5) {
     const lag = 60 / bpm / HOP_S;
@@ -74,7 +75,7 @@ function estimateTempo(flux) {
     const pref = bpm >= 115 && bpm <= 145 ? 1.08 : 1;
     if (s * pref > best.score) best = { bpm, score: s * pref };
   }
-  let bpm = best.bpm;
+  let bpm = hint || best.bpm;
   const fine = (center, span, step) => {
     let b = { bpm: center, score: -1 };
     for (let t = center - span; t <= center + span; t += step) {
@@ -87,16 +88,18 @@ function estimateTempo(flux) {
     }
     return b;
   };
-  const f1 = fine(bpm, 1.5, 0.05);
-  return { bpm: Math.round(f1.bpm * 100) / 100, phase: f1.phase };
+  const f1 = fine(bpm, hint ? Math.max(1.5, hint * 0.03) : 1.5, 0.05);
+  // very fast songs (metal at 170+) dance in half time: every other beat
+  const out = f1.bpm > 155 ? f1.bpm / 2 : f1.bpm;
+  return { bpm: Math.round(out * 100) / 100, phase: f1.phase };
 }
 
-function analyze(file) {
+function analyze(file, hint) {
   const x = decode(file);
   const duration = x.length / SR;
   const { low, full } = envelopes(x);
   const flux = onsetFlux(low, full);
-  const { bpm, phase } = estimateTempo(flux);
+  const { bpm, phase } = estimateTempo(flux, hint);
   const beat = 60 / bpm;
   const beatHops = beat / HOP_S;
   // Bar phase: of the 4 beats, the one where the low band hits hardest starts the bar.
@@ -168,9 +171,9 @@ const files = fs.readdirSync(DIR).filter((f) => f.endsWith('.mp3')).sort();
 const out = [];
 for (const file of files) {
   const old = prev.find((t) => t.file === file) || {};
-  const a = analyze(path.join(DIR, file));
+  const a = analyze(path.join(DIR, file), old.bpmHint);
   const title = old.title || file.replace(/\.mp3$/, '').replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
-  out.push({ title, artist: old.artist || '', credit: old.credit || '', file, ...a });
+  out.push({ title, artist: old.artist || '', credit: old.credit || '', file, ...(old.bpmHint ? { bpmHint: old.bpmHint } : {}), ...a });
   const drops = a.sections.filter((s) => s[0] === 'drop').map((s) => `${s[1]}-${s[2]}`).join(', ');
   console.log(`${file}: ${a.bpm} BPM, offset ${a.offset}s, ${a.duration}s, ${a.energy.length} bars, drops at bars ${drops || 'none'}`);
 }

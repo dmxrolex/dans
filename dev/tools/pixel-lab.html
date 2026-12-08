@@ -1,0 +1,22 @@
+<!doctype html>
+<!-- DEV ONLY: look at the pixel characters (web/js/pixelchars.js).
+     /dev/tools/pixel-lab.html?chars=0,1,2&v=0&anims=m0:0,m1:6,idle:0,runSide:2&scale=3
+     Rows = characters, columns = frames (anim:frame). -->
+<html><head><base href="../../web/"><meta charset="utf-8"></head>
+<body style="margin:0;background:#2a2238"><canvas id="c"></canvas>
+<script type="module">
+import { PIXEL_CHARS, drawPixel, PFW, PFH } from './js/pixelchars.js';
+const q = new URLSearchParams(location.search);
+const chars = (q.get('chars') || PIXEL_CHARS.map((_, i) => i).join(',')).split(',').map(Number);
+const anims = (q.get('anims') || 'idle:0,m0:0,m1:6,m13:9,runSide:2,idleUp:0').split(',').map((s) => s.split(':'));
+const sc = +(q.get('scale') || 2), v = q.get('v'), W = 70 * sc, H = 100 * sc;
+const c = document.getElementById('c');
+c.width = W * anims.length; c.height = H * chars.length;
+const g = c.getContext('2d');
+chars.forEach((ci, r) => anims.forEach(([a, i], col) => {
+  g.fillStyle = (r + col) % 2 ? '#2f2640' : '#3a2f50';
+  g.fillRect(col * W, r * H, W, H);
+  drawPixel(g, ci, v === null ? col % PIXEL_CHARS[ci].variants.length : +v, a, +i, col * W + W / 2, r * H + H - 6 * sc, sc);
+}));
+document.title = 'done';
+</script></body></html>

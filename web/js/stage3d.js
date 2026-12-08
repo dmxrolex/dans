@@ -11,8 +11,11 @@
 
 import * as THREE from '../vendor/three.module.min.js';
 import { getSheet, poseFrame, frameRect, DJ_LOOK, VIEW_ANIMS, parseLook } from './sprites.js';
-import { characterIndex, makeCharacter, isCharacterLoaded, preloadCharacters } from './characters.js';
+import { makeCharacter, isCharacterLoaded, preloadCharacters } from './characters.js';
+import { avatarOf } from './avatar.js';
+import { makePixelDancer, frameOf, pixelTick, PFW, PFH, PIX_TOP, PIXEL_FOOT } from './pixelchars.js';
 import { DJ_NAME } from './music.js';
+import { makePost } from './bloom.js';
 import { Venue } from './venue.js';
 import { DiscoBall } from './discoball.js';
 import { giftRenderer, tickGifts, rarityOf } from './giftanim.js';
@@ -24,6 +27,7 @@ const FONT = '"Pixelify Sans", Rubik, system-ui, sans-serif';
 // Dance-floor area in world units (fx/fy 0..1 map onto this).
 export const FLOOR = { x0: -7.4, x1: 7.4, z0: 0.5, z1: 9.4 };
 const CHAR_H = 2.0;            // crowd sprite height (world units)
+const PIX = 2.05 / 80;         // pixel characters: world units per art pixel (~2 units tall)
 const CHAR3D_SCALE = 1.6;      // 3D characters: metres in the model -> world units (big, Brawl Stars-like)
 const DJ_CHARACTER = 1;        // the DJ is a 3D character too (index in CHARACTERS)
 // Walking around: a Brawl Stars-style camera, high and a little behind me,
@@ -92,6 +96,9 @@ export class Stage3D {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    // bloom + light streaks + haze (bloom.js); ?nopost turns it off
+    this.post = makePost(this.renderer);
+    if (/[?&]nopost\b/.test(location.search)) this.post.enabled = false;
 
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(50, 1, 0.1, 140);
@@ -193,8 +200,8 @@ export class Stage3D {
     S.add(this.djLabel);
 
     // Voxel equalizer wall
-    const cube = new THREE.BoxGeometry(0.88, 0.88, 0.88);
-    this.eq = new THREE.InstancedMesh(cube, new THREE.MeshLambertMaterial({ color: '#ffffff' }), EQ_COLS * EQ_ROWS);
+    const cube = new THREE.BoxGeometry(0.8, 0.8, 0.8); // dark gaps between the blocks, like a LED wall
+    this.eq = new THREE.InstancedMesh(cube, new THREE.MeshBasicMaterial({ color: '#ffffff', fog: false }), EQ_COLS * EQ_ROWS);
     this.eq.position.set(0, 1.2, -10.5);
     for (let i = 0; i < EQ_COLS * EQ_ROWS; i++) this.eq.setColorAt(i, new THREE.Color('#ffffff'));
     S.add(this.eq);
@@ -331,9 +338,12 @@ export class Stage3D {
     const top = this.topView;
     const hide = top ? this.hiddenFromAbove() : [];
     for (const o of hide) { o.userData.wasVisible = o.visible; o.visible = false; }
-    r.clippingPlanes = top ? this.cutPlanes : [];
-    r.render(this.scene, this.camera);
-    r.clippingPlanes = [];
+    if (this.post.enabled) this.post.render(r, this.scene, this.camera, top ? this.cutPlanes : []);
+    else {
+      r.clippingPlanes = top ? this.cutPlanes : [];
+      r.render(this.scene, this.camera);
+      r.clippingPlanes = [];
+    }
     for (const o of hide) o.visible = o.userData.wasVisible;
   }
 
@@ -449,7 +459,8 @@ export class Stage3D {
       v.giftKey = giftKey;
       v.look = a.look;
       if (v.char) { v.group.remove(v.char.root); v.char = null; }
-      v.charIndex = a.gift ? -1 : characterIndex(parseLook(a.look));
+      const av = a.gift ? null : avatarOf(a.look);
+      v.charIndex = av && av.kind === '3d' ? av.index : -1;
       if (a.gift) {
         // Wearing a Telegram gift: the animated gift is the character.
         const r = giftRenderer(a.gift);
@@ -466,12 +477,15 @@ export class Stage3D {
       }
       v.isGift = false;
       v.gr = null;
-      const sheet = getSheet(a.look);
-      let base = this.baseTextures.get(a.look);
-      if (!base) { base = this.makeSheetTexture(sheet); this.baseTextures.set(a.look, base); }
-      const tex = base.clone();
-      tex.needsUpdate = true;
-      v.sheet = sheet;
+      // Pixel character (also the stand-in while a 3D character loads): its own small
+      // canvas, redrawn only when its frame changes.
+      v.av = av.kind === 'pix' ? av : avatarOf(parseLook(a.look).map((n, i) => (i === 0 ? 99 : n)));
+      v.pix = makePixelDancer();
+      const tex = new THREE.CanvasTexture(v.pix.canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.magFilter = THREE.NearestFilter;
+      tex.minFilter = THREE.LinearFilter;
+      tex.generateMipmaps = false;
       v.sprite = card(tex);
       v.group.add(v.sprite);
       v.look = a.look;
@@ -538,6 +552,8 @@ export class Stage3D {
     const w = this.canvas.clientWidth || window.innerWidth;
     const h = this.canvas.clientHeight || window.innerHeight;
     this.renderer.setSize(w, h, false);
+    const db = this.renderer.getDrawingBufferSize(new THREE.Vector2());
+    this.post.setSize(db.x, db.y);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.aspect = w / h;
@@ -596,9 +612,14 @@ export class Stage3D {
     this.hemi.intensity = 2.4 * (1 - 0.72 * dark);
     this.dirLight.intensity = 2.2 * (1 - 0.8 * dark);
     this.paintBackdrop(hue, e * (1 - dark), kick, brk || dark > 0.5);
+    // camera look: lights blow out harder on kicks and drops; calmer when walking around
+    const P = this.post, calm = this.topView ? 0.55 : 1;
+    P.bloom = (0.85 + 0.55 * e + 0.6 * kick * e * (tl.isDrop ? 1.4 : 0.8)) * calm * (1 - 0.5 * dark);
+    P.streak = (0.55 + 0.9 * e * (0.5 + 0.5 * kick)) * calm * (1 - 0.6 * dark);
+    P.haze = (brk ? 0.05 : 0.07 + 0.07 * e + 0.05 * kick * e) * calm * (1 - 0.8 * dark);
     this.neonMat.color.copy(hsl(hue + 60, 1, 0.6 + 0.2 * kick));
     this.glow.material.color.copy(hsl(hue + 30, 0.8, 0.8));
-    this.glow.material.opacity = 0.12 + 0.2 * e + 0.2 * kick * e;
+    this.glow.material.opacity = (0.12 + 0.2 * e + 0.2 * kick * e) * (this.post.enabled ? 0.45 : 1);
     this.ringMat.color.copy(hsl(hue + 90, 0.6, 0.85 + 0.15 * kick));
     this.rings.forEach((r, i) => { const s = 1 + 0.1 * kick * e; r.scale.set(s, s, s); r.rotation.y = Math.sin(t * 0.7 + i) * 0.4; });
     this.ringGlow.material.opacity = 0.25 + 0.4 * kick * e;
@@ -640,6 +661,7 @@ export class Stage3D {
 
     // crowd
     tickGifts(S.now);
+    pixelTick(10);
     const seen = new Set();
     // During a close-up, hide anyone standing between the camera and the speaker.
     let blockX = null, blockZ = null;
@@ -699,21 +721,26 @@ export class Stage3D {
           } else if (v.dir === undefined) {
             v.dir = 'down'; v.left = a.facing < 0;
           }
-          const views = VIEW_ANIMS[v.dir];
-          if (views && views[pf.anim]) pf = { ...pf, anim: views[pf.anim] };
-          flip = v.left;
+            flip = v.left;
         } else {
           v.dir = undefined;
           flip = a.walking && (a.dirX || a.dirZ) ? a.dirX * this.camRight.x + a.dirZ * this.camRight.z < 0 : a.facing < 0;
         }
-        this.setFrame(v.sprite, v.sheet, pf, flip, CHAR_H * scale);
-        v.sprite.scale.y *= st;
+        const fr = frameOf({
+          move: a.move, beatF: tl.beatF, walking: a.walking, walkPhase: a.walkPhase, show: a.show !== false,
+          view: a.show === false ? v.dir : '', t: t + (a.id % 5) * 0.31,
+        });
+        const tex = v.sprite.material.map;
+        if (v.pix.show(v.av.ci, v.av.vi, fr)) tex.needsUpdate = true;
+        tex.repeat.x = flip ? -1 : 1; tex.offset.x = flip ? 1 : 0;
+        v.sprite.scale.set(PFW * PIX * scale, PFH * PIX * scale * st, 1);
+        pf = { dy: -(PFH - PIXEL_FOOT) * PIX * scale };
       }
       v.group.position.set(wx, 0, wz);
       faceCam(v.sprite, wx, wz);
       v.group.visible = blockZ === null || S.spotlight.avatar.id === a.id || !(wz > blockZ + 0.15 && Math.abs(wx - blockX) < 1.7);
-      v.sprite.position.y = pf.dy * CHAR_H * st;
-      const top = v.char ? (v.char.height * v.char.root.scale.y + 0.12) : (CHAR_H * scale + pf.dy * CHAR_H) * st;
+      v.sprite.position.y = v.pix && !v.char ? pf.dy * st : pf.dy * CHAR_H * st;
+      const top = v.char ? (v.char.height * v.char.root.scale.y + 0.12) : v.pix ? (PIX_TOP + 4) * PIX * scale * st : (CHAR_H * scale + pf.dy * CHAR_H) * st;
       v.label.position.y = top + 0.04;
       // During a comment zoom only the speaker keeps their name, so nothing covers them.
       const focus = S.spotlight && S.spotlight.avatar && S.autoCamera;
@@ -880,10 +907,11 @@ export class Stage3D {
     const x = this.bgCanvas.getContext('2d');
     const g = x.createLinearGradient(0, 0, 0, 256);
     const L = brk ? 0.5 : 1;
-    g.addColorStop(0, `hsl(${hue}, 40%, ${10 * L}%)`);
-    g.addColorStop(0.45, `hsl(${hue + 20}, 55%, ${(38 + 14 * e) * L}%)`);
-    g.addColorStop(0.62, `hsl(${hue + 40}, 70%, ${(60 + 12 * kick * e) * L}%)`);
-    g.addColorStop(1, `hsl(${hue + 40}, 60%, ${55 * L}%)`);
+    // dark navy top (the EQ blocks read against it), lit haze low behind the stage
+    g.addColorStop(0, `hsl(${hue + 180}, 45%, ${7 * L}%)`);
+    g.addColorStop(0.45, `hsl(${hue + 190}, 50%, ${(14 + 8 * e) * L}%)`);
+    g.addColorStop(0.7, `hsl(${hue + 40}, 70%, ${(40 + 14 * kick * e) * L}%)`);
+    g.addColorStop(1, `hsl(${hue + 40}, 60%, ${45 * L}%)`);
     x.fillStyle = g;
     x.fillRect(0, 0, 16, 256);
     this.bgTex.needsUpdate = true;
@@ -952,8 +980,9 @@ export class Stage3D {
   updateEq(tl, hue, spec, t) {
     const m = new THREE.Matrix4();
     const zero = new THREE.Matrix4().makeScale(0, 0, 0);
-    const white = new THREE.Color('#f4f8ff');
-    const tip = hsl(hue + 60, 0.85, 0.7);
+    // bodies just under the bloom threshold (blocks stay readable), tips glow
+    const white = new THREE.Color(0.5, 0.6, 0.66);
+    const tip = hsl(hue + 60, 0.85, 0.7).multiplyScalar(1.8);
     const c = new THREE.Color();
     for (let col = 0; col < EQ_COLS; col++) {
       const mirrored = Math.abs(col - (EQ_COLS - 1) / 2) / (EQ_COLS / 2);
@@ -975,7 +1004,7 @@ export class Stage3D {
           this.eq.setMatrixAt(i, m);
           c.copy(white);
           if (r === rows - 1) c.copy(tip);
-          else c.lerp(tip, (r / EQ_ROWS) * 0.25);
+          else c.lerp(hsl(hue + 60, 0.5, 0.6), (r / EQ_ROWS) * 0.35);
           this.eq.setColorAt(i, c);
         } else {
           this.eq.setMatrixAt(i, zero);

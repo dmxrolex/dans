@@ -3,7 +3,9 @@
 // inventory and settings panels live in shop.js, inventory.js, settings.js.
 
 import { MOVES, parseLook } from './sprites.js';
-import { CHARACTERS, characterIndex } from './characters.js';
+import { CHARACTERS } from './characters.js';
+import { avatarOf } from './avatar.js';
+import { pixelFace } from './pixelchars.js';
 import { ShopUI } from './shop.js';
 import { InventoryUI } from './inventory.js';
 import { SettingsUI } from './settings.js';
@@ -22,6 +24,14 @@ function loadJson(key, fallback) {
   try { const v = JSON.parse(localStorage.getItem(key) || 'null'); return v == null ? fallback : v; } catch { return fallback; }
 }
 function saveJson(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* storage blocked */ } }
+
+// cached pixel head portraits (data URLs)
+const faces = new Map();
+function faceOf(ci, vi) {
+  const k = ci + ':' + vi;
+  if (!faces.has(k)) faces.set(k, pixelFace(ci, vi, 48));
+  return faces.get(k);
+}
 
 export class UI {
   constructor(handlers) {
@@ -115,11 +125,12 @@ export class UI {
     const div = document.createElement('div');
     div.className = 'msg' + (kind ? ' ' + kind : '');
     if (look) {
-      // tiny portrait of the sender's 3D character
+      // tiny portrait of the sender's character (pixel head, or the 3D portrait)
       const img = document.createElement('img');
       img.className = 'face';
       img.alt = '';
-      img.src = `assets/characters/${CHARACTERS[characterIndex(parseLook(look))].id}.webp`;
+      const av = avatarOf(parseLook(look));
+      img.src = av.kind === '3d' ? `assets/characters/${CHARACTERS[av.index].id}.webp` : faceOf(av.ci, av.vi);
       div.append(img);
     }
     const b = document.createElement('b');

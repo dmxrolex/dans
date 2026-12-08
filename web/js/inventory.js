@@ -1,10 +1,12 @@
-// Inventory: your 3D character dancing on a glowing pedestal + a row of icon tabs
+// Inventory: your character dancing on a glowing pedestal + a row of icon tabs
 // (gifts, character, emotes) and big tiles. Less text, more icons. Changes preview
-// live; ✓ saves. A look's species picks the 3D character (characters.js); the other
-// look numbers are from the pixel era and are kept as they are.
+// live; ✓ saves. Characters are the pixel crowd (pixelchars.js, free, with colourways)
+// plus premium 3D Rubi (sold for Stars). See avatar.js for how a look maps to one.
 
 import { parseLook, randomLook, lookToString, MOVES } from './sprites.js';
-import { CHARACTERS, FIRST_3D_SPECIES, characterIndex } from './characters.js';
+import { CHARACTERS } from './characters.js';
+import { avatarOf, pixelLook, FIRST_3D_SPECIES, PREMIUM_3D } from './avatar.js';
+import { PIXEL_CHARS, drawPixel, frameOf, PIX_TOP } from './pixelchars.js';
 import { makeCharPreview } from './charpreview.js';
 import { giftRenderer, tickGifts, rarityOf, toWorn, giftTitle } from './giftanim.js';
 import { icon } from './icons.js';
@@ -82,8 +84,9 @@ export class InventoryUI {
 
   open(tab) {
     this.look = parseLook(this.h.getLook());
-    // show the 3D character this look already gets in the club
-    this.look[0] = FIRST_3D_SPECIES + characterIndex(this.look);
+    // show the character this look already gets in the club
+    const av = avatarOf(this.look);
+    if (av.kind === 'pix') this.look = pixelLook(this.look, av.ci, av.vi);
     // pixel-era extras that are no longer sold (and not owned) are dropped
     for (let p = 1; p < this.look.length; p++) if (this.lockedParts(this.look).some((it) => it.part === p)) this.look[p] = 0;
     if (!this.pv) this.pv = makeCharPreview($('invChar3d'));
@@ -128,8 +131,8 @@ export class InventoryUI {
 
   randomize() {
     for (let i = 0; i < 60; i++) {
-      this.look = randomLook();
-      this.look[0] = FIRST_3D_SPECIES + Math.floor(Math.random() * CHARACTERS.length);
+      const ci = Math.floor(Math.random() * PIXEL_CHARS.length);
+      this.look = pixelLook(randomLook(), ci, Math.floor(Math.random() * PIXEL_CHARS[ci].variants.length));
       if (!this.lockedParts(this.look).length) break;
     }
     this.gift = null;
@@ -137,7 +140,7 @@ export class InventoryUI {
     this.render();
   }
 
-  charIndex() { return characterIndex(this.look); }
+  avatar() { return avatarOf(this.look); }
 
   // ---- preview loop: dancing character (or gift) on the pedestal ----
   loop() {
@@ -150,12 +153,18 @@ export class InventoryUI {
     const now = performance.now();
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.clearRect(0, 0, cv.width, cv.height);
-    const use3d = !this.gift && this.pv;
+    const av = this.avatar();
+    const use3d = !this.gift && this.pv && av.kind === '3d';
     cv.classList.toggle('hidden', !!use3d);
     $('invChar3d').classList.toggle('hidden', !use3d);
     if (use3d) {
-      this.pv.set(this.charIndex(), this.previewMove);
+      this.pv.set(av.index, this.previewMove);
       this.pv.render(tl);
+    } else if (!this.gift && av.kind === 'pix') {
+      // the pixel character, dancing in place (crisp integer scale)
+      const fr = frameOf({ move: this.previewMove, beatF: tl.beatF, show: true });
+      const sc = Math.max(1, Math.floor(cv.height * 0.78 / PIX_TOP));
+      drawPixel(c, av.ci, av.vi, fr.anim, fr.i, cv.width / 2, cv.height - 4 * dpr, sc);
     } else if (this.gift) {
       const r = giftRenderer(this.gift);
       const bob = Math.abs(Math.sin(tl.beatF * Math.PI)) * 10 * dpr;
@@ -163,7 +172,7 @@ export class InventoryUI {
       c.drawImage(r.canvas, (cv.width - s) / 2, cv.height - s - 6 * dpr - bob, s, s);
     } else {
       // no WebGL: the portrait, bobbing on the beat
-      const img = portrait(this.charIndex());
+      const img = portrait(av.index);
       const bob = Math.abs(Math.sin(tl.beatF * Math.PI)) * 8 * dpr;
       if (img.complete && img.naturalWidth) c.drawImage(img, cv.width * 0.07, cv.height * 0.07 - bob, cv.width * 0.86, cv.width * 0.86);
     }
@@ -220,20 +229,67 @@ export class InventoryUI {
     return b;
   }
 
-  // The 3D characters as portrait tiles (all free).
+  // A pixel character standing in a tile canvas.
+  pixTile(t, ci, vi) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = Math.round(72 * dpr);
+    drawPixel(cv.getContext('2d'), ci, vi, 'idle', 0, cv.width / 2, cv.height * 0.98, cv.height * 0.94 / (PIX_TOP + 4));
+    t.append(cv);
+  }
+
+  // Premium 3D Rubi first (Stars), then the 16 free pixel characters, plus the
+  // colourways of the one you wear.
   renderChars(box) {
-    const curIdx = this.charIndex();
-    CHARACTERS.forEach((ch, v) => {
-      const on = !this.gift && curIdx === v;
-      const t = this.tile(v, 'pic char3d' + (on ? ' on' : ''));
-      t.append(portrait(v).cloneNode());
+    const av = this.avatar();
+    let n = 0;
+    if (av.kind === 'pix' && !this.gift) {
+      const sw = document.createElement('div');
+      sw.className = 'inv-swatches';
+      PIXEL_CHARS[av.ci].variants.forEach((cols, vi) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'swatch' + (vi === av.vi ? ' on' : '');
+        b.dataset.sfx = 'select';
+        b.style.background = `linear-gradient(135deg, ${cols[0]} 0 55%, ${cols[1] || cols[0]} 55% 80%, ${cols[2] || cols[1] || cols[0]} 80%)`;
+        b.setAttribute('aria-label', `Colour ${vi + 1}`);
+        b.addEventListener('click', () => { this.look = pixelLook(this.look, av.ci, vi); jelly($('invChar')); this.render(); });
+        sw.append(b);
+      });
+      box.append(sw);
+    }
+    for (const [sp, itemId] of Object.entries(PREMIUM_3D)) {
+      const idx = sp - FIRST_3D_SPECIES, ch = CHARACTERS[idx];
+      const owned = this.owns(itemId);
+      const it = (this.shop().items || []).find((x) => x.id === itemId);
+      const on = !this.gift && av.kind === '3d' && av.index === idx;
+      const t = this.tile(n++, 'pic char3d premium' + (on ? ' on' : ''));
+      t.append(portrait(idx).cloneNode());
+      t.insertAdjacentHTML('beforeend', `<span class="badge3d">3D</span><span class="cname">${esc(ch.name)}</span>`);
+      if (!owned) t.insertAdjacentHTML('beforeend', `<span class="lockic">${icon('lock')}</span><span class="price stars">⭐${it ? it.stars : ''}</span>`);
+      if (on) t.insertAdjacentHTML('beforeend', `<span class="tick">${icon('check')}</span>`);
+      t.setAttribute('aria-label', ch.name);
+      t.addEventListener('click', () => {
+        this.look[0] = +sp;
+        this.gift = null;
+        if (!owned) this.ui.toast(`${ch.name} · premium 3D · ⭐ Stars`, 1400);
+        jelly(this.pv ? $('invChar3d') : $('invChar'));
+        this.render();
+      });
+      box.append(t);
+    }
+    PIXEL_CHARS.forEach((ch, ci) => {
+      const on = !this.gift && av.kind === 'pix' && av.ci === ci;
+      const vi = on ? av.vi : 0;
+      const t = this.tile(n++, 'pix' + (on ? ' on' : ''));
+      this.pixTile(t, ci, vi);
       t.insertAdjacentHTML('beforeend', `<span class="cname">${esc(ch.name)}</span>`);
       if (on) t.insertAdjacentHTML('beforeend', `<span class="tick">${icon('check')}</span>`);
       t.setAttribute('aria-label', ch.name);
       t.addEventListener('click', () => {
-        this.look[0] = FIRST_3D_SPECIES + v;
+        this.look = pixelLook(this.look, ci, on ? av.vi : 0);
         this.gift = null;
-        jelly(this.pv ? $('invChar3d') : $('invChar'));
+        jelly($('invChar'));
         this.render();
       });
       box.append(t);
@@ -243,10 +299,12 @@ export class InventoryUI {
   renderGifts(box, gifts) {
     if (gifts === null) { box.innerHTML = '<div class="inv-empty">Loading your Telegram gifts…</div>'; return; }
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const off = this.tile(0, 'pic char3d' + (!this.gift ? ' on' : ''));
-    off.append(portrait(this.charIndex()).cloneNode());
+    const av = this.avatar();
+    const off = this.tile(0, (av.kind === '3d' ? 'pic char3d' : 'pix') + (!this.gift ? ' on' : ''));
+    if (av.kind === '3d') off.append(portrait(av.index).cloneNode());
+    else this.pixTile(off, av.ci, av.vi);
     if (!this.gift) off.insertAdjacentHTML('beforeend', `<span class="tick">${icon('check')}</span>`);
-    off.setAttribute('aria-label', CHARACTERS[this.charIndex()].name);
+    off.setAttribute('aria-label', av.kind === '3d' ? CHARACTERS[av.index].name : PIXEL_CHARS[av.ci].name);
     off.addEventListener('click', () => { this.gift = null; this.render(); });
     box.append(off);
     gifts.forEach((g, i) => {

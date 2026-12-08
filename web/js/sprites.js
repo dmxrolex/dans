@@ -9,7 +9,7 @@
 // Look = species . tone . hair . hairColor . top . topColor . pants . extra
 // Keep LOOK_SIZES / MOVES in sync with tgcloud/lib/config.js.
 
-export const LOOK_SIZES = [16, 8, 6, 8, 4, 10, 8, 8];
+export const LOOK_SIZES = [32, 8, 6, 8, 4, 10, 8, 8];
 export const GENERATED_SPECIES = 8;
 
 export const FW = 34;   // frame width (px)
@@ -76,8 +76,8 @@ export function parseLook(s) {
   return a;
 }
 export const lookToString = (a) => a.join('.');
-// New looks get one of the 3D characters (species 8..14, see characters.js).
-export const RANDOM_SPECIES = [8, 15];
+// New looks get one of the pixel characters (species 16..31, see avatar.js / pixelchars.js).
+export const RANDOM_SPECIES = [16, 32];
 export function randomLook() {
   const L = LOOK_SIZES.map((n) => Math.floor(Math.random() * n));
   L[0] = RANDOM_SPECIES[0] + Math.floor(Math.random() * (RANDOM_SPECIES[1] - RANDOM_SPECIES[0]));

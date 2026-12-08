@@ -3,7 +3,7 @@
 
 import { api } from 'sdk';
 import { MINI_APP_URL } from '../lib/config.js';
-import { parsePayload, creditPayment, wallet } from '../lib/shop.js';
+import { parsePayload, creditPayment, grantItem, wallet } from '../lib/shop.js';
 
 export default async function (message) {
   if (!message.chat || message.chat.type !== 'private') return;
@@ -12,7 +12,15 @@ export default async function (message) {
   const pay = message.successful_payment;
   if (pay) {
     const p = parsePayload(pay.invoice_payload);
-    if (p && p.tgId === message.from.id && pay.currency === 'XTR') {
+    if (p && p.item && p.tgId === message.from.id && pay.currency === 'XTR') {
+      await grantItem(p.tgId, p.item, pay.total_amount, pay.telegram_payment_charge_id);
+      await api.sendMessage({
+        chat_id: message.chat.id,
+        parse_mode: 'HTML',
+        text: `✨ <b>${p.item.name} is yours!</b>\n\nOpen the wardrobe (👕) in the club to wear ${p.item.name}.`,
+        reply_markup: MINI_APP_URL ? { inline_keyboard: [[{ text: '🪩 Open the club', web_app: { url: MINI_APP_URL } }]] } : undefined,
+      });
+    } else if (p && p.pack && p.tgId === message.from.id && pay.currency === 'XTR') {
       await creditPayment(p.tgId, p.pack, pay.total_amount, pay.telegram_payment_charge_id);
       const w = await wallet(p.tgId);
       await api.sendMessage({

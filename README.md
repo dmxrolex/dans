@@ -150,9 +150,10 @@ CC0 needs no attribution; we credit them anyway. `SkeletonUtils.js` is from thre
 
 ## Music credits
 
-The test playlist uses tracks by Kevin MacLeod (incompetech.com), licensed under
-Creative Commons: By Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/):
-Raving Energy, Electro Cabello, Hackbeat, Exit the Premises, Pixelland, Funky Chunk.
+The playlist (heavy set: metal, rock, industrial, punk-electronic, 8-bit) uses tracks by
+Kevin MacLeod (incompetech.com), licensed under Creative Commons: By Attribution 4.0
+(https://creativecommons.org/licenses/by/4.0/): Metalmania, Summon the Rawk, Exhilarate,
+Ready Aim Fire, Blown Away, Club Diver, Video Dungeon Boss, Go Cart.
 The app shows the credit when each track starts.
 
 ## Beat analysis (auto camera, shakes, auto-dance)

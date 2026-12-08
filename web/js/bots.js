@@ -5,7 +5,8 @@
 // They carry a BOT tag (name label and chat). Turn them off with BOTS_ENABLED = false.
 
 import { LOOK_SIZES } from './sprites.js';
-import { CHARACTERS, FIRST_3D_SPECIES } from './characters.js';
+import { PIXEL_CHARS } from './pixelchars.js';
+import { FIRST_PIXEL_SPECIES } from './avatar.js';
 
 export const BOTS_ENABLED = true;
 const BOT_COUNT = 22;
@@ -29,7 +30,7 @@ function rng(seed) {
 // Free looks only (no shop items on bots, except a few for show).
 function botLook(r) {
   const L = LOOK_SIZES.map((n) => Math.floor(r() * n));
-  L[0] = FIRST_3D_SPECIES + Math.floor(r() * CHARACTERS.length); // a 3D character
+  L[0] = FIRST_PIXEL_SPECIES + Math.floor(r() * PIXEL_CHARS.length); // a pixel character
   if (L[7] >= 6 && r() < 0.7) L[7] = Math.floor(r() * 6);
   return L.join('.');
 }

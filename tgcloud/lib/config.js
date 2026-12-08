@@ -27,15 +27,17 @@ export const CHAT_BATCH = 50;
 export const CHAT_KEEP_MS = 6 * 60 * 60 * 1000;
 
 // Avatar look = 8 numbers joined by dots:
-// species . colour . hair . hair colour . top . top colour . pants . extra
-// Species 0-7 are generated pixel characters; 8-15 are reserved for sprite
-// packs listed in web/avatars/packs.json.
+// species . colourway . hair . hair colour . top . top colour . pants . extra
 // Keep in sync with LOOK_SIZES in web/js/sprites.js.
-export const LOOK_SIZES = [16, 8, 6, 8, 4, 10, 8, 8];
-// Species 8..14 are the 3D characters (web/js/characters.js CHARACTERS); 0-7 are
-// pixel-era looks, still valid (the client shows them as one of the 3D characters).
+export const LOOK_SIZES = [32, 8, 6, 8, 4, 10, 8, 8];
+// Species 16..31 = the pixel characters (web/js/pixelchars.js PIXEL_CHARS), the default
+// crowd since 2026-12-08. 8..14 = 3D characters (web/js/characters.js): only Rubi (13) is
+// offered, as a paid premium character; the other 3D looks and the old pixel species
+// 0-7 still parse and are shown as one of the pixel characters.
 export const FIRST_3D_SPECIES = 8;
 export const CHARACTERS_3D = 7;
+export const FIRST_PIXEL_SPECIES = 16;
+export const PIXEL_CHARACTERS = 16;
 
 // Number of dance moves (keep in sync with MOVES in web/js/sprites.js).
 export const MOVES = 18;
@@ -58,12 +60,16 @@ export const GOLD_PACKS = [
 // TEST BOT ONLY: every gold pack costs this many Stars (null for production).
 export const TEST_PRICE_STARS = 1;
 export function packStars(pack) { return TEST_PRICE_STARS == null ? pack.stars : TEST_PRICE_STARS; }
+// What a Stars item is charged (the test bot charges TEST_PRICE_STARS for everything).
+export function itemStars(item) { return TEST_PRICE_STARS == null ? item.stars : TEST_PRICE_STARS; }
 
 // Items bought with gold. part/value = which look option they unlock
 // (0 = character type, 7 = extra). Emotes have no part.
 // retired: pixel-era items (the crowd is 3D now). Kept so owned items and old looks
 // still resolve, but no longer listed in the shop.
+// stars: sold directly for Telegram Stars instead of gold (premium characters).
 export const SHOP_ITEMS = [
+  { id: 'char_rubi', cat: 'character', part: 0, value: 13, name: 'Rubi', stars: 2500, premium: '3D' },
   { id: 'char_robot',    cat: 'character', part: 0, value: 4, name: 'Robot',    gold: 150, retired: true },
   { id: 'char_skeleton', cat: 'character', part: 0, value: 5, name: 'Skeleton', gold: 150, retired: true },
   { id: 'char_ninja',    cat: 'character', part: 0, value: 6, name: 'Ninja',    gold: 300, retired: true },

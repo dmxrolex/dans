@@ -424,6 +424,33 @@ const ui = new UI({
       ui.toast((e && e.message) || 'Could not open the payment');
     }
   },
+  // A character sold for Stars (premium 3D Rubi): Telegram invoice, then wear it
+  // once the bot has recorded the payment.
+  async onBuyItem(item) {
+    if (!inTelegram || !tg.openInvoice) { ui.toast(`${item.name} is bought with Stars inside Telegram ⭐`); return; }
+    try {
+      const { link } = await call('buy', { item: item.id });
+      tg.openInvoice(link, async (status) => {
+        if (status !== 'paid') { if (status === 'failed') { play('error'); ui.toast('Payment failed'); } return; }
+        play('buy');
+        haptic('heavy');
+        ui.toast(`Unlocking ${item.name}…`);
+        for (let i = 0; i < 10; i++) {
+          const s2 = await refreshShop();
+          if ((s2.owned || []).includes(item.id)) {
+            ui.toast(`✨ ${item.name} is yours!`);
+            scene.burst(200);
+            this.onEquip(item);
+            return;
+          }
+          await new Promise((r) => setTimeout(r, 1500));
+        }
+        ui.toast(`Paid. ${item.name} will unlock in a moment.`);
+      });
+    } catch (e) {
+      ui.toast((e && e.message) || 'Could not open the payment');
+    }
+  },
   onEmote(kind) {
     if (!state.me) return;
     state.pendingEmote = kind;
