@@ -16,7 +16,8 @@
 //     (cutout, cutout double-sided, transparent) = 3 draw calls
 //   - simplifies body and hair (face kept as is: it carries the blink shapes)
 //   - stores the hair/skirt spring chains in the scene extras for the runtime
-//   - optional "hue" (degrees, with "hueMatch") or "dye" ({"materialRegExp": [r,g,b,lift]})
+//   - optional "hue" (degrees, with "hueMatch"), "dye" ({"materialRegExp": [r,g,b,lift]}) or
+//     "hueSwap" ({"materialRegExp": [fromHue, toHue, width, sat]}, only pixels near fromHue)
 //     to make recoloured variants
 
 import fs from 'node:fs';
@@ -293,6 +294,26 @@ for (const c of cells) {
     for (let i = 0; i < rgba.length; i += 4) {
       const l = lift + (1 - lift) * (0.299 * rgba[i] + 0.587 * rgba[i + 1] + 0.114 * rgba[i + 2]) / 255;
       for (let k = 0; k < 3; k++) rgba[i + k] = Math.min(255, Math.round(255 * l * col[k]));
+    }
+  }
+  // hueSwap: {"materialRegExp": [fromHue, toHue, width, sat]} moves only pixels whose hue is
+  // within `width` degrees of fromHue (e.g. cyan stockings) to toHue; skin and greys stay
+  for (const [re, [from, to, width = 40, satMul = 1]] of Object.entries(opts.hueSwap || {})) {
+    if (!new RegExp(re, 'i').test(c.mat.getName())) continue;
+    for (let i = 0; i < rgba.length; i += 4) {
+      const r = rgba[i] / 255, gg = rgba[i + 1] / 255, b = rgba[i + 2] / 255;
+      const mx = Math.max(r, gg, b), mn = Math.min(r, gg, b), d = mx - mn;
+      if (d < 0.08) continue; // greys/whites/blacks untouched
+      let h = mx === r ? ((gg - b) / d) % 6 : mx === gg ? (b - r) / d + 2 : (r - gg) / d + 4;
+      h = (h * 60 + 360) % 360;
+      let dh = Math.abs(h - from); dh = Math.min(dh, 360 - dh);
+      if (dh > width) continue;
+      const w = dh < width * 0.6 ? 1 : 1 - (dh - width * 0.6) / (width * 0.4); // soft edge
+      const l = (mx + mn) / 2, sat = Math.min(1, (d / (1 - Math.abs(2 * l - 1) || 1)) * satMul);
+      const nh = (h + (to - from) + 360) % 360;
+      const C = (1 - Math.abs(2 * l - 1)) * sat, X = C * (1 - Math.abs(((nh / 60) % 2) - 1)), m = l - C / 2;
+      const [r1, g1, b1] = nh < 60 ? [C, X, 0] : nh < 120 ? [X, C, 0] : nh < 180 ? [0, C, X] : nh < 240 ? [0, X, C] : nh < 300 ? [X, 0, C] : [C, 0, X];
+      rgba[i] = Math.round(255 * (r + (r1 + m - r) * w)); rgba[i + 1] = Math.round(255 * (gg + (g1 + m - gg) * w)); rgba[i + 2] = Math.round(255 * (b + (b1 + m - b) * w));
     }
   }
   let s = sharp(rgba, { raw: { width: c.w, height: c.h, channels: 4 } });
