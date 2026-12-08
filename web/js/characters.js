@@ -30,8 +30,8 @@ export const CHARACTERS = [
   { id: 'shibu', name: 'Shibu', gender: 'f', source: 'Darkness Shibu' },
   { id: 'rubi', name: 'Rubi', gender: 'f', source: 'Victoria Rubin' },
   { id: 'shino', name: 'Shino', gender: 'f', source: 'Sendagaya Shino' },
-  // Mika: our own cat-girl DJ = CC0 Vita recoloured (build-characters.sh) + code-made ears/tail (catparts.js)
-  { id: 'mika', name: 'Mika', gender: 'f', source: 'Vita, recoloured (hot pink + black)', cat: { hair: '#f2e2c6', inner: '#ffc6e0', tip: '#fff8ee', ribbon: '#ff4f9a', longHair: { color: '#fbf0dc', root: '#d8c3a0', length: 0.66 } } },
+  // Mika: our own cat-girl DJ = CC0 VRoid HairSample_Female recoloured (build-characters.sh) + code-made ears/tail (catparts.js)
+  { id: 'mika', name: 'Mika', gender: 'f', source: 'HairSample_Female (VRoid CC0, opengameart.org), pink hair', cat: { hair: '#ff9fce', inner: '#ffe0ef', tip: '#ffffff' } },
 ];
 
 // Which character a look shows. look = parsed look array (8 numbers).

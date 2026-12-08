@@ -14,8 +14,9 @@ SRC=${1:?vrm-samples checkout}; TOOLS=${2:?folder with @gltf-transform/cli insta
 HERE=$(cd "$(dirname "$0")" && pwd); OUT="$HERE/../../web/assets/characters"
 mkdir -p "$OUT"; cp "$HERE/vrm-to-character.mjs" "$TOOLS/"
 build() { # id file options
-  local tmp="$TOOLS/$1.raw.glb"
-  (cd "$TOOLS" && node vrm-to-character.mjs "$SRC/vroid/beta/$2" "$tmp" "$3" 2>&1 | grep -v 'Missing optional')
+  local tmp="$TOOLS/$1.raw.glb" f="$2"
+  [[ $f == /* ]] || f="$SRC/vroid/beta/$f"
+  (cd "$TOOLS" && node vrm-to-character.mjs "$f" "$tmp" "$3" 2>&1 | grep -v 'Missing optional')
   (cd "$TOOLS" && npx gltf-transform meshopt "$tmp" "$OUT/$1.glb" --level medium >/dev/null)
   rm -f "$tmp"; echo "  -> $1.glb $(du -k "$OUT/$1.glb" | cut -f1) KB"
 }
@@ -26,4 +27,6 @@ build vita     Vita.vrm              '{}'
 build shibu    Darkness_Shibu.vrm    '{}'
 build rubi     Victoria_Rubin.vrm    '{}'
 build shino    Sendagaya_Shino.vrm   '{}'
-build mika     Vita.vrm              '{"dye":{"_HAIR":[1,0.93,0.8,0.78],"Shoes":[0.22,0.16,0.26,0.02]},"hueSwap":{"Body|Tops|Face_00":[195,325,55,1.1]}}'
+# Mika (the DJ): HairSample_Female.vrm from https://opengameart.org/content/vroid-studio-cc0-models
+# (hairsample_female.zip, CC0 in its VRM meta); set OGA to the unzipped folder
+build mika     "${OGA:?folder with HairSample_Female.vrm}/HairSample_Female.vrm" '{"dye":{"_HAIR":[1,0.6,0.82,0.8]}}'
