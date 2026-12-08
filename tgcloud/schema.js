@@ -95,8 +95,14 @@ export const rooms = table('rooms', {
   acts:    text('acts').notNull().default('[]'),
   prize:   text('prize').notNull().default(''), // the creator's own prize note for the leaderboard
   created: integer('created').notNull().default(0),
+  // Planets (2026-12-08): a room is a party on a planet (circles.slug). access =
+  // 'public' (anyone), 'members' (the planet's members) or 'code' (invite code only).
+  planet:  text('planet').notNull().default(''),
+  access:  text('access').notNull().default('public'),
+  code:    text('code').notNull().default(''),
 }, (t) => ({
   ownerIdx: index('idx_rooms_owner').on(t.owner),
+  planetIdx: index('idx_rooms_planet').on(t.planet),
 }));
 
 // Activity points per player per room per UTC day (leaderboards). key = "<room>|<day>|<tg_id>".
@@ -141,8 +147,9 @@ export const progress = table('progress', {
   xp:   integer('xp').notNull().default(0),
 });
 
-// Circles: chill groups linked to a Telegram channel. The channel's creator makes one
-// after adding the bot as an admin of the channel (that is how ownership is proven).
+// Planets (were Circles): anyone makes one with a name, bio and picture (photo = a small
+// data: URL compressed by the app). Linking a public Telegram channel is optional; then
+// the bot has to be its admin and the maker its creator (chat_id 0 = no channel).
 export const circles = table('circles', {
   slug:      text('slug').primaryKey(),
   chatId:    integer('chat_id').notNull(),

@@ -14,14 +14,15 @@ export default async function (input, ctx) {
   const slug = cleanRoom(input.room);
   const room = (await getRoom(slug)) || { ...MAIN_ROOM, slug, title: slug, acts: [] };
   const counts = await onlineCounts();
-  const rows = await db.all(sql`SELECT slug, title, owner, owner_name, level, acts FROM rooms ORDER BY created DESC LIMIT 200`);
+  const rows = await db.all(sql`SELECT slug, title, owner, owner_name, level, acts, access FROM rooms ORDER BY created DESC LIMIT 200`);
   const info = (r) => ({ slug: r.slug, title: r.title, ownerName: r.owner_name, online: counts[r.slug] || 0, acts: (() => { try { return cleanActs(JSON.parse(r.acts), r.level); } catch { return []; } })() });
   const popular = [{ slug: 'main', title: MAIN_ROOM.title, ownerName: '', online: counts.main || 0, acts: MAIN_ROOM.acts },
-    ...rows.map(info).filter((r) => r.online > 0).sort((a, b) => b.online - a.online).slice(0, 12)];
+    ...rows.filter((r) => (r.access || 'public') === 'public').map(info).filter((r) => r.online > 0).sort((a, b) => b.online - a.online).slice(0, 12)];
   const mine = rows.filter((r) => r.owner === user.id).map(info);
   if (!botName) { try { botName = (await api.getMe()).username; } catch { /* no link */ } }
   return {
-    room: { ...room, online: counts[room.slug] || 0, isOwner: room.owner === user.id },
+    room: { ...room, code: room.owner === user.id ? room.code : undefined, online: counts[room.slug] || 0, isOwner: room.owner === user.id,
+      planetTitle: room.planet ? ((await db.get(sql`SELECT title FROM circles WHERE slug = ${room.planet}`)) || {}).title || '' : '' },
     board: room.acts.includes('targets') ? await board(room.slug, user.id) : null,
     popular, mine, maxRooms: MAX_ROOMS_PER_USER,
     activities: ACTIVITIES, levels: ROOM_LEVELS,

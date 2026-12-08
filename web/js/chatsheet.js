@@ -38,7 +38,7 @@ export class ChatSheet {
         <div class="cs-head">
           <div class="ios-seg cs-seg" role="tablist">
             <button data-tab="world" class="on">${glyph('globe')}World</button>
-            <button data-tab="circle">${glyph('circle')}<span id="csCircleName">Circle</span></button>
+            <button data-tab="circle">${glyph('planet')}<span id="csCircleName">Planet</span></button>
           </div>
         </div>
         <div class="cs-list" id="csList" data-noi18n></div>
@@ -108,7 +108,7 @@ export class ChatSheet {
   renderTabs() {
     this.el.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === this.tab));
     const info = this.circles.info;
-    $('csCircleName').textContent = info ? info.title : 'Circle';
+    $('csCircleName').textContent = info ? info.title : 'Planet';
     const canType = this.tab === 'world' || !!this.circleSlug;
     this.el.querySelector('#csForm').classList.toggle('off', !canType);
     $('csText').placeholder = this.tab === 'world' ? 'Message everyone here' : info ? `Message ${info.title}` : 'Message';
@@ -157,9 +157,9 @@ export class ChatSheet {
     if (this.tab === 'world') {
       this.list.innerHTML = this.world.length ? this.world.map((m) => this.bubble(m)).join('') : '<p class="ios-empty">Say hi to the club 👋</p>';
     } else if (!this.circleSlug) {
-      this.list.innerHTML = `<div class="cs-empty"><span class="cc-hero-ic">${glyph('circle')}</span><b>No Circle yet</b>
-        <p>Join a Circle (or make one for your channel) to get a chat with its people.</p>
-        <button class="ios-btn primary" data-circles>Browse Circles</button></div>`;
+      this.list.innerHTML = `<div class="cs-empty"><span class="cc-hero-ic">${glyph('planet')}</span><b>No planet yet</b>
+        <p>Join a planet to chat with its people.</p>
+        <button class="ios-btn primary" data-circles>Browse planets</button></div>`;
       this.list.querySelector('[data-circles]').addEventListener('click', () => { this.close(); this.circles.open(null, true); });
       return;
     } else if (this.circleSince < 0) {

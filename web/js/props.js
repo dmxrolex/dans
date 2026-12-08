@@ -1,6 +1,6 @@
 // The club around the dance floor, laid out in areas (2026-12-08):
 //
-//   behind-stage left   CIRCLES plaza: glowing pad + hologram; step on it -> Circles
+//   behind-stage left   PLANETS plaza: glowing pad + hologram; step on it -> Planets
 //   behind-stage right  SNACKS & ARCADE: vending machines (walk up -> Shop) + arcade cabinets
 //   front left          LOUNGE: rugs, sofa sets around glowing coffee tables, lamps, plants
 //   front right         CAFE: counter with espresso machine and pastry case, menu board,
@@ -192,11 +192,11 @@ export function buildProps(v, { canvasTex, roundedBox, ROOM, FONT }) {
       const ring = put(new THREE.TorusGeometry(1.05 - k * 0.3, 0.04, 6, 48), glow(k ? '#ffffff' : '#b9adff'), X, 2.4 + k * 0.5, Z);
       v.props.push({ kind: 'spin', m: ring, k });
     }
-    sign('CIRCLES', '#8f7cff', X, 3.1, Z - 3.8, 4.6, 0, 'step on to open');
+    sign('PLANETS', '#8f7cff', X, 3.1, Z - 3.8, 4.6, 0, 'step on to open');
     pool(X, Z, 5, '#8f7cff', 0.3);
     bench(X - 5.6, Z, Math.PI / 2); bench(X + 5.6, Z, -Math.PI / 2);
     plant(X - 6.5, -11.6, 1.2); plant(X + 6.5, -11.6, 1.2);
-    v.zones.push({ id: 'circles', x: X, z: Z, r: R - 0.3, label: 'Circles' });
+    v.zones.push({ id: 'circles', x: X, z: Z, r: R - 0.3, label: 'Planets' });
   }
 
   // ======================================================== SNACKS & ARCADE (behind stage, right)

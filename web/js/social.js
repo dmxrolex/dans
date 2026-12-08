@@ -210,7 +210,7 @@ export class Social {
     const join = p.rel === 'friends' && p.online && p.room && p.room.slug !== this.state.room ? btn(`data-join="${esc(p.room.slug)}"`, 'door', 'Join them', 'main') : '';
     const chips = [
       p.online != null ? `<span class="pf-chip ${p.online ? 'on' : ''}">${glyph('dot')}${p.online ? esc(p.room ? p.room.title : 'Online') : 'Offline'}</span>` : '',
-      p.circle ? `<button class="pf-chip" data-circle="${esc(p.circle.slug)}">${glyph('circle')}${esc(p.circle.title)}</button>` : '',
+      p.circle ? `<button class="pf-chip" data-circle="${esc(p.circle.slug)}">${glyph('planet')}${esc(p.circle.title)}</button>` : '',
       p.gift ? `<span class="pf-chip">${glyph('gift')}${esc(p.gift)}</span>` : '',
     ].join('');
     const stat = (ic, v, label) => `<span class="pf-stat"><i>${glyph(ic)}</i><b>${v}</b><small>${label}</small></span>`;

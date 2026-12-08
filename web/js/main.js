@@ -102,12 +102,16 @@ if (tg) {
     }
   } catch (e) { console.warn('Telegram setup', e); }
   const sp = tg.initDataUnsafe && tg.initDataUnsafe.start_param;
-  if (sp && /^[a-z0-9_-]{1,32}$/i.test(sp) && !/^c_/i.test(sp)) state.room = sp.toLowerCase().replace(/^r_/, '');
+  // r_<party> or r_<party>__<invite code> (private parties)
+  if (sp && /^[a-z0-9_-]{1,50}$/i.test(sp) && !/^c_/i.test(sp)) {
+    const [slug, code] = sp.toLowerCase().replace(/^r_/, '').split('__');
+    if (/^[a-z0-9_-]{1,32}$/.test(slug)) { state.room = slug; state.roomCode = code || ''; }
+  }
 }
 {
   // a room picked in the rooms panel or from an invite button (?room=)
   const q = new URLSearchParams(location.search).get('room');
-  if (q && /^[a-z0-9_-]{1,32}$/i.test(q)) state.room = q.toLowerCase();
+  if (q && /^[a-z0-9_-]{1,32}$/i.test(q)) { state.room = q.toLowerCase(); state.roomCode = new URLSearchParams(location.search).get('code') || state.roomCode || ''; }
 }
 applySafeArea();
 window.addEventListener('resize', applySafeArea);
@@ -355,7 +359,7 @@ async function loadGifts() {
 
 async function rejoin() {
   try {
-    const r = await timedCall(clock, 'join', { room: state.room });
+    const r = await timedCall(clock, 'join', { room: state.room, code: state.roomCode });
     state.me.tx = state.me.x = r.me.x; state.me.ty = state.me.y = r.me.y;
     setMode('roam', true);
   } catch { /* the next sync will retry */ }
@@ -770,7 +774,9 @@ const rooms = new Rooms({ state, scene, ui, tg, play, haptic });
 const social = new Social({ state, ui, play, haptic, rooms });
 const circles = new Circles({ state, ui, tg, play, haptic, social, rooms });
 social.circles = circles;
+rooms.circles = circles;
 const chat = new ChatSheet({ ui, state, circles, play, haptic });
+circles.chat = chat;
 const pill = new ProfilePill(() => state.me && social.openProfile(state.me.id));
 // tap a dancer to see their profile
 controls.onTap = (x, y) => {
@@ -789,8 +795,13 @@ ui.onEnter(async () => {
   dj.start(); // inside the tap so the browser allows audio
   await fontsReady;
   try {
-    const r = await timedCall(clock, 'join', { room: state.room, look: lookToString(randomLook()) });
+    const r = await timedCall(clock, 'join', { room: state.room, code: state.roomCode, look: lookToString(randomLook()) });
     const m = r.me;
+    if (r.denied) {
+      // a private party (or one that's gone): the server put us in the main club
+      state.room = r.room || 'main'; state.roomCode = '';
+      setTimeout(() => ui.toast(r.denied === 'members' ? 'That party is for its planet members' : r.denied === 'code' ? 'That party needs an invite link' : 'That party has ended'), 1200);
+    }
     const tgPhoto = tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.photo_url;
     state.photo = m.photo || (typeof tgPhoto === 'string' && tgPhoto.startsWith('https://') ? tgPhoto : '');
     refreshShop(); // catalog + wallet

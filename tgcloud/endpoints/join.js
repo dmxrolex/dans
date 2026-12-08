@@ -6,6 +6,8 @@ import { db, EndpointError } from 'sdk';
 import { sql } from 'sdk/db';
 import { cleanRoom, cleanLook, randomLook, displayName, round4, missingItems } from '../lib/room.js';
 import { ownedSet } from '../lib/shop.js';
+import { getRoom } from '../lib/rooms.js';
+import { canEnter } from '../lib/circles.js';
 
 export default async function (input, ctx) {
   const user = ctx.initData && ctx.initData.user;
@@ -14,7 +16,16 @@ export default async function (input, ctx) {
   }
 
   const now = Date.now();
-  const room = cleanRoom(input.room);
+  // parties: a gone room or one you may not enter puts you in the main club
+  let room = cleanRoom(input.room);
+  let denied = '';
+  if (room !== 'main') {
+    const r = await getRoom(room);
+    if (!r) { room = 'main'; denied = 'gone'; } else {
+      const ok = await canEnter(r, user.id, typeof input.code === 'string' ? input.code.slice(0, 12).toLowerCase() : '');
+      if (!ok.ok) { room = 'main'; denied = ok.why; }
+    }
+  }
   const name = displayName(user);
   // The in-game profile picture is always the player's Telegram profile photo.
   const photo = typeof user.photo_url === 'string' && /^https:\/\/[^\s"'<>]{1,500}$/.test(user.photo_url) ? user.photo_url : '';
@@ -53,6 +64,7 @@ export default async function (input, ctx) {
   return {
     t: Date.now(),
     room,
+    denied,
     me: {
       id: user.id, name, photo, look, x, y, move, isNew: !existing,
       username: typeof user.username === 'string' ? user.username.slice(0, 32) : '',

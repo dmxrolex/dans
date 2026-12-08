@@ -109,4 +109,6 @@ export const XP_FIRST_LEVEL = 250;
 // ---- Circles: groups linked to a Telegram channel (2026-12-09). No member limit.
 export const CIRCLE_CHAT_KEEP_MS = 7 * 24 * 60 * 60 * 1000;
 export const CIRCLE_CHAT_HISTORY = 40;
-export const MAX_CIRCLES_PER_USER = 3;
+export const MAX_CIRCLES_PER_USER = 1; // one planet per owner (they live on it)
+export const MAX_PARTIES_PER_PLANET = 3;
+export const PLANET_PHOTO_MAX = 20000; // data: URL length

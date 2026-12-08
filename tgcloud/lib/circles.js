@@ -4,7 +4,7 @@
 import { db, api } from 'sdk';
 import { sql } from 'sdk/db';
 import { toBase64 } from './gifts.js';
-import { ACTIVE_WINDOW_MS } from './config.js';
+import { ACTIVE_WINDOW_MS, PLANET_PHOTO_MAX } from './config.js';
 
 export const cleanSlug = (s) => (typeof s === 'string' && /^[a-z0-9_]{2,40}$/.test(s) ? s : '');
 
@@ -49,7 +49,7 @@ export async function channelPhoto(chat) {
 }
 
 const clip = (s, n) => Array.from(String(s || '').replace(/[\u0000-\u001f\u007f​-‏‪-‮]/g, ' ').trim()).slice(0, n).join('');
-export const cleanTitle = (s) => clip(s, 48) || 'Circle';
+export const cleanTitle = (s) => clip(s, 32) || 'Planet';
 export const cleanAbout = (s) => clip(s, 160);
 
 // A slug that is free: the channel @username, else "c" + digits of the chat id.
@@ -80,4 +80,46 @@ export async function members(slug, limit = 300) {
     ORDER BY p.last_seen DESC LIMIT ${limit}
   `);
   return rows.map((r) => ({ id: r.tg_id, name: r.name, look: r.look, online: r.last_seen > now - ACTIVE_WINDOW_MS, seen: r.last_seen, since: r.ts }));
+}
+
+// ---------------------------------------------------------------- planets (2026-12-08)
+
+// A picture the app compressed: a small jpeg/webp/png data: URL, or '' for none.
+export function cleanPhoto(v) {
+  if (typeof v !== 'string' || !v) return '';
+  if (v.length > PLANET_PHOTO_MAX) return null;
+  return /^data:image\/(jpeg|webp|png);base64,[A-Za-z0-9+/]+=*$/.test(v) ? v : null;
+}
+
+// @name, t.me/name or a chat id -> what getChat takes (null = not a channel ref)
+export function parseChat(v) {
+  if (Number.isSafeInteger(v)) return v;
+  if (typeof v !== 'string') return null;
+  const s = v.trim().replace(/^https?:\/\//, '').replace(/^(t\.me|telegram\.me)\//, '').replace(/^@/, '');
+  if (/^-?\d{5,20}$/.test(s)) return Number(s);
+  return /^[a-z][a-z0-9_]{3,31}$/i.test(s) ? '@' + s : null;
+}
+
+// slug from the name + a random tail (planets can't be guessed or taken over)
+export async function planetSlug(title) {
+  const base = title.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 20) || 'planet';
+  for (let i = 0; i < 6; i++) {
+    const s = (base.length < 2 ? 'planet' : base) + '_' + Math.random().toString(36).slice(2, 6);
+    if (!(await db.get(sql`SELECT 1 AS x FROM circles WHERE slug = ${s}`))) return s;
+  }
+  return '';
+}
+
+export const ACCESS = ['public', 'members', 'code'];
+export const newCode = () => Array.from({ length: 6 }, () => 'abcdefghjkmnpqrstuvwxyz23456789'[Math.floor(Math.random() * 31)]).join('');
+
+// May this player enter the party? (owner always; members-only needs the planet; code needs the code)
+export async function canEnter(room, tgId, code) {
+  if (!room || room.slug === 'main' || room.owner === tgId) return { ok: true };
+  if (room.access === 'members') {
+    const m = await db.get(sql`SELECT slug FROM circle_members WHERE tg_id = ${tgId}`);
+    return m && m.slug === room.planet ? { ok: true } : { ok: false, why: 'members' };
+  }
+  if (room.access === 'code') return typeof code === 'string' && code === room.code ? { ok: true } : { ok: false, why: 'code' };
+  return { ok: true };
 }

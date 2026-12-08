@@ -13,11 +13,12 @@ export function cleanActs(acts, level = 1) {
 
 export async function getRoom(slug) {
   if (!slug || slug === 'main') return { ...MAIN_ROOM };
-  const r = await db.get(sql`SELECT slug, title, owner, owner_name, level, acts, prize FROM rooms WHERE slug = ${slug}`);
+  const r = await db.get(sql`SELECT slug, title, owner, owner_name, level, acts, prize, planet, access, code FROM rooms WHERE slug = ${slug}`);
   if (!r) return null;
   let acts = [];
   try { acts = JSON.parse(r.acts); } catch { /* empty */ }
-  return { slug: r.slug, title: r.title, owner: r.owner, ownerName: r.owner_name, level: r.level, acts: cleanActs(acts, r.level), prize: r.prize };
+  return { slug: r.slug, title: r.title, owner: r.owner, ownerName: r.owner_name, level: r.level, acts: cleanActs(acts, r.level), prize: r.prize,
+    planet: r.planet || '', access: r.access || 'public', code: r.code || '' };
 }
 
 export async function onlineCounts() {

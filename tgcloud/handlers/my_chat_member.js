@@ -25,9 +25,9 @@ export default async function (upd) {
       chat_id: upd.from.id,
       parse_mode: 'HTML',
       text: has
-        ? `✅ I'm an admin of <b>${title.replace(/[<>&]/g, '')}</b> again. Its Circle is ready.`
-        : `✅ I'm now an admin of <b>${title.replace(/[<>&]/g, '')}</b>.\n\nOpen Club Neon to turn it into a Circle: a hangout for your channel's people with its own chat.`,
-      reply_markup: { inline_keyboard: [[{ text: has ? '◎ Open the Circle' : '◎ Create the Circle', web_app: { url: MINI_APP_URL + (has ? '?circle=' + has.slug : '?circle=new') } }]] },
+        ? `✅ I'm an admin of <b>${title.replace(/[<>&]/g, '')}</b> again. It stays linked to its planet.`
+        : `✅ I'm now an admin of <b>${title.replace(/[<>&]/g, '')}</b>.\n\nOpen Club Neon and link it to your planet (Edit planet → Channel).`,
+      reply_markup: { inline_keyboard: [[{ text: has ? '🪐 Open the planet' : '🪐 Open Planets', web_app: { url: MINI_APP_URL + (has ? '?circle=' + has.slug : '?circle=new') } }]] },
     });
   } catch { /* the owner hasn't started the bot */ }
 }

@@ -1,45 +1,49 @@
-// POST /api/circle { slug? } -> the circle page (or my circle), its members, popular
-// circles to discover, and channels I made the bot admin of (for creating a circle).
-import { db, api, EndpointError } from 'sdk';
+// POST /api/circle { slug? } -> the planet page (or my planet), its members and parties,
+// planets to discover, and the parties live right now (public ones, plus Club Neon).
+import { db, EndpointError } from 'sdk';
 import { sql } from 'sdk/db';
-import { botInfo, getCircle, myCircleSlug, view, members, channelPhoto, cleanTitle, cleanAbout } from '../lib/circles.js';
-
-const DAY = 24 * 60 * 60 * 1000;
+import { botInfo, getCircle, myCircleSlug, view, members } from '../lib/circles.js';
+import { onlineCounts } from '../lib/rooms.js';
+import { MAIN_ROOM, MAX_PARTIES_PER_PLANET } from '../lib/config.js';
 
 export default async function (input, ctx) {
   const user = ctx.initData && ctx.initData.user;
   if (!user || !user.id) throw new EndpointError('Open the club from Telegram', { code: 'NO_USER' });
   const mine = await myCircleSlug(user.id);
   const slug = typeof input.slug === 'string' && input.slug ? input.slug : mine;
-  let c = slug ? await getCircle(slug) : null;
+  const c = slug ? await getCircle(slug) : null;
+  const counts = await onlineCounts();
 
-  // keep the channel's name and photo fresh (once a day, best effort)
-  if (c && Date.now() - (c.updated || 0) > DAY) {
-    try {
-      const chat = await api.getChat({ chat_id: c.chatId });
-      const photo = await channelPhoto(chat);
-      await db.run(sql`UPDATE circles SET title = ${cleanTitle(chat.title)}, username = ${chat.username || ''},
-        about = ${cleanAbout(chat.description)}, photo = ${photo || c.photo}, updated = ${Date.now()} WHERE slug = ${c.slug}`);
-      c = await getCircle(c.slug);
-    } catch {
-      await db.run(sql`UPDATE circles SET updated = ${Date.now()} WHERE slug = ${c.slug}`);
-    }
+  const party = (r, planet) => ({
+    slug: r.slug, title: r.title, access: r.access || 'public', online: counts[r.slug] || 0,
+    targets: String(r.acts || '').includes('targets'), planet: r.planet || '',
+    planetTitle: planet ? planet.title : '', photo: planet && planet.photo && planet.photo.length <= 20000 ? planet.photo : '',
+    ...(r.owner === user.id ? { code: r.code, mine: true } : {}),
+  });
+
+  let parties = [];
+  if (c) {
+    const rows = await db.all(sql`SELECT * FROM rooms WHERE planet = ${c.slug} ORDER BY created ASC LIMIT 10`);
+    parties = rows.map((r) => party(r, c));
   }
+  // live now: public parties with people in them, busiest first
+  const liveRows = await db.all(sql`
+    SELECT r.*, c.title AS p_title, c.photo AS p_photo FROM rooms r LEFT JOIN circles c ON c.slug = r.planet
+    WHERE r.access = 'public' ORDER BY r.created DESC LIMIT 200`);
+  const live = [{ slug: 'main', title: MAIN_ROOM.title, access: 'public', online: counts.main || 0, targets: true, planet: '', planetTitle: '', photo: '' },
+    ...liveRows.map((r) => party(r, r.p_title ? { title: r.p_title, photo: r.p_photo } : null)).filter((p) => p.online > 0)
+      .sort((a, b) => b.online - a.online).slice(0, 12)];
 
-  const top = await db.all(sql`SELECT * FROM circles ORDER BY members DESC, created ASC LIMIT 20`);
-  const channels = await db.all(sql`
-    SELECT b.chat_id, b.title, b.username FROM bot_channels b
-    WHERE b.added_by = ${user.id} AND b.admin = 1
-      AND NOT EXISTS (SELECT 1 FROM circles c WHERE c.chat_id = b.chat_id)
-    ORDER BY b.ts DESC LIMIT 10
-  `);
+  const top = await db.all(sql`SELECT * FROM circles ORDER BY members DESC, created ASC LIMIT 30`);
   const bot = await botInfo();
   return {
     bot: bot.username,
     mine,
+    owns: (await db.get(sql`SELECT slug FROM circles WHERE owner = ${user.id} LIMIT 1`)) ? true : false,
     circle: c ? view(c) : null,
     members: c ? await members(c.slug) : [],
-    top: top.map(view).map((x) => ({ ...x, photo: x.photo })),
-    channels: channels.map((r) => ({ id: r.chat_id, title: r.title, username: r.username })),
+    parties, maxParties: MAX_PARTIES_PER_PLANET,
+    live,
+    top: top.map(view).map((x) => (x.photo.length > 20000 ? { ...x, photo: '' } : x)), // lists stay light
   };
 }
