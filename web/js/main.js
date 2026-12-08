@@ -694,7 +694,6 @@ ui.onEnter(async () => {
     state.xp = m.xp || 0;
     pill.set({ username: m.username || (tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.username) || '', name: m.name, look: m.look, xp: state.xp });
     circles.start(m.circle);
-    setTimeout(() => ui.shop.preloadMira(), 1200); // 3D shop host, ready before the shop opens
   } catch (e) {
     console.error(e);
     const why = e && e.type === 'UNAUTHORIZED'

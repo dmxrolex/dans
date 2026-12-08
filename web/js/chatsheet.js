@@ -129,7 +129,9 @@ export class ChatSheet {
     if (m.kind === 'sys') return `<div class="cs-sys">${esc(m.text)}</div>`;
     const mine = m.kind === 'me' || (this.state.me && m.uid === this.state.me.id);
     const face = m.look ? `<img class="cs-face" src="${faceSrc(m.look, 48)}" alt="">` : '<span class="cs-face"></span>';
-    return `<div class="cs-msg${mine ? ' me' : ''}">${mine ? '' : face}<div class="cs-b">${mine ? '' : `<b class="cs-name" data-p="${m.uid || 0}">${esc(m.name)}</b>`}<span>${esc(m.text)}</span></div></div>`;
+    // the whole line (face, name, bubble) opens the sender's profile
+    const uid = mine && this.state.me ? this.state.me.id : m.uid || 0;
+    return `<div class="cs-msg${mine ? ' me' : ''}${uid > 0 ? ' tap' : ''}" data-p="${uid}">${mine ? '' : face}<div class="cs-b">${mine ? '' : `<b class="cs-name">${esc(m.name)}</b>`}<span>${esc(m.text)}</span></div></div>`;
   }
 
   append(m) {
@@ -142,7 +144,8 @@ export class ChatSheet {
 
   wireNames(root) {
     if (!root) return;
-    root.querySelectorAll('[data-p]').forEach((b) => b.addEventListener('click', () => {
+    const all = root.matches && root.matches('[data-p]') ? [root] : [];
+    all.concat([...root.querySelectorAll('[data-p]')]).forEach((b) => b.addEventListener('click', () => {
       const id = Number(b.dataset.p);
       if (id > 0 && this.ui.onProfile) this.ui.onProfile(id);
     }));

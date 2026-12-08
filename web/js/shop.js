@@ -1,35 +1,34 @@
-// Shop: one horizontal track of sections (Daily Pick, Stars, Characters,
-// Accessories, Emotes) with card art, a purchase confirm pop-up and Mira, our
-// 3D mascot. Everything is priced in Stars (1:1 with Telegram Stars): paid from
-// the Stars balance, or straight from Telegram Stars when the balance is short.
+// Shop, "the showcase" (2026-12-08): a spotlight stage on the left shows whatever
+// you tap, big, with one buy button under it; the right side is tabs + a grid of
+// tiles. No pop-ups: the stage is the confirm. Everything is priced in Stars
+// (1:1 with Telegram Stars): paid from the Stars balance when it covers the
+// price (tap twice), otherwise straight with Telegram Stars (Telegram confirms).
 
-import { parseLook } from './sprites.js';
 import { avatarOf } from './avatar.js';
-import { drawPixel, PIX_TOP } from './pixelchars.js';
-import { portrait } from './inventory.js';
+import { parseLook } from './sprites.js';
+import { CHARACTERS } from './characters.js';
 import { glyph } from './glyphs.js';
 import { play } from './sfx.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (n) => Number(n || 0).toLocaleString('en-US');
+const STAR = (cls = 'sx-cur') => `<img class="${cls}" src="assets/star.svg" alt="">`;
 
-const SECTIONS = [
-  { id: 'featured', name: 'Daily Pick', gl: 'clock' },
-  { id: 'stars', name: 'Stars', img: 'assets/star.svg' },
+const TABS = [
+  { id: 'featured', name: 'For you', gl: 'sparkle' },
   { id: 'character', name: 'Characters', gl: 'person' },
-  { id: 'accessory', name: 'Accessories', gl: 'crown' },
-  { id: 'emote', name: 'Emotes', gl: 'sparkle' },
+  { id: 'emote', name: 'Emotes', gl: 'gift' },
+  { id: 'stars', name: 'Stars', gl: 'plus' },
 ];
-// Painted card art (web/assets/shop). Characters and accessories show the real
-// pixel avatar on top of their backdrop.
-const ART = {
-  acc_crown: 'acc_crown', acc_halo: 'acc_halo', emote_fire: 'emote_fire', emote_hearts: 'emote_hearts',
+const ART = { emote_fire: 'emote_fire', emote_hearts: 'emote_hearts' };
+const ABOUT = {
+  character: 'Premium character, yours forever',
+  emote: 'A burst over your head, any time',
+  pack: 'Top up your balance, 1 Telegram Star = 1 Star',
 };
-const artUrl = (id, cat) => `assets/shop/${ART[id] || (cat === 'soon' ? 'soon' : 'stage')}.webp`;
-const STAR = (cls = 'cur') => `<img class="${cls}" src="assets/star.svg" alt="Stars">`;
-const HEARTS = `<svg class="hearts" viewBox="0 0 120 110" aria-hidden="true"><defs><linearGradient id="hg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb8da"/><stop offset="1" stop-color="#ff2f7d"/></linearGradient></defs>
-<g fill="url(#hg)" stroke="#fff" stroke-width="2.5"><path d="M60 98 C20 70 10 48 22 32 C34 17 52 22 60 36 C68 22 86 17 98 32 C110 48 100 70 60 98 Z"/>
+const HEARTS = `<svg class="sx-hearts" viewBox="0 0 120 110" aria-hidden="true"><defs><linearGradient id="sxh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb8da"/><stop offset="1" stop-color="#ff2f7d"/></linearGradient></defs>
+<g fill="url(#sxh)" stroke="#fff" stroke-width="2.5"><path d="M60 98 C20 70 10 48 22 32 C34 17 52 22 60 36 C68 22 86 17 98 32 C110 48 100 70 60 98 Z"/>
 <path transform="translate(6 6) scale(.36)" d="M60 98 C20 70 10 48 22 32 C34 17 52 22 60 36 C68 22 86 17 98 32 C110 48 100 70 60 98 Z"/>
 <path transform="translate(80 2) scale(.3)" d="M60 98 C20 70 10 48 22 32 C34 17 52 22 60 36 C68 22 86 17 98 32 C110 48 100 70 60 98 Z"/></g>
 <path d="M34 38 C40 30 48 31 52 37" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".8"/></svg>`;
@@ -38,48 +37,41 @@ export class ShopUI {
   constructor(ui, h) {
     this.ui = ui;
     this.h = h;
+    this.tab = 'featured';
+    this.sel = null; // { item } | { pack }
     this.el = $('shop');
+    this.el.className = 'sx hidden';
     this.el.innerHTML = `
-      <div class="bs-bg" aria-hidden="true"></div>
-      <div class="bs-veil" aria-hidden="true"></div>
-      <div class="mira" aria-hidden="true">
-        <div class="mira-glow" aria-hidden="true"></div>
-        <div class="mira-fig" id="miraFig"></div>
-      </div>
-      <header class="bs-head">
-        <div class="bs-title" data-sfx="shop">Shop</div>
-        <div class="bs-wallet">
-          <div class="bs-cur stars" data-sfx="coin"><img src="assets/star.svg" alt="Stars"><b id="starsAmt">0</b><button class="bs-plus" id="starsPlus" aria-label="Get Stars">+</button></div>
-          <div class="bs-cur coins" data-sfx="select"><img src="assets/coin.svg" alt="Coins"><b id="coinsAmt">0</b></div>
-        </div>
-        <button class="bs-close" id="shopClose" data-sfx="close" aria-label="Close">${glyph('close')}</button>
-      </header>
-      <nav class="bs-chips" id="shopChips"></nav>
-      <div class="bs-track" id="shopTrack"></div>
-      <div class="bs-confirm hidden" id="shopConfirm"></div>`;
+      <div class="sx-shell">
+        <header class="sx-top">
+          <div class="sx-title">${glyph('bag')}<b>Shop</b></div>
+          <div class="sx-wallet">
+            <button class="sx-bal" data-tab-go="stars" aria-label="Top up Stars">${STAR('sx-bal-ic')}<b id="starsAmt">0</b><i>${glyph('plus')}</i></button>
+            <span class="sx-bal coin"><img class="sx-bal-ic" src="assets/coin.svg" alt=""><b id="coinsAmt">0</b></span>
+          </div>
+          <button class="sx-x" id="shopClose" data-sfx="close" aria-label="Close">${glyph('close')}</button>
+        </header>
+        <section class="sx-show" id="sxShow" aria-live="polite"></section>
+        <section class="sx-side">
+          <nav class="ios-seg sx-tabs" id="sxTabs" role="tablist"></nav>
+          <div class="sx-grid" id="sxGrid"></div>
+        </section>
+      </div>`;
     $('shopClose').addEventListener('click', () => this.close());
-    $('starsPlus').addEventListener('click', () => this.scrollTo('stars'));
+    this.el.querySelector('[data-tab-go]').addEventListener('click', () => this.setTab('stars'));
     this.el.addEventListener('click', (e) => { if (e.target === this.el) this.close(); });
-    $('shopTrack').addEventListener('scroll', () => this.syncChips(), { passive: true });
     this.timer = setInterval(() => this.tickTimer(), 1000);
   }
 
   get isOpen() { return !this.el.classList.contains('hidden'); }
 
-  // Opens with the 3D host already in place: if she is still loading, wait for
-  // her (briefly) so the shop and the character appear together.
   async open(tab) {
-    if (this.opening) return;
-    this.opening = true;
-    const load = this.preloadMira();
-    if (!this.mira && load) await Promise.race([load, new Promise((r) => setTimeout(r, 4000))]);
-    this.opening = false;
-    this.render();
+    this.tab = tab === 'accessory' ? 'character' : TABS.some((t) => t.id === tab) ? tab : 'featured';
+    this.sel = null;
+    this.render(true);
     this.el.classList.remove('hidden');
-    if (this.mira) this.mira.start();
     this.el.classList.remove('opening'); void this.el.offsetWidth; this.el.classList.add('opening');
     play('shop');
-    requestAnimationFrame(() => this.scrollTo(tab || 'featured', true));
     this.h.onShopOpen();
   }
 
@@ -87,232 +79,213 @@ export class ShopUI {
     if (!this.isOpen) return;
     play('close');
     this.el.classList.add('hidden');
-    $('shopConfirm').classList.add('hidden');
-    if (this.mira) this.mira.stop();
   }
 
-  // The 3D host: loaded once in the background (call early, e.g. after entering
-  // the club) so she is ready the moment the shop opens.
-  preloadMira() {
-    if (this.miraLoad) return this.miraLoad;
-    if (getComputedStyle(this.el.querySelector('.mira')).display === 'none') return null;
-    this.miraLoad = (async () => {
-      try {
-        const { mountMira } = await import('./mira-model.js');
-        this.mira = await mountMira($('miraFig'));
-        if (this.mira) $('miraFig').classList.add('ready');
-        if (this.mira && this.isOpen) this.mira.start();
-      } catch (e) { console.warn('3D host unavailable', e); }
-    })();
-    return this.miraLoad;
-  }
+  // Older callers: "confirm" an item = put it on the stage.
+  confirm({ item, pack }) { this.select(item ? { item } : { pack }); }
 
   setWallet(stars, coins) {
     $('starsAmt').textContent = fmt(stars);
     $('coinsAmt').textContent = fmt(coins);
+    if (this.isOpen && this.sel) this.renderShow(false);
   }
 
   shop() { return this.h.getShop() || {}; }
   owns(id) { const s = this.shop(); return !!(s.owned && s.owned.includes(id)); }
+  items() { return (this.shop().items || []).filter((it) => it.cat !== 'accessory'); }
 
   // Daily pick: one unowned item, the same for everyone, rotating at 00:00 UTC.
   featured() {
-    const items = (this.shop().items || []).filter((it) => !this.owns(it.id));
+    const items = this.items().filter((it) => !this.owns(it.id));
     if (!items.length) return null;
-    const day = Math.floor(Date.now() / 86400000);
-    return items[day % items.length];
+    return items[Math.floor(Date.now() / 86400000) % items.length];
   }
 
-  scrollTo(id, instant) {
-    const sec = this.el.querySelector(`[data-sec="${id}"]`);
-    if (!sec) return;
-    $('shopTrack').scrollTo({ left: sec.offsetLeft - 16, behavior: instant ? 'auto' : 'smooth' });
-    this.setChip(id);
+  setTab(id) {
+    if (id === this.tab) return;
+    this.tab = id;
+    play('tab');
+    this.sel = null;
+    this.render(true);
   }
 
-  setChip(id) {
-    for (const c of $('shopChips').children) c.classList.toggle('on', c.dataset.id === id);
+  select(sel, sound = true) {
+    this.sel = sel;
+    this.armed = false;
+    if (sound) play('select');
+    this.el.querySelectorAll('.sx-tile').forEach((t) => t.classList.toggle('on', t.dataset.k === this.key(sel)));
+    this.renderShow(true);
   }
 
-  syncChips() {
-    const track = $('shopTrack');
-    let best = null;
-    for (const sec of track.querySelectorAll('[data-sec]')) {
-      if (sec.offsetLeft - track.scrollLeft < track.clientWidth * 0.4) best = sec.dataset.sec;
+  key(sel) { return sel ? (sel.item ? 'i:' + sel.item.id : 'p:' + sel.pack.id) : ''; }
+
+  // ------------------------------------------------------------------ render
+  // anim: replay the entrance (opening, new tab); data refreshes redraw quietly.
+  render(anim = false) {
+    const s = this.shop();
+    const before = this.key(this.sel);
+    this.setWallet(s.stars || 0, s.coins || 0);
+    $('sxTabs').innerHTML = TABS.map((t) => `<button class="${t.id === this.tab ? 'on' : ''}" data-tab="${t.id}" role="tab" data-sfx="tab">${glyph(t.gl)}<span>${t.name}</span></button>`).join('');
+    $('sxTabs').querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => this.setTab(b.dataset.tab)));
+
+    const list = [];
+    if (this.tab === 'stars') for (const p of s.packs || []) list.push({ pack: p });
+    else {
+      const f = this.tab === 'featured' ? this.featured() : null;
+      if (f) list.push({ item: f, daily: true });
+      for (const it of this.items()) {
+        if (this.tab !== 'featured' && it.cat !== this.tab) continue;
+        if (f && it.id === f.id) continue;
+        list.push({ item: it });
+      }
+      if (this.tab === 'featured' && (s.packs || []).length) list.push({ topup: true });
     }
-    if (best) this.setChip(best);
+    // keep the current pick if it's on this tab, else the first thing on it
+    if (!this.sel || !list.some((x) => this.key(x) === this.key(this.sel))) this.sel = list.find((x) => !x.topup) || null;
+
+    const grid = $('sxGrid');
+    grid.innerHTML = list.map((x, i) => this.tile(x, i)).join('') + (this.tab === 'stars' ? '' : `<div class="sx-tile soon" style="--i:${list.length}"><span class="sx-soon-ic">${glyph('clock')}</span><b>More soon</b></div>`);
+    grid.querySelectorAll('.sx-tile[data-k]').forEach((t, i) => t.addEventListener('click', () => {
+      const x = list[i];
+      if (x.topup) return this.setTab('stars');
+      this.select(x.item ? { item: x.item } : { pack: x.pack });
+    }));
+    grid.classList.toggle('anim', anim);
+    if (anim) grid.scrollTop = 0;
+    this.el.querySelectorAll('.sx-tile').forEach((t) => t.classList.toggle('on', t.dataset.k === this.key(this.sel)));
+    this.renderShow(anim || before !== this.key(this.sel));
+    this.tickTimer();
+  }
+
+  tile(x, i) {
+    if (x.topup) {
+      return `<button class="sx-tile topup" data-k="topup" style="--i:${i}"><span class="sx-tile-fig">${STAR('sx-tile-star')}</span><b>Top up Stars</b><span class="sx-price ghost">1 : 1</span></button>`;
+    }
+    if (x.pack) {
+      const p = x.pack;
+      return `<button class="sx-tile pack" data-k="p:${p.id}" style="--i:${i}">
+        ${p.tag ? `<i class="sx-tag">${esc(p.tag)}</i>` : ''}
+        <span class="sx-tile-fig">${this.stack(p, 'sx-tile-star')}</span>
+        <b class="sx-amt">${fmt(p.amount)}</b><small class="sx-unit">Stars</small></button>`;
+    }
+    const it = x.item;
+    const owned = this.owns(it.id);
+    return `<button class="sx-tile ${x.daily ? 'daily' : ''} ${owned ? 'owned' : ''}" data-k="i:${it.id}" style="--i:${i}">
+      ${x.daily ? '<i class="sx-tag">Daily pick</i>' : it.premium ? `<i class="sx-tag">${esc(it.premium)}</i>` : ''}
+      <span class="sx-tile-fig">${this.fig(it, 'tile')}</span>
+      <b>${esc(it.name)}</b>
+      ${owned ? `<span class="sx-price owned">${glyph('check')}Owned</span>` : `<span class="sx-price">${STAR()}${fmt(it.price)}</span>`}
+      ${x.daily ? '<small class="sx-timer">New in <b>--</b></small>' : ''}</button>`;
+  }
+
+  // More stars for bigger packs.
+  stack(p, cls) {
+    const packs = this.shop().packs || [];
+    const k = Math.min(3, 1 + Math.floor(Math.max(0, packs.indexOf(p)) / 2));
+    return `<span class="sx-stack k${k}">${STAR(cls).repeat(k)}</span>`;
+  }
+
+  // What stands on a tile or the stage.
+  fig(it, where) {
+    if (it.cat === 'character' && it.part === 0) {
+      const av = avatarOf([it.value, 0, 0, 0, 0, 0, 0, 0]);
+      if (av.kind === '3d') return `<img class="sx-portrait" src="assets/characters/${CHARACTERS[av.index].id}.webp" alt="">`;
+      return `<span class="sx-glyph">${glyph('person')}</span>`;
+    }
+    if (it.cat === 'emote') {
+      const art = ART[it.id] ? `<img class="sx-orb-art" src="assets/shop/${ART[it.id]}.webp" alt="">` : '';
+      return `<span class="sx-orb ${where}">${art}${it.emote === 'hearts' ? HEARTS : ''}</span>`;
+    }
+    return `<span class="sx-glyph">${glyph('sparkle')}</span>`;
+  }
+
+  // The stage: big preview + name + one button.
+  renderShow(anim) {
+    const box = $('sxShow');
+    const sel = this.sel;
+    if (!sel) { box.innerHTML = `<div class="sx-stage"><div class="sx-rays"></div></div><div class="sx-info"><p class="sx-about">Nothing here yet</p></div>`; return; }
+    const s = this.shop();
+    const bal = s.stars || 0;
+    let kicker, name, figure, btn, note = '';
+    const test = (charge, price) => (s.test && charge !== price ? ` · test bot charges ⭐${fmt(charge)}` : '');
+    if (sel.pack) {
+      const p = sel.pack;
+      kicker = 'Stars top-up';
+      name = `${fmt(p.amount)} Stars`;
+      figure = `<div class="sx-big pack">${this.stack(p, 'sx-big-star')}</div>`;
+      btn = `<button class="sx-buy" data-act="pack">Top up ${STAR()}${fmt(p.amount)}</button>`;
+      note = `${ABOUT.pack}${test(p.charge, p.amount)}`;
+    } else {
+      const it = sel.item;
+      const owned = this.owns(it.id);
+      kicker = it.cat === 'character' ? (it.premium ? `${esc(it.premium)} character` : 'Character') : 'Emote';
+      name = esc(it.name);
+      figure = `<div class="sx-big ${it.cat}">${this.fig(it, 'big')}</div>`;
+      if (owned && it.cat === 'emote') {
+        btn = `<button class="sx-buy done" disabled>${glyph('check')}Owned</button>`;
+        note = 'Play it from the emote button in the show';
+      } else if (owned) {
+        const look = parseLook(this.h.getLook());
+        const wearing = look[it.part] === it.value && !this.h.getWornGift();
+        btn = wearing ? `<button class="sx-buy done" disabled>${glyph('check')}Wearing</button>` : `<button class="sx-buy wear" data-act="wear">${glyph('shirt')}Wear</button>`;
+        note = 'Yours forever';
+      } else if (bal >= it.price) {
+        btn = `<button class="sx-buy" data-act="spend">Buy ${STAR()}${fmt(it.price)}</button>`;
+        note = `From your balance · ${fmt(bal)} Stars`;
+      } else {
+        btn = `<button class="sx-buy" data-act="invoice">Pay ${STAR()}${fmt(it.price)}</button>`;
+        note = `${bal ? `Balance ${fmt(bal)} is short, paid` : 'Paid'} with Telegram Stars${test(it.charge, it.price)}`;
+      }
+      if (!owned) note = `${ABOUT[it.cat] || ''}<br>${note}`;
+    }
+    box.innerHTML = `
+      <div class="sx-stage">
+        <div class="sx-rays"></div><div class="sx-spot"></div>
+        <div class="sx-motes">${'<i></i>'.repeat(9)}</div>
+        <div class="sx-podium"></div>
+        <div class="sx-fig ${anim ? 'in' : ''}">${figure}</div>
+      </div>
+      <div class="sx-info ${anim ? 'in' : ''}">
+        <small class="sx-kicker">${kicker}</small>
+        <h2 class="sx-name">${name}</h2>
+        ${btn}
+        <p class="sx-note">${note}</p>
+      </div>`;
+    const b = box.querySelector('[data-act]');
+    if (b) b.addEventListener('click', () => this.act(b));
+  }
+
+  async act(b) {
+    const sel = this.sel;
+    if (!sel) return;
+    if (sel.pack) return this.h.onBuyStars(sel.pack);
+    const it = sel.item;
+    const what = b.dataset.act;
+    if (what === 'wear') { this.h.onEquip(it); play('select'); setTimeout(() => this.render(), 50); return; }
+    if (what === 'invoice') return this.h.onBuyItem(it);
+    // from the balance: first tap arms, second tap buys (no pop-up)
+    if (!this.armed) {
+      this.armed = true;
+      play('tab');
+      b.classList.add('armed');
+      b.innerHTML = `Tap again to buy ${STAR()}${fmt(it.price)}`;
+      clearTimeout(this.armTimer);
+      this.armTimer = setTimeout(() => { if (this.armed) { this.armed = false; this.renderShow(false); } }, 3000);
+      return;
+    }
+    this.armed = false;
+    clearTimeout(this.armTimer);
+    b.disabled = true;
+    const ok = await this.h.onSpend(it);
+    if (ok) { play('buy'); this.render(); } else this.renderShow(false);
   }
 
   tickTimer() {
     if (!this.isOpen) return;
-    const el = this.el.querySelector('.bc-timer b');
+    const el = this.el.querySelector('.sx-timer b');
     if (!el) return;
     const left = 86400000 - (Date.now() % 86400000);
-    const h = Math.floor(left / 3600000), m = Math.floor((left % 3600000) / 60000), s = Math.floor((left % 60000) / 1000);
-    el.textContent = `${h}h ${String(m).padStart(2, '0')}m ${String(s).padStart(2, '0')}s`;
-  }
-
-  render() {
-    const s = this.shop();
-    this.setWallet(s.stars || 0, s.coins || 0);
-    const chips = $('shopChips');
-    chips.innerHTML = SECTIONS.map((c) => `<button class="bs-chip" data-id="${c.id}" data-sfx="tab">${c.img ? `<img src="${c.img}" alt="">` : glyph(c.gl)}<span>${c.name}</span></button>`).join('');
-    for (const c of chips.children) c.addEventListener('click', () => this.scrollTo(c.dataset.id));
-
-    const track = $('shopTrack');
-    track.innerHTML = '';
-    let n = 0;
-    const section = (id, title) => {
-      const sec = document.createElement('section');
-      sec.className = 'bs-sec';
-      sec.dataset.sec = id;
-      sec.innerHTML = `<h3 class="bs-h">${esc(title)}</h3><div class="bs-cards"></div>`;
-      track.append(sec);
-      return sec.querySelector('.bs-cards');
-    };
-
-    const f = this.featured();
-    if (f) {
-      const cards = section('featured', 'Daily Pick');
-      cards.append(this.itemCard(f, n++, true));
-    }
-    const starCards = section('stars', 'Stars');
-    (s.packs || []).forEach((p, i) => starCards.append(this.packCard(p, i, n++)));
-    for (const [cat, title] of [['character', 'Characters'], ['accessory', 'Accessories'], ['emote', 'Emotes']]) {
-      const cards = section(cat, title);
-      for (const it of (s.items || []).filter((x) => x.cat === cat)) cards.append(this.itemCard(it, n++));
-      cards.append(this.soonCard(n++));
-    }
-    this.tickTimer();
-  }
-
-  card(kind, i, extra = '', art = '') {
-    const c = document.createElement('div');
-    c.className = `bc bc-${kind} ${extra}`;
-    c.style.setProperty('--i', i);
-    c.innerHTML = art ? `<img class="bc-img" src="${art}" alt="" loading="lazy" decoding="async"><div class="bc-shade"></div>` : '';
-    return c;
-  }
-
-  // A Stars top-up: you get exactly what you pay. Bigger packs show more stars.
-  packCard(p, i, n) {
-    const c = this.card('pack', n, '');
-    const k = Math.min(3, 1 + Math.floor(i / 2));
-    c.insertAdjacentHTML('beforeend', `
-      ${p.tag ? `<div class="bc-tag blue">${esc(p.tag)}</div>` : ''}
-      <div class="bc-glow"></div>
-      <div class="bc-art pk-art pk-${k}">${Array.from({ length: k }, () => STAR('pk-star')).join('')}</div>
-      <div class="bc-amt">${fmt(p.amount)}</div>
-      <button class="bc-price stars" data-sfx="coin">Top up</button>`);
-    c.querySelector('.bc-price').addEventListener('click', () => this.confirm({ pack: p }));
-    return c;
-  }
-
-  itemCard(it, n, featured) {
-    const owned = this.owns(it.id);
-    const c = this.card(it.cat, n, (featured ? 'featured ' : '') + (owned ? 'owned' : ''), artUrl(it.id, it.cat));
-    c.insertAdjacentHTML('beforeend', `
-      ${featured ? '<div class="bc-tag">DAILY</div><div class="bc-timer">New in <b>--</b></div>' : ''}
-      <div class="bc-name">${esc(it.name)}</div>
-      <div class="bc-art"></div>
-      ${owned ? `<div class="bc-own" aria-label="Owned">${glyph('check')}</div>` : ''}`);
-    const fig = this.itemFig(it, featured ? 150 : 120);
-    if (fig) c.querySelector('.bc-art').append(fig);
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    if (!owned) {
-      btn.className = 'bc-price stars';
-      btn.dataset.sfx = 'coin';
-      btn.innerHTML = `${STAR()}${fmt(it.price)}`;
-      btn.addEventListener('click', () => this.confirm({ item: it }));
-      if (it.premium) c.insertAdjacentHTML('beforeend', `<div class="bc-tag">${esc(it.premium)} PREMIUM</div>`);
-    } else if (it.cat === 'emote') {
-      btn.className = 'bc-price done'; btn.textContent = 'Owned';
-    } else {
-      const look = parseLook(this.h.getLook());
-      const wearing = look[it.part] === it.value && !this.h.getWornGift();
-      btn.className = 'bc-price ' + (wearing ? 'done' : 'equip');
-      btn.textContent = wearing ? 'Wearing' : 'Equip';
-      if (!wearing) btn.addEventListener('click', () => { this.h.onEquip(it); play('select'); this.render(); });
-    }
-    c.append(btn);
-    return c;
-  }
-
-  // What stands on the card art: the character (3D portrait / pixel figure), or
-  // the hearts for Love Burst. The other painted cards need nothing on top.
-  itemFig(it, size) {
-    if (it.cat === 'character' && it.part === 0) {
-      const av = avatarOf([it.value, 0, 0, 0, 0, 0, 0, 0]);
-      if (av.kind === '3d') {
-        const img = portrait(av.index).cloneNode();
-        img.className = 'bc-portrait';
-        img.style.width = img.style.height = size + 'px';
-        return img;
-      }
-    }
-    if (it.cat === 'emote') {
-      if (it.emote !== 'hearts') return null;
-      const d = document.createElement('div');
-      d.className = 'bc-hearts';
-      d.innerHTML = HEARTS;
-      return d;
-    }
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const cv = document.createElement('canvas');
-    cv.width = cv.height = size * dpr;
-    cv.style.width = cv.style.height = size + 'px';
-    const av = avatarOf(parseLook(this.h.getLook()));
-    if (av.kind !== 'pix') return null;
-    drawPixel(cv.getContext('2d'), av.ci, av.vi, 'm0', 0, cv.width / 2, cv.height - 2 * dpr, cv.height * 0.94 / (PIX_TOP + 4));
-    return cv;
-  }
-
-  soonCard(n) {
-    const c = this.card('soon', n, '', artUrl('', 'soon'));
-    c.insertAdjacentHTML('beforeend', '<div class="bc-name">Coming soon</div><div class="bc-art"></div><div class="bc-soon">New drops every season</div>');
-    return c;
-  }
-
-  // Purchase confirm pop-up. Items: paid from the Stars balance when it covers the
-  // price, otherwise straight with Telegram Stars. Packs: a 1:1 top-up.
-  confirm({ item, pack }) {
-    const box = $('shopConfirm');
-    const s = this.shop();
-    const bal = s.stars || 0;
-    const fromBalance = !!item && bal >= item.price;
-    // the test bot charges 1 Star per invoice; say so instead of pretending
-    const charge = pack ? pack.charge : item.charge;
-    const testNote = s.test && !fromBalance && charge !== (pack ? pack.amount : item.price) ? `<small class="cf-test">Test bot: Telegram charges ⭐${fmt(charge)}</small>` : '';
-    const sub = pack
-      ? `${STAR('cf-cur')}<span>1 Telegram Star = 1 Star</span>`
-      : fromBalance
-        ? `${STAR('cf-cur')}<span>From your balance · ${fmt(bal)} left before</span>`
-        : `${STAR('cf-cur')}<span>${bal ? `Balance ${fmt(bal)} is short, pay with Telegram Stars` : 'Paid with Telegram Stars'}</span>`;
-    const art = item ? artUrl(item.id, item.cat) : '';
-    box.innerHTML = `
-      <div class="cf-card">
-        <div class="cf-art ${pack ? 'cf-pack' : ''}">${art ? `<img class="bc-img" src="${art}" alt=""><div class="bc-shade"></div>` : `<div class="bc-glow"></div>${STAR('cf-bigstar')}`}</div>
-        <div class="cf-body">
-          <div class="cf-title">${pack ? `${fmt(pack.amount)} Stars` : esc(item.name)}</div>
-          <div class="cf-sub">${sub}</div>${testNote}
-          <div class="cf-btns">
-            <button class="bc-price no" data-sfx="close" aria-label="Cancel">${glyph('close')}</button>
-            <button class="bc-price stars go" data-sfx="coin">${pack ? `Pay ${STAR()}${fmt(pack.amount)}` : `${fromBalance ? 'Buy' : 'Pay'} ${STAR()}${fmt(item.price)}`}</button>
-          </div>
-        </div>
-      </div>`;
-    if (item) { const fig = this.itemFig(item, 150); if (fig) box.querySelector('.cf-art').append(fig); }
-    box.classList.remove('hidden');
-    play('open');
-    box.querySelector('.no').addEventListener('click', () => box.classList.add('hidden'));
-    box.addEventListener('click', (e) => { if (e.target === box) box.classList.add('hidden'); }, { once: true });
-    box.querySelector('.go').addEventListener('click', async () => {
-      box.classList.add('hidden');
-      if (pack) return this.h.onBuyStars(pack);
-      if (!fromBalance) return this.h.onBuyItem(item);
-      const ok = await this.h.onSpend(item);
-      if (ok) { play('buy'); this.render(); }
-    });
+    const h = Math.floor(left / 3600000), m = Math.floor((left % 3600000) / 60000);
+    el.textContent = `${h}h ${String(m).padStart(2, '0')}m`;
   }
 }
