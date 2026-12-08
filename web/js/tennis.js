@@ -199,7 +199,7 @@ export class Tennis {
     this.hud.classList.remove('hidden');
     document.body.classList.add('tt-on');
     const back = side === 'a' ? -1 : 1;
-    this.stage.ttCam = { pos: new THREE.Vector3(this.endX(side, 2.5), T.top + 1.75, T.z), look: new THREE.Vector3(T.x - back * 0.5, T.top - 0.05, T.z) };
+    this.stage.ttCam = { pos: new THREE.Vector3(this.endX(side, 2.6), T.top + 1.6, T.z), look: new THREE.Vector3(T.x - back * 0.5, T.top - 0.05, T.z) };
     this.ui.setShowButton(null);
     this.play('tap');
     if (this.onSeat) this.onSeat(true);
@@ -265,7 +265,7 @@ export class Tennis {
   update(dt) {
     const I = this.info, T = this.T;
     const show = !!I && (I.seats.a || I.seats.b);
-    this.board.visible = !!show;
+    this.board.visible = !!show && !this.side; // players read the HUD score
     for (const s of ['a', 'b']) this.paddles[s].g.visible = !!(show && I.seats[s]);
     if (!show) { this.ball.visible = false; this.ballShadow.visible = false; return; }
     const now = this.clock.now();

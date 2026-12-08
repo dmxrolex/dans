@@ -938,7 +938,8 @@ function frame() {
     tl,
     now,
     dt,
-    avatars: settings.bots ? [...state.avatars.values()] : [...state.avatars.values()].filter((a) => !a.isBot),
+    // (at the tennis table my own character is hidden: my paddle stands for me and the view stays clear)
+    avatars: [...state.avatars.values()].filter((a) => (settings.bots || !a.isBot) && !(a.isMe && a.tt)),
     names: settings.names,
     meId: state.me ? state.me.id : null,
     spotlight: state.spotlight,
