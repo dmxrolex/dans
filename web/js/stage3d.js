@@ -790,6 +790,7 @@ export class Stage3D {
   emote(id, kind, dir) {
     const v = this.views.get(id);
     if (!v) return;
+    if (kind === 'jump') { v.jump = 1e-4; return; }
     if (kind === 'plane') {
       // thrown the way the dancer last moved, else towards the stage, with a little spread
       const a = v.a || {};
@@ -1082,6 +1083,11 @@ export class Stage3D {
         v.sprite.scale.set(PFW * PIX * scale, PFH * PIX * scale, 1);
         pf = { dy: -(PFH - PIXEL_FOOT) * PIX * scale };
         lift = this.danceFlair(v, a, tl, dt);
+      }
+      if (v.jump) { // jump (Space on a computer): a quick hop, everyone sees it
+        v.jump += dt;
+        const p = v.jump / 0.6;
+        if (p >= 1) v.jump = 0; else gy += 3.6 * p * (1 - p);
       }
       v.group.position.set(wx, gy, wz);
       faceCam(v.sprite);

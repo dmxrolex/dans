@@ -70,6 +70,7 @@ export default async function (input, ctx) {
   if (typeof input.emote === 'string' && input.emote) {
     const it = SHOP_ITEMS.find((x) => x.cat === 'emote' && x.emote === input.emote);
     if (input.emote === 'plane') emoteSql = 'plane'; // free activity (quick-access tray)
+    else if (input.emote === 'jump') emoteSql = 'jump'; // free: Space on a computer
     else if (it && (await ownedSet(user.id)).has(it.id)) emoteSql = it.emote;
   }
 

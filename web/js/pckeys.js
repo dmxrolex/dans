@@ -3,7 +3,7 @@
 // game logic stays in one place; on a computer each button shows its key.
 //
 //   W A S D / arrows  walk          Q / E  turn (controls.js)    drag  look around
-//   Space (hold)      paper plane   F      join / exit / sit / stand
+//   Space             jump          Shift (hold) paper plane    F  join / exit / sit / stand
 //   Enter or T        chat          1–6    dance moves           B  shop
 //   I                 wardrobe      C      circles               P  friends
 //   V                 camera        M      sound                 H  show / hide this help
@@ -11,12 +11,12 @@
 const $ = (id) => document.getElementById(id);
 
 const KEYS = [
-  ['F', 'showBtn'], ['Space', 'planeBtn'], ['Enter', 'chatBtn'], ['B', 'shopBtn'], ['I', 'wardrobeBtn'],
+  ['F', 'showBtn'], ['Shift', 'planeBtn'], ['Enter', 'chatBtn'], ['B', 'shopBtn'], ['I', 'wardrobeBtn'],
   ['C', 'circleBtn'], ['P', 'friendsBtn'], ['V', 'camBtn'], ['M', 'muteBtn'],
 ];
 
 const HELP = [
-  ['WASD', 'Walk'], ['Q E / drag', 'Look around'], ['Space', 'Paper plane (hold)'], ['F', 'Join · exit · sit'],
+  ['WASD', 'Walk'], ['Q E / drag', 'Look around'], ['Space', 'Jump'], ['Shift', 'Paper plane (hold)'], ['F', 'Join · exit · sit'],
   ['Enter', 'Chat'], ['1–6', 'Dance moves'], ['B I C P', 'Shop · wardrobe · circles · friends'], ['V M', 'Camera · sound'],
 ];
 
@@ -34,7 +34,7 @@ function usable(b) {
   return !!b && !b.disabled && !b.classList.contains('hidden') && b.getClientRects().length > 0 && getComputedStyle(b).visibility !== 'hidden';
 }
 
-export function installPcKeys() {
+export function installPcKeys(h = {}) {
   if (!isComputer()) return;
   document.body.classList.add('pc');
   for (const [k, id] of KEYS) {
@@ -77,8 +77,8 @@ export function installPcKeys() {
     if (typing(e) || e.ctrlKey || e.metaKey || e.altKey) return;
     if (!entered()) return;
     const k = e.key;
-    if (k === ' ') {
-      e.preventDefault();
+    if (k === ' ') { e.preventDefault(); if (!e.repeat && h.jump) h.jump(); return; }
+    if (k === 'Shift') {
       if (!e.repeat && !planeDown) planeDown = ptr('pointerdown');
       return;
     }
@@ -104,7 +104,7 @@ export function installPcKeys() {
     if (done) e.preventDefault();
   });
   window.addEventListener('keyup', (e) => {
-    if (e.key === ' ' && planeDown) { planeDown = false; ptr('pointerup'); e.preventDefault(); }
+    if (e.key === 'Shift' && planeDown) { planeDown = false; ptr('pointerup'); e.preventDefault(); }
   });
   window.addEventListener('blur', () => { if (planeDown) { planeDown = false; ptr('pointerup'); } });
 }

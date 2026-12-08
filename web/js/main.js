@@ -26,7 +26,7 @@ installUiJuice();
 fillGlyphs();
 initI18n(tg); // interface language (Settings → Language); translates the page as it is built
 installTips();
-installPcKeys(); // keyboard shortcuts + key badges on computers
+installPcKeys({ jump: () => jump() }); // keyboard shortcuts + key badges on computers
 const settings = loadSettings();
 
 const SYNC_MS = 1500;
@@ -669,6 +669,19 @@ for (const b of makeBots()) {
   const a = makeAvatar(b.id, b.name, b.look, b.x, b.y, 0, { isBot: true, seed: b.seed, show: true });
   state.bots.push(a);
   state.avatars.set(a.id, a);
+}
+
+// ---------- jump (Space on a computer) ----------
+let jumpReady = 0;
+function jump() {
+  const me = state.me;
+  if (!me || me.sit) return;
+  const now = performance.now();
+  if (now < jumpReady) return;
+  jumpReady = now + 650;
+  scene.emote(me.id, 'jump');
+  state.pendingEmote = 'jump';
+  syncSoon();
 }
 
 // ---------- enter ----------
