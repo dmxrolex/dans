@@ -6,8 +6,9 @@
 // glow with the music. Murals use our own pixel characters (original art).
 
 import * as THREE from '../vendor/three.module.min.js';
-import { getSheet, frameRect } from './sprites.js';
-import { box, circle } from './collide.js';
+import { box, circle, grid } from './collide.js';
+import { buildProps, updateProps } from './props.js';
+import { buildIsland, updateIsland } from './island.js';
 
 const FONT = '"Lilita One", Rubik, system-ui, sans-serif'; // no pixel fonts (owner 2026-12-09)
 export const BOOTH_SCALE = 1.45; // DJ desk + gear size (see the DJ booth build)
@@ -16,7 +17,7 @@ const ROOM = { x: 34, zBack: -13, zFront: 44, h: 17 };
 
 const hsl = (h, s, l) => new THREE.Color().setHSL((((h % 360) + 360) % 360) / 360, s, l);
 
-function canvasTex(w, h, draw, opts = {}) {
+export function canvasTex(w, h, draw, opts = {}) {
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
   draw(c.getContext('2d'), w, h);
@@ -124,47 +125,6 @@ function skirtTexture() {
   }, { repeat: [5, 1] });
 }
 
-// Neon mural: one of our pixel characters blown up with a glowing outline + a word.
-function muralTexture(look, word, hue, extra) {
-  return canvasTex(512, 512, (x, w, h) => {
-    x.clearRect(0, 0, w, h);
-    const sheet = getSheet(look);
-    const r = frameRect(sheet, 'dance', extra === 'flip' ? 1 : 0);
-    // pixel character
-    const scale = 9;
-    const cw = r.w * scale, ch = r.h * scale;
-    const ox = (w - cw) / 2, oy = 30;
-    const tmp = document.createElement('canvas');
-    tmp.width = r.w; tmp.height = r.h;
-    const tx = tmp.getContext('2d');
-    tx.drawImage(sheet.image, r.x, r.y, r.w, r.h, 0, 0, r.w, r.h);
-    x.imageSmoothingEnabled = false;
-    x.shadowColor = `hsl(${hue}, 100%, 60%)`; x.shadowBlur = 40;
-    for (let k = 0; k < 2; k++) x.drawImage(tmp, 0, 0, r.w, r.h, ox, oy, cw, ch);
-    x.shadowBlur = 0;
-    x.drawImage(tmp, 0, 0, r.w, r.h, ox, oy, cw, ch);
-    // neon frame
-    x.strokeStyle = `hsl(${hue + 40}, 100%, 70%)`; x.lineWidth = 6;
-    x.shadowColor = x.strokeStyle; x.shadowBlur = 24;
-    x.strokeRect(14, 14, w - 28, h - 28);
-    // word
-    x.font = `700 74px ${FONT}`;
-    x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.lineWidth = 10; x.strokeStyle = `hsl(${hue + 180}, 100%, 60%)`;
-    x.shadowColor = x.strokeStyle; x.shadowBlur = 30;
-    x.strokeText(word, w / 2, h - 62);
-    x.shadowBlur = 0;
-    x.fillStyle = '#ffffff';
-    x.fillText(word, w / 2, h - 62);
-    // sparkles
-    x.fillStyle = '#ffffff';
-    for (let i = 0; i < 14; i++) {
-      const sx = 30 + Math.random() * (w - 60), sy = 30 + Math.random() * (h - 160), s = 3 + Math.random() * 5;
-      x.fillRect(sx - s, sy - 1, s * 2, 2); x.fillRect(sx - 1, sy - s, 2, s * 2);
-    }
-  });
-}
-
 // ---------------- the venue ----------------
 export class Venue {
   constructor(scene, opts) {
@@ -175,6 +135,9 @@ export class Venue {
     this.colliders = [];   // floor shapes people can't walk through (collide.js)
     this.onFrontWall = []; // hidden in the top-down view (the front wall is cut away there)
     this.build();
+    buildProps(this, { canvasTex, roundedBox, ROOM, FONT });
+    buildIsland(this, { canvasTex, roundedBox, ROOM });
+    this.grid = grid(this.colliders); // fast lookups for walkers
   }
 
   add(mesh, x = 0, y = 0, z = 0) { mesh.position.set(x, y, z); this.S.add(mesh); return mesh; }
@@ -232,13 +195,11 @@ export class Venue {
     floor.rotation.x = -Math.PI / 2;
     this.add(floor, 0, 0, (ROOM.zFront + ROOM.zBack) / 2);
 
+    // Open-air since 2026-12-08 (owner): no side walls, entrance wall or ceiling; the club
+    // is a deck on an island (island.js). Only the DJ wall stays. LED strips mark the edge.
     const wallTex = panelTexture();
     const sideLen = ROOM.zFront - ROOM.zBack;
     for (const side of [-1, 1]) {
-      const wall = new THREE.Mesh(new THREE.PlaneGeometry(sideLen, ROOM.h), lam('#ffffff', { map: wallTex }));
-      wall.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2;
-      this.add(wall, side * ROOM.x, ROOM.h / 2, (ROOM.zFront + ROOM.zBack) / 2);
-      // skirting light strip
       const strip = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.12, sideLen), this.neonMat2);
       this.add(strip, side * (ROOM.x - 0.05), 0.3, (ROOM.zFront + ROOM.zBack) / 2);
     }
@@ -250,67 +211,24 @@ export class Venue {
       const strip = new THREE.Mesh(new THREE.BoxGeometry(w, 0.12, 0.08), this.neonMat2);
       this.add(strip, side * (17 + w / 2), 0.3, ROOM.zBack + 0.06);
     }
-    const front = new THREE.Mesh(new THREE.PlaneGeometry(ROOM.x * 2, ROOM.h), lam('#ffffff', { map: wallTex }));
-    front.rotation.y = Math.PI;
-    this.add(front, 0, ROOM.h / 2, ROOM.zFront);
-    const ceilTex = canvasTex(256, 256, (x, w, h) => {
-      x.fillStyle = '#0b0d14'; x.fillRect(0, 0, w, h);
-      x.strokeStyle = '#151a26'; x.lineWidth = 4;
-      for (let i = 0; i <= 4; i++) { x.beginPath(); x.moveTo(i * 64, 0); x.lineTo(i * 64, h); x.stroke(); x.beginPath(); x.moveTo(0, i * 64); x.lineTo(w, i * 64); x.stroke(); }
-      x.fillStyle = 'rgba(255,255,255,0.5)';
-      for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) x.fillRect(i * 64 + 31, j * 64 + 31, 2, 2);
-    }, { repeat: [12, 10] });
-    const ceil = new THREE.Mesh(new THREE.PlaneGeometry(ROOM.x * 2, sideLen), lam('#ffffff', { map: ceilTex }));
-    ceil.rotation.x = Math.PI / 2;
-    this.add(ceil, 0, ROOM.h, (ROOM.zFront + ROOM.zBack) / 2);
-
-    // wall LED strips (vertical) on both side walls
+    this.add(new THREE.Mesh(new THREE.BoxGeometry(ROOM.x * 2, 0.12, 0.08), this.neonMat2), 0, 0.3, ROOM.zFront - 0.05);
     this.wallLeds = [];
-    for (const side of [-1, 1]) {
-      for (let i = 0; i < 12; i++) {
-        const mat = new THREE.MeshBasicMaterial({ color: '#ffffff', fog: false });
-        const z = ROOM.zBack + 3 + i * 5;
-        const led = new THREE.Mesh(new THREE.BoxGeometry(0.1, ROOM.h - 2, 0.16), mat);
-        this.add(led, side * (ROOM.x - 0.06), ROOM.h / 2, z);
-        this.wallLeds.push({ mat, i, side });
-      }
-    }
 
-    // columns with LED rings
+    // LED light posts along the deck edges (they were full-height roof columns;
+    // open air now, so they stay low and the walking camera passes over them)
     this.colRings = [];
     for (const x of [-(ROOM.x - 1.6), ROOM.x - 1.6]) for (const z of [-2, 9, 20, 31, 41]) {
-      this.add(new THREE.Mesh(roundedBox(1.1, ROOM.h, 1.1, 0.12), metal), x, ROOM.h / 2, z);
+      this.add(new THREE.Mesh(roundedBox(1.1, 3.4, 1.1, 0.12), metal), x, 1.7, z);
       this.colliders.push(box(x - 0.55, z - 0.55, x + 0.55, z + 0.55));
       for (let k = 0; k < 4; k++) {
         const mat = new THREE.MeshBasicMaterial({ color: '#ffffff', fog: false });
         const ring = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.1, 1.2), mat);
-        this.add(ring, x, 2 + k * 3.5, z);
+        this.add(ring, x, 0.7 + k * 0.75, z);
         this.colRings.push({ mat, k });
       }
     }
 
-    // ---- neon murals on the side walls (glow with the music)
-    const murals = [
-      { look: '3.0.0.0.0.2.0.1', word: 'DROP!', hue: 120 },
-      { look: '1.4.1.4.1.1.0.3', word: 'VIBE', hue: 300 },
-      { look: '7.1.0.0.3.4.0.4', word: 'CLUB NEON', hue: 190, flip: true },
-      { look: '4.4.0.0.2.0.2.6', word: 'BASS', hue: 40 },
-      { look: '5.0.0.0.0.8.2.1', word: 'DANCE', hue: 270, flip: true },
-      { look: '2.5.2.4.0.4.5.5', word: 'LOVE', hue: 330 },
-    ];
-    this.murals = [];
-    murals.forEach((m, i) => {
-      const side = i % 2 ? 1 : -1;
-      const z = [-6, -6, 12, 12, 30, 30][i];
-      const mat = new THREE.MeshBasicMaterial({
-        map: muralTexture(m.look, m.word, m.hue, m.flip ? 'flip' : null),
-        transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
-      });
-      const plane = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), mat);
-      plane.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2;
-      this.add(plane, side * (ROOM.x - 0.12), 7.2, z);
-      this.murals.push({ mat, i });
-    });
+    this.murals = []; // the wall murals went with the walls (2026-12-08)
 
     // ---- stage
     const stage = this.add(new THREE.Mesh(roundedBox(22, 1.2, 8, 0.12), darkMetal), 0, 0.6, -5.6);
@@ -573,6 +491,8 @@ export class Venue {
     this.colliders.push(box(-5.5, ROOM.zFront - 2.25, 5.5, ROOM.zFront - 0.95));
     this.add(new THREE.Mesh(roundedBox(11.4, 0.08, 1.6, 0.03), metal), 0, 1.19, ROOM.zFront - 1.6);
     this.add(new THREE.Mesh(new THREE.BoxGeometry(11, 0.06, 0.05), this.neonMat2), 0, 0.15, ROOM.zFront - 2.27);
+    // back-bar cabinet (the shelves used to hang on the entrance wall)
+    this.onFrontWall.push(this.add(new THREE.Mesh(roundedBox(11.8, 4.4, 0.35, 0.06), darkMetal), 0, 2.2, ROOM.zFront + 0.05));
     for (let k = 0; k < 2; k++) this.onFrontWall.push(this.add(new THREE.Mesh(roundedBox(11, 0.08, 0.5, 0.02), metal), 0, 2.4 + k * 1.1, ROOM.zFront - 0.3));
     const bottleGeo = new THREE.CylinderGeometry(0.09, 0.11, 0.55, 8);
     const bottles = new THREE.InstancedMesh(bottleGeo, new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.85, fog: false }), 60);
@@ -606,6 +526,8 @@ export class Venue {
 
   // ---------------- per frame ----------------
   update(tl, hue, t, dt, spec, title) {
+    updateProps(this, tl, t);
+    updateIsland(this, t);
     const e = tl.energy, kick = tl.kick;
     const beat = Math.floor(tl.beatF);
     const drop = tl.isDrop;

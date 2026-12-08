@@ -30,8 +30,9 @@ const SYNC_MS = 1500;
 const DEV_SHIFT = inTelegram ? 0 : Number(new URLSearchParams(location.search).get('shift')) || 0;
 const GLIDE_SPEED = 0.3; // how fast avatars slide into their spot (floor units per second)
 const RUN_SPEED = 5.2;   // walking around the club (world units per second)
-// Where you can walk (world units): the club minus the stage.
-const WALK = { x0: -32.6, x1: 32.6, z0: 0.4, z1: 42.8 };
+// Where you can walk (world units): the whole club, behind the stage too (2026-12-08);
+// the stage, furniture and pillars are floor colliders (props.js, collide.js).
+const WALK = { x0: -32.6, x1: 32.6, z0: -12.2, z1: 42.8 };
 const PLAYER_R = 0.35;    // walker radius for collisions (world units)
 // Close enough to the dance floor to join the show (floor fractions).
 const JOIN_ZONE = { x0: -0.1, x1: 1.1, y0: -0.12, y1: 1.18 };
@@ -567,9 +568,13 @@ function moveMe(dt) {
   let wx = FLOOR.x0 + me.x * SX, wz = FLOOR.z0 + me.y * SY;
   if (sp > 0.01) {
     const step = RUN_SPEED * Math.min(1, sp) * dt;
-    wx = Math.min(WALK.x1, Math.max(WALK.x0, wx + (vx / sp) * step));
-    wz = Math.min(WALK.z1, Math.max(WALK.z0, wz + (vz / sp) * step));
-    [wx, wz] = resolve(wx, wz, PLAYER_R, scene.venue.colliders);
+    // small sub-steps so a slow frame can't jump through a chair or a table edge
+    const n = Math.max(1, Math.ceil(step / (PLAYER_R * 0.6)));
+    for (let i = 0; i < n; i++) {
+      wx = Math.min(WALK.x1, Math.max(WALK.x0, wx + (vx / sp) * step / n));
+      wz = Math.min(WALK.z1, Math.max(WALK.z0, wz + (vz / sp) * step / n));
+      [wx, wz] = resolve(wx, wz, PLAYER_R, scene.venue.grid);
+    }
     me.dirX = vx / sp; me.dirZ = vz / sp;
     me.walkPhase += step * 2.4;
     me.facing = me.dirX < 0 ? -1 : 1;
@@ -583,6 +588,27 @@ function moveMe(dt) {
   me.tx = me.x; me.ty = me.y;
   const near = me.x > JOIN_ZONE.x0 && me.x < JOIN_ZONE.x1 && me.y > JOIN_ZONE.y0 && me.y < JOIN_ZONE.y1;
   ui.setShowButton(near ? 'join' : null);
+  checkZones(wx, wz);
+}
+
+// Walk-in spots (props.js venue.zones): stepping onto one opens its panel once;
+// it re-arms after you walk off it.
+let zoneIn = null;
+function checkZones(wx, wz) {
+  const zones = scene.venue.zones || [];
+  const hit = zones.find((zn) => Math.hypot(wx - zn.x, wz - zn.z) < zn.r);
+  if (!hit) {
+    if (zoneIn && Math.hypot(wx - zoneIn.x, wz - zoneIn.z) > zoneIn.r + 0.6) zoneIn = null;
+    return;
+  }
+  if (hit === zoneIn) return;
+  zoneIn = hit;
+  if (document.querySelector('.settings:not(.hidden), .sx:not(.hidden), .inv:not(.hidden), #chatSheet:not(.hidden)')) return;
+  controls.release();
+  haptic('light');
+  if (hit.id === 'circles') circles.open(null, true);
+  else if (hit.id === 'shop') ui.openShop();
+  else if (hit.id === 'rooms') rooms.open();
 }
 
 // ---------- bots (test crowd) ----------

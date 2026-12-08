@@ -17,7 +17,8 @@ import { avatarOf } from './avatar.js';
 import { makePixelDancer, frameOf, pixelTick, PFW, PFH, PIX_TOP, PIXEL_FOOT, PIXEL_CHARS, DANCE_FLAIR } from './pixelchars.js';
 import { DJ_NAME } from './music.js';
 import { makePost } from './bloom.js';
-import { Venue } from './venue.js';
+import { Venue, canvasTex } from './venue.js';
+import { skyTexture, NIGHT } from './island.js';
 import { DiscoBall } from './discoball.js';
 import { PaperPlanes } from './paperplane.js';
 import { PlaneTargets } from './targets.js';
@@ -53,7 +54,7 @@ const DJ_CLIP_SETS = {
 // looking down at `pitch` radians, fixed (no turning). Distance scales with zoom.
 // Everything above `cut` metres is cut away so the room reads like a dollhouse.
 // Walking camera: low behind the character (owner 2026-12-09: the old 52° view was too high).
-const TOPDOWN = { pitch: 0.42, fov: 44, dist: 10.5, ahead: 2.2, lookY: 1.5, cut: 11, wallZ: 43.2 };
+const TOPDOWN = { pitch: 0.42, fov: 44, dist: 10.5, ahead: 2.2, lookY: 1.5, cut: 11 };
 
 // Characters are upright cards that turn to face the camera (not camera-facing
 // sprites), so with a steep camera they still stand in front of what is behind
@@ -122,7 +123,7 @@ export class Stage3D {
     if (/[?&]nopost\b/.test(location.search)) this.post.enabled = false;
 
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(50, 1, 0.1, 170);
+    this.camera = new THREE.PerspectiveCamera(50, 1, 0.1, 180);
     this.topView = false;          // walking-around camera active
     this.roamFocus = new THREE.Vector3();
     this.cutPlanes = [new THREE.Plane(new THREE.Vector3(0, -1, 0), TOPDOWN.cut)];
@@ -238,8 +239,10 @@ export class Stage3D {
   // ------------------------------------------------------------ build
   build() {
     const S = this.scene;
-    S.background = new THREE.Color('#0d1a22');
-    S.fog = new THREE.Fog('#7fd6c8', 40, 130);
+    // open-air island club at night (island.js): starry sky, fog = the sky's horizon
+    S.background = skyTexture(canvasTex);
+    S.fog = new THREE.Fog(NIGHT, 55, 165);
+    this.night = new THREE.Color(NIGHT);
 
     this.hemi = new THREE.HemisphereLight('#ffffff', '#5a8a8a', 2.4);
     S.add(this.hemi);
@@ -875,8 +878,8 @@ export class Stage3D {
     this.adaptQuality(dt);
     const dark = this.disco.dark; // blackout moments from the disco ball's light show
     const fogCol = hsl(hue, 0.45, (brk ? 0.35 : 0.62 + 0.08 * kick * e) * (1 - 0.7 * dark));
-    this.scene.fog.color.copy(fogCol);
-    this.scene.background.copy(hsl(hue, 0.35, 0.12 * (1 - 0.6 * dark)));
+    // the haze takes a little of the light show; far away it is the night sky
+    this.scene.fog.color.copy(this.night).lerp(fogCol, 0.18).multiplyScalar(1 - 0.5 * dark);
     this.hemi.intensity = 2.4 * (1 - 0.72 * dark);
     this.dirLight.intensity = 2.2 * (1 - 0.8 * dark);
     this.paintBackdrop(hue, e * (1 - dark), kick, brk || dark > 0.5);
@@ -1194,17 +1197,15 @@ export class Stage3D {
     const dist = TOPDOWN.dist * (S.zoom || 1);
     const halfW = dist * Math.tan((TOPDOWN.fov * Math.PI) / 360) * this.aspect;
     const [wx, wz] = floorToWorld(S.roam.x, S.roam.y);
-    // keep the side walls near the screen edges where the room is wider than the view
-    const mx = Math.max(0, 15 - halfW * 0.5);
-    const goal = new THREE.Vector3(clamp(wx, -mx, mx), TOPDOWN.lookY, wz - TOPDOWN.ahead);
+    // open-air club (2026-12-08): the camera follows the walker anywhere, past the railing too
+    const goal = new THREE.Vector3(wx, TOPDOWN.lookY, wz - TOPDOWN.ahead);
     const k = this.roamSnap ? 1 : 1 - Math.exp(-dt * 8);
     this.roamSnap = false;
     this.roamFocus.lerp(goal, k);
     const f = this.roamFocus;
-    // behind: never through the entrance wall; when it is close, rise instead of backing up
-    const back = Math.cos(p) * dist, room = Math.max(1.5, TOPDOWN.wallZ - f.z);
-    const h = Math.min(back, room);
-    cam.position.set(f.x, f.y + Math.sin(p) * dist + (back - h) * 0.55, f.z + h);
+    // behind and above you; no entrance wall to dodge any more
+    const back = Math.cos(p) * dist;
+    cam.position.set(f.x, f.y + Math.sin(p) * dist, f.z + back);
     const bob = this.beatBob(S, S.tl, dt);
     cam.position.y += bob;
     cam.lookAt(f.x, f.y + bob * 0.6, f.z);

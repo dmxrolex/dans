@@ -12,7 +12,7 @@ export const ACTIVE_WINDOW_MS = 20000;
 // Positions are fractions of the dance floor (0..1 = the floor). Players can
 // roam the whole club, so values outside 0..1 are allowed up to these limits.
 export const POS_X = [-1.8, 2.8];
-export const POS_Y = [-0.05, 4.85];
+export const POS_Y = [-1.45, 4.85]; // -1.45 = behind the stage (walkable since 2026-12-08)
 // Player state bits sent with every sync.
 export const STATE_SHOW = 1;   // joined the show (dancing on the floor)
 export const STATE_WALK = 2;   // running right now

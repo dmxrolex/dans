@@ -19,7 +19,7 @@ const MAX = 14;       // planes alive at once
 const TRAIL = 34;     // trail points
 const SIZE = 2.3;     // drawn size (the model below is ~0.7 long)
 const LIE = 3.2;      // seconds lying on the floor before fading out
-const ROOM = { x0: -33.8, x1: 33.8, z0: -12.5, z1: 43.4, top: 10 };
+const ROOM = { x0: -90, x1: 90, z0: -12.5, z1: 110, top: 10 }; // open-air since 2026-12-08: only the DJ wall stops planes
 const STAGE_Z = 0;    // the stage deck (y 1.2) is everything behind this line
 const DECK_Y = 1.2;
 const BOOTH = { x0: -4, x1: 4, z0: -6.6, z1: -1.1, top: 4 }; // desk, gear and the DJ
@@ -59,7 +59,7 @@ export class PaperPlanes {
     this.shadowTex = shadowTexture();
     this.solids = colliders.map((c) => {
       const tall = c.r === undefined && c.x1 - c.x0 < 1.3 && Math.abs(c.x0 + c.x1) > 40;
-      return { ...c, top: tall ? 99 : c.r !== undefined ? 1.05 : 1.3 };
+      return { ...c, top: c.top != null ? c.top : tall ? 99 : c.r !== undefined ? 1.05 : 1.3 };
     });
     this.dancers = []; // [{ id, x, z }] refreshed by the stage every frame
   }
