@@ -50,6 +50,31 @@ for (const [sd, s] of [['left', 1], ['right', -1]]) {
 }
 const BONE = Object.fromEntries(REST.map((r, i) => [r[0], i]));
 const REST_FOOT = 0.47 - 0.04 - TH - SH;
+// Two extra "wing" joints (not in the animator's rig): the upper chest turned about its
+// own vertical axis at the wing root, so wings flap open/closed frame by frame (Flutter).
+BONE.leftWing = REST.length; BONE.rightWing = REST.length + 1;
+const WING_ROOT = 0.05;
+function wingAngle(anim, i) {
+  const base = anim.replace(/(Up|Side)$/, '');
+  const wave = (ph) => 0.5 - 0.5 * Math.cos(ph * Math.PI * 2); // 0 open .. 1 folded
+  if (base[0] === 'm') return 0.1 + 1.0 * wave((i % FPB) / FPB);        // one flap per beat
+  if (base === 'run') return 0.15 + 0.9 * wave((i * 2 % RUN_FRAMES) / RUN_FRAMES); // two per stride
+  return 0.1 + 0.45 * wave(i / IDLE_FRAMES);                            // slow drift
+}
+const _m = new THREE.Matrix4(), _r = new THREE.Matrix4(), _t = new THREE.Matrix4();
+function withWings(M, anim, i) {
+  const out = new Float32Array(M.length + 32);
+  out.set(M);
+  const a = wingAngle(anim, i), o = BONE.upperChest * 16;
+  for (const [bi, s] of [[BONE.leftWing, 1], [BONE.rightWing, -1]]) {
+    _m.fromArray(M, o);
+    _m.multiply(_t.makeTranslation(s * WING_ROOT, 0.05, -0.11));
+    _m.multiply(_r.makeRotationY(s * a));
+    _m.multiply(_t.makeTranslation(-s * WING_ROOT, -0.05, 0.11));
+    _m.toArray(out, bi * 16);
+  }
+  return out;
+}
 
 let rig = null;
 function getRig() {
@@ -475,19 +500,19 @@ export const PIXEL_CHARS = [
       const fuzz = '#f4ecdc';
       // one wing pair per side: big upper wing, smaller lower wing, with spots and a glowing rim
       const wings = both((sd, s) => [
-        sph('upperChest', [s * 0.25, 0.15, -0.13], [0.23, 0.2, 0.018], accent),
-        sph('upperChest', [s * 0.25, 0.15, -0.13], [0.205, 0.175, 0.024], wing, 'g'),
-        sph('upperChest', [s * 0.34, 0.25, -0.13], [0.05, 0.045, 0.03], accent),
-        sph('upperChest', [s * 0.34, 0.25, -0.13], [0.028, 0.025, 0.034], '#ffffff', 'e'),
-        sph('upperChest', [s * 0.18, 0.1, -0.13], [0.04, 0.05, 0.03], '#ffffff', 'e'),
-        sph('upperChest', [s * 0.17, -0.1, -0.12], [0.16, 0.14, 0.018], accent),
-        sph('upperChest', [s * 0.17, -0.1, -0.12], [0.14, 0.12, 0.024], wing, 'g'),
-        sph('upperChest', [s * 0.2, -0.13, -0.12], [0.035, 0.035, 0.03], accent, 'e'),
-        cap('upperChest', [s * 0.14, -0.2, -0.12], null, [s * 0.2, -0.33, -0.12], 0.025, 0.0, wing),
+        sph(sd + 'Wing', [s * 0.25, 0.15, -0.13], [0.23, 0.2, 0.018], accent),
+        sph(sd + 'Wing', [s * 0.25, 0.15, -0.13], [0.205, 0.175, 0.024], wing, 'g'),
+        sph(sd + 'Wing', [s * 0.34, 0.25, -0.13], [0.05, 0.045, 0.03], accent),
+        sph(sd + 'Wing', [s * 0.34, 0.25, -0.13], [0.028, 0.025, 0.034], '#ffffff', 'e'),
+        sph(sd + 'Wing', [s * 0.18, 0.1, -0.13], [0.04, 0.05, 0.03], '#ffffff', 'e'),
+        sph(sd + 'Wing', [s * 0.17, -0.1, -0.12], [0.16, 0.14, 0.018], accent),
+        sph(sd + 'Wing', [s * 0.17, -0.1, -0.12], [0.14, 0.12, 0.024], wing, 'g'),
+        sph(sd + 'Wing', [s * 0.2, -0.13, -0.12], [0.035, 0.035, 0.03], accent, 'e'),
+        cap(sd + 'Wing', [s * 0.14, -0.2, -0.12], null, [s * 0.2, -0.33, -0.12], 0.025, 0.0, wing),
         // dark veins fanning out from the body, white dots along the rims
-        ...[[0.42, 0.22], [0.44, 0.08], [0.33, -0.0]].map(([x, y]) => cap('upperChest', [s * 0.06, 0.08, -0.105], null, [s * x, y, -0.105], 0.009, 0.006, accent)),
-        ...[[0.28, -0.2], [0.12, -0.23]].map(([x, y]) => cap('upperChest', [s * 0.05, -0.02, -0.095], null, [s * x, y, -0.095], 0.008, 0.006, accent)),
-        ...[[0.12, 0.32], [0.26, 0.34], [0.4, 0.3], [0.46, 0.16], [0.43, 0.02], [0.3, -0.21]].map(([x, y]) => sph('upperChest', [s * x, y, -0.1], 0.016, '#ffffff')),
+        ...[[0.42, 0.22], [0.44, 0.08], [0.33, -0.0]].map(([x, y]) => cap(sd + 'Wing', [s * 0.06, 0.08, -0.105], null, [s * x, y, -0.105], 0.009, 0.006, accent)),
+        ...[[0.28, -0.2], [0.12, -0.23]].map(([x, y]) => cap(sd + 'Wing', [s * 0.05, -0.02, -0.095], null, [s * x, y, -0.095], 0.008, 0.006, accent)),
+        ...[[0.12, 0.32], [0.26, 0.34], [0.4, 0.3], [0.46, 0.16], [0.43, 0.02], [0.3, -0.21]].map(([x, y]) => sph(sd + 'Wing', [s * x, y, -0.1], 0.016, '#ffffff')),
       ]);
       const thin = '#1b1230';
       return [
@@ -537,7 +562,7 @@ function compile(ci, vi) {
   }
   const pal = new Uint32Array(256);
   mats.forEach((r, m) => r.forEach(([R, G, B], t) => { pal[(m + 1) * 8 + t] = (255 << 24) | (B << 16) | (G << 8) | R; }));
-  c = { prims, pal };
+  c = { prims, pal, wings: prims.some((p) => p.bi >= REST.length || p.bi2 >= REST.length) };
   compiled.set(key, c);
   return c;
 }
@@ -595,6 +620,33 @@ function raster(C, M) {
         if (d2 > r * r || r < 0.35) continue;
         const nz = Math.sqrt(1 - d2 / (r * r));
         put(y * PFW + x, az + (bz - az) * t + r * nz, p.m, shadeTone(ex / r, -ey / r, nz, p.f, x, y), pid);
+      }
+    } else if (p.t === 's' && p.bi >= REST.length) {
+      // wings turn far out of the picture plane: exact ray-ellipsoid hit so the thin
+      // layers (rim, colour, spots) keep their order at any angle
+      const c = xf(M, p.bi, p.p), e = ext(M, p.bi, p.r, false), o = p.bi * 16;
+      const A = [0, 1, 2].map((k) => [M[o + 4 * k] * p.r[k] * S, M[o + 4 * k + 1] * p.r[k] * S, M[o + 4 * k + 2] * p.r[k] * S]);
+      const Q = new THREE.Matrix3().set(
+        ...[0, 1, 2].flatMap((i) => [0, 1, 2].map((j) => A[0][i] * A[0][j] + A[1][i] * A[1][j] + A[2][i] * A[2][j]))).invert().elements;
+      // Matrix3 elements are column-major; Q is symmetric so q(i,j) = Q[j*3+i]
+      const q = (i, j) => Q[j * 3 + i];
+      const cx = CX + c[0] * S, cy = FOOT - c[1] * S, cz = c[2] * S;
+      const hx = e[0] * S, hy = e[1] * S;
+      if (hx < 0.3 || hy < 0.3) return;
+      const x0 = Math.max(0, Math.floor(cx - hx)), x1 = Math.min(PFW - 1, Math.ceil(cx + hx));
+      const y0 = Math.max(0, Math.floor(cy - hy)), y1 = Math.min(PFH - 1, Math.ceil(cy + hy));
+      const qa = q(2, 2);
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+        const X = x + 0.5 - cx, Y = -(y + 0.5 - cy);
+        const qb = 2 * (q(0, 2) * X + q(1, 2) * Y), qc = q(0, 0) * X * X + 2 * q(0, 1) * X * Y + q(1, 1) * Y * Y - 1;
+        const disc = qb * qb - 4 * qa * qc;
+        if (disc < 0) continue;
+        const z = (-qb + Math.sqrt(disc)) / (2 * qa);
+        let nx = q(0, 0) * X + q(0, 1) * Y + q(0, 2) * z, ny = q(1, 0) * X + q(1, 1) * Y + q(1, 2) * z, nz = q(2, 0) * X + q(2, 1) * Y + q(2, 2) * z;
+        const nl = Math.hypot(nx, ny, nz) || 1;
+        nx /= nl; ny /= nl; nz /= nl;
+        if (nz < 0) { nx = -nx; ny = -ny; nz = -nz; } // seen from behind: light the side we see
+        put(y * PFW + x, cz + z, p.m, shadeTone(nx, ny, nz, p.f, x, y), pid);
       }
     } else {
       const c = xf(M, p.bi, p.p), boxy = p.t === 'b';
@@ -655,7 +707,8 @@ function getFrame(ci, vi, anim, i, force) {
   let f = frames.get(k);
   if (f) return f;
   if (!force && budget-- <= 0) return null;
-  f = raster(compile(ci, vi), poseOf(anim, i));
+  const C = compile(ci, vi), M = poseOf(anim, i);
+  f = raster(C, C.wings ? withWings(M, anim, i) : M);
   frames.set(k, f);
   if (frames.size > MAX_FRAMES) frames.delete(frames.keys().next().value);
   return f;
