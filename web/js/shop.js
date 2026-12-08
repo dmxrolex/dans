@@ -67,7 +67,7 @@ export class ShopUI {
         <section class="sx-show" id="sxShow" aria-live="polite"></section>
         <section class="sx-side">
           <nav class="ios-seg sx-tabs" id="sxTabs" role="tablist"></nav>
-          <div class="sx-grid" id="sxGrid"></div>
+          <div class="cx-box sx-box"><div class="cx-h" id="sxLabel"></div><div class="sx-grid" id="sxGrid"></div></div>
         </section>
       </div>`;
     $('shopClose').addEventListener('click', () => this.close());
@@ -157,6 +157,8 @@ export class ShopUI {
     if (!this.sel || !list.some((x) => this.key(x) === this.key(this.sel))) this.sel = list.find((x) => !x.topup) || null;
 
     const grid = $('sxGrid');
+    const T = TABS.find((t) => t.id === this.tab);
+    $('sxLabel').textContent = `${T ? T.name : ''} · ${list.filter((x) => !x.topup).length}`;
     grid.innerHTML = list.map((x, i) => this.tile(x, i)).join('') + (this.tab === 'stars' ? '' : `<div class="sx-tile soon" style="--i:${list.length}"><span class="sx-soon-ic">${glyph('clock')}</span><b>More soon</b></div>`);
     grid.querySelectorAll('.sx-tile[data-k]').forEach((t, i) => t.addEventListener('click', () => {
       const x = list[i];

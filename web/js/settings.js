@@ -33,16 +33,24 @@ export class SettingsUI {
     this.el.innerHTML = `
       <div class="st-card">
         <header class="st-head">${icon('gear', 'spin')}<span>Settings</span><button class="bs-close" id="stClose" data-sfx="close" aria-label="Close">${icon('close')}</button></header>
+        <section class="cx-box"><div class="cx-h">Sound</div>
         ${row('music', 'music', 'Music', slider('music'))}
         ${row('sfx', 'sound', 'Sound effects', slider('sfx'))}
+        </section>
+        <section class="cx-box"><div class="cx-h">Club</div>
         ${row('shake', 'shake', 'Screen shake', toggle('shake'))}
         ${row('names', 'tag', 'Names', toggle('names'))}
         ${row('bots', 'bot', 'Bot dancers', toggle('bots'))}
+        </section>
+        <section class="cx-box"><div class="cx-h">Controls &amp; graphics</div>
         ${row('sens', 'camera', 'Look sensitivity', slider('sens'))}
         <div class="st-row"><span class="st-ic">${icon('gfx')}</span><span class="st-label">Graphics</span>
           <div class="ios-seg st-lang st-gfx" role="radiogroup" aria-label="Graphics">${GFX.map(([id, name]) => `<button type="button" data-gfx="${id}" data-sfx="settings">${name}</button>`).join('')}</div></div>
+        </section>
+        <section class="cx-box"><div class="cx-h">Language</div>
         <div class="st-row"><span class="st-ic">${icon('globe')}</span><span class="st-label">Language</span>
           <div class="ios-seg st-lang" role="radiogroup" aria-label="Language">${LANGS.map((l) => `<button type="button" data-lang="${l.id}" class="${l.id === getLang() ? 'on' : ''}" data-noi18n>${l.name}</button>`).join('')}</div></div>
+        </section>
       </div>`;
     $('stClose').addEventListener('click', () => this.close());
     this.el.addEventListener('click', (e) => { if (e.target === this.el) this.close(); });

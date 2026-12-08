@@ -1842,3 +1842,21 @@ body.tt-on #actions, body.tt-on .joy, body.tt-on .joy-hint, body.tt-on #hud .pil
 .pl-live .pl-pic.main { color: #fff; background: #0a84ff; }
 .pl-pic.big.main { background: #0a84ff; color: #fff; }
 .pl-empty small { font: 400 13px var(--ios); color: #636366; }
+
+/* Section cards everywhere (owner 2026-12-08): a lighter rounded card with a small
+   uppercase title inside (settings, friends, profile, shop, wardrobe; planets use .pl-sec). */
+.cx-box { margin-top: 10px; padding: 0 14px 4px; border-radius: 16px; background: rgba(255, 255, 255, 0.07); }
+.cx-h { padding: 10px 0 4px; font: 600 11px var(--ios); letter-spacing: 0.04em; text-transform: uppercase; color: #8e8e93; }
+.cx-box .st-row:last-child { border-bottom: 0; }
+.ios-sec { margin: 12px 0 0; padding: 10px 14px 4px; background: rgba(255, 255, 255, 0.07); border-radius: 16px 16px 0 0;
+  font: 600 11px var(--ios); letter-spacing: 0.04em; text-transform: uppercase; color: #8e8e93; }
+.ios-sec + .ios-group { background: rgba(255, 255, 255, 0.07); border-radius: 0 0 16px 16px; }
+.pf-box { margin-top: 8px; padding-bottom: 10px; }
+.pf-box .pf-chips { margin-bottom: 6px; }
+.pf-box .pf-stats2 { grid-template-columns: repeat(3, 1fr); margin-top: 0; }
+.sx-box, .inv-box { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-top: 0; padding: 0 10px 10px; }
+.sx-box .sx-grid, .inv-box .inv-tiles { flex: 1; min-height: 0; }
+.inv-box .cx-h { display: block; padding-left: 2px; }
+.inv-box .inv-label, #invLabel.inv-label { display: block; }
+/* profile: the character stage stays in view while the info column scrolls */
+.pf2-stage { position: sticky; top: 0; align-self: start; height: min(300px, calc(100vh - 70px)); }

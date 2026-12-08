@@ -104,7 +104,7 @@ export class Social {
     if (D) {
       if (this.tab === 'friends') {
         body = D.friends.length
-          ? `<div class="ios-group">${D.friends.map((f) => row(f,
+          ? `<div class="ios-sec">${D.friends.filter((f) => f.online).length} online · ${D.friends.length} friends</div><div class="ios-group">${D.friends.map((f) => row(f,
             f.online ? `<span class="st-on">${glyph('dot')}${esc(f.roomTitle)}</span>` : `${glyph('clock')}${ago(f.seen)}`,
             f.online && f.room !== this.state.room ? `<button class="ios-btn primary sm" data-join="${esc(f.room)}">${glyph('door')}Join</button>` : '')).join('')}</div>`
           : this.empty('people', 'No friends yet', 'Tap any dancer in the club, or a name in the chat, to see their profile and add them.');
@@ -112,7 +112,7 @@ export class Social {
         const inc = D.incoming.map((f) => row(f, 'Wants to be friends',
           `<span class="fr-acts"><button class="ios-round ok" data-acc="${f.id}" aria-label="Accept">${glyph('check')}</button><button class="ios-round" data-dec="${f.id}" aria-label="Decline">${glyph('close')}</button></span>`)).join('');
         const sent = D.sent.map((f) => row(f, `${glyph('clock')}Waiting`, `<button class="ios-btn sm" data-can="${f.id}">Cancel</button>`)).join('');
-        body = (inc ? `<div class="ios-group">${inc}</div>` : this.empty('inbox', 'No requests', ''))
+        body = (inc ? `<div class="ios-sec">Incoming</div><div class="ios-group">${inc}</div>` : this.empty('inbox', 'No requests', ''))
           + (sent ? `<div class="ios-sec">Sent</div><div class="ios-group">${sent}</div>` : '');
       }
     }
@@ -226,11 +226,14 @@ export class Social {
           <div class="pf2-name"><b>${esc(p.name)}</b><span class="pp-lv">Lv ${L.level}</span></div>
           <div class="pf2-kind">${ch ? esc(ch.name) + ' · ' + esc(ch.kind) : '3D character'}</div>
           <div class="pf2-xp"><span class="pp-bar"><i style="width:${Math.max(3, (L.into / L.need) * 100).toFixed(1)}%"></i></span><small>${L.into}/${L.need} XP</small></div>
+          <section class="cx-box pf-box"><div class="cx-h">About</div>
           ${chips ? `<div class="pf-chips">${chips}</div>` : ''}
           ${editing
             ? `<div class="pf2-edit"><textarea id="pfBio" maxlength="80" rows="2" placeholder="Your vibe, your channel…">${esc(p.bio)}</textarea><button class="ios-btn primary sm" data-save>${glyph('check')}Save</button></div>`
-            : p.bio ? `<p class="pf2-bio">${esc(p.bio)}</p>` : self ? `<p class="pf2-bio muted">No bio yet</p>` : ''}
-          <div class="pf-stats2">${stat('plane', p.stats.pts, 'Points')}${stat('people', p.stats.friends, 'Friends')}${stat('door', p.stats.rooms, 'Rooms')}${stat('calendar', esc(since), 'Joined')}</div>
+            : p.bio ? `<p class="pf2-bio">${esc(p.bio)}</p>` : `<p class="pf2-bio muted">No bio yet</p>`}
+          </section>
+          <section class="cx-box pf-box"><div class="cx-h">Stats</div>
+          <div class="pf-stats2">${stat('people', p.stats.friends, 'Friends')}${stat('door', p.stats.rooms, 'Rooms')}${stat('calendar', esc(since), 'Joined')}</div></section>
           ${editing ? '' : `<div class="pf-acts">${acts}${duel}${join}</div>`}
         </div>
       </div>`, 'pf2');

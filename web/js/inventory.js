@@ -60,8 +60,8 @@ export class InventoryUI {
       </section>
       <section class="inv-panel">
         <nav class="inv-tabs" id="invTabs"></nav>
-        <div class="inv-label" id="invLabel"></div>
-        <div class="inv-tiles" id="invTiles"></div>
+        <div class="cx-box inv-box"><div class="cx-h" id="invLabel"></div>
+        <div class="inv-tiles" id="invTiles"></div></div>
       </section>`;
     $('invClose').addEventListener('click', () => this.close());
     $('invSave').addEventListener('click', () => this.save());
