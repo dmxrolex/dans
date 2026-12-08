@@ -38,9 +38,8 @@
     <button id="planeBtn" class="act-btn big" type="button" data-sfx="none" aria-label="Throw a paper plane: hold to charge, let go to throw">
       <span class="ab-c">
         <svg class="ab-ring" viewBox="0 0 72 72" aria-hidden="true"><circle class="rt" cx="36" cy="36" r="33"/><circle class="rp" cx="36" cy="36" r="33"/></svg>
-        <span class="ab-ic" data-gl="plane"></span><i class="ab-cd"></i><b class="ab-n"></b>
+        <span class="ab-ic" data-tg-plane></span><i class="ab-cd"></i><b class="ab-n"></b>
       </span>
-      <small>Plane</small>
     </button>
   </div>
 
@@ -59,7 +58,7 @@
   </button>
 
   <div id="moves" class="sheet hidden" role="dialog" aria-label="All dance moves">
-    <div class="sheet-title">All moves <span class="muted">· tap to swap into your quick bar</span></div>
+    <div class="sheet-title">All moves <button type="button" class="ib" data-tip="Tap a move to dance it. It also goes into your quick bar at the bottom." aria-label="More info" data-gl="info"></button></div>
     <div id="moveGrid" class="move-grid"></div>
     <button class="ghost wide auto-dance" id="autoDanceBtn" type="button">🎵 Auto-dance: OFF</button>
     <div class="emote-row" id="emoteRow"></div>

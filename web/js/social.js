@@ -8,7 +8,8 @@
 // friend requests; a badge counts the requests waiting. Server: /api/profile, /api/friend,
 // /api/friends, /api/profile_save.
 import { call } from './net.js';
-import { glyph } from './glyphs.js';
+import { glyph, spinner } from './glyphs.js';
+import { head, tip } from './ios.js';
 import { levelOf } from './hud.js';
 import { parseLook } from './sprites.js';
 import { avatarOf } from './avatar.js';
@@ -43,10 +44,10 @@ export class Social {
     const btn = document.createElement('button');
     btn.className = 'round hud-btn friends-hud'; btn.id = 'friendsBtn'; btn.dataset.sfx = 'open'; btn.setAttribute('aria-label', 'Friends');
     btn.innerHTML = glyph('people') + '<i class="fr-badge hidden" id="frBadge"></i>';
-    $('rightTop').append(btn);
+    $('rightTop').insertBefore(btn, $('camBtn')); // camera last: it only shows in the show
     btn.addEventListener('click', () => this.openFriends());
     this.panel = document.createElement('div');
-    this.panel.className = 'settings social hidden'; this.panel.setAttribute('role', 'dialog');
+    this.panel.className = 'settings ios-modal social hidden'; this.panel.setAttribute('role', 'dialog');
     this.panel.addEventListener('click', (e) => { if (e.target === this.panel) this.close(); });
     document.body.appendChild(this.panel);
   }
@@ -69,15 +70,16 @@ export class Social {
     return this.data;
   }
 
-  show(html) {
+  show(html, cls = '') {
     const wasHidden = this.panel.classList.contains('hidden');
-    this.panel.innerHTML = html;
+    this.panel.innerHTML = `<div class="ios-card ${cls}">${html}</div>`;
     this.panel.classList.remove('hidden');
-    if (wasHidden) { this.panel.classList.add('opening'); setTimeout(() => this.panel.classList.remove('opening'), 400); }
+    if (wasHidden) { this.panel.classList.add('opening'); setTimeout(() => this.panel.classList.remove('opening'), 420); }
     this.panel.querySelectorAll('[data-x]').forEach((b) => b.addEventListener('click', () => this.close()));
   }
 
   close() {
+    if (this.panel.classList.contains('hidden')) return;
     this.panel.classList.add('hidden');
     cancelAnimationFrame(this.raf); this.raf = 0;
     this.play('close');
@@ -95,47 +97,58 @@ export class Social {
     this.view = 'friends';
     cancelAnimationFrame(this.raf); this.raf = 0;
     const D = this.data;
-    const row = (f, extra) => `<div class="fr-row" data-p="${f.id}">
-        <span class="fr-face"><img src="${faceSrc(f.look)}" alt="">${f.online ? '<i class="fr-dot"></i>' : ''}</span>
-        <span class="fr-who"><b>${esc(f.name)}</b><small>${f.online != null ? (f.online ? '🟢 in ' + esc(f.roomTitle) : 'last seen ' + ago(f.seen)) : ''}</small></span>
-        ${extra}</div>`;
-    let body = '<p class="rm-muted">Loading…</p>';
+    const me = this.state.me;
+    const row = (f, status, extra) => `<div class="ios-row fr-row2" data-p="${f.id}">
+        <span class="mb-face"><img src="${faceSrc(f.look)}" alt="">${f.online ? '<i class="on-dot"></i>' : ''}</span>
+        <span class="ios-row-txt"><b>${esc(f.name)}</b>${status ? `<small>${status}</small>` : ''}</span>${extra}</div>`;
+    let body = `<div class="ios-loading">${spinner()}</div>`;
     if (D) {
       if (this.tab === 'friends') {
         body = D.friends.length
-          ? D.friends.map((f) => row(f, f.online && f.room !== this.state.room ? `<button class="fr-act" data-join="${esc(f.room)}">Join</button>` : '')).join('')
-          : '<p class="rm-muted">No friends yet. Tap any dancer in the club (or a name in the chat) to see their profile and add them.</p>';
+          ? `<div class="ios-group">${D.friends.map((f) => row(f,
+            f.online ? `<span class="st-on">${glyph('dot')}${esc(f.roomTitle)}</span>` : `${glyph('clock')}${ago(f.seen)}`,
+            f.online && f.room !== this.state.room ? `<button class="ios-btn primary sm" data-join="${esc(f.room)}">${glyph('door')}Join</button>` : '')).join('')}</div>`
+          : this.empty('people', 'No friends yet', 'Tap any dancer in the club, or a name in the chat, to see their profile and add them.');
       } else {
-        body = (D.incoming.length ? D.incoming.map((f) => row(f, `<button class="fr-act ok" data-acc="${f.id}">✓</button><button class="fr-act no" data-dec="${f.id}">✕</button>`)).join('') : '<p class="rm-muted">No requests right now.</p>')
-          + (D.sent.length ? `<div class="rm-sub">Sent</div>` + D.sent.map((f) => row(f, `<button class="fr-act no" data-can="${f.id}">Cancel</button>`)).join('') : '');
+        const inc = D.incoming.map((f) => row(f, 'Wants to be friends',
+          `<span class="fr-acts"><button class="ios-round ok" data-acc="${f.id}" aria-label="Accept">${glyph('check')}</button><button class="ios-round" data-dec="${f.id}" aria-label="Decline">${glyph('close')}</button></span>`)).join('');
+        const sent = D.sent.map((f) => row(f, `${glyph('clock')}Waiting`, `<button class="ios-btn sm" data-can="${f.id}">Cancel</button>`)).join('');
+        body = (inc ? `<div class="ios-group">${inc}</div>` : this.empty('inbox', 'No requests', ''))
+          + (sent ? `<div class="ios-sec">Sent</div><div class="ios-group">${sent}</div>` : '');
       }
     }
     const n = D ? D.incoming.length : 0;
-    this.show(`<div class="st-card rm-card">
-      <div class="st-head"><span class="rm-logo">👥</span>Friends<button class="bs-close" data-x aria-label="Close">✕</button></div>
-      <div class="fr-tabs"><button class="${this.tab === 'friends' ? 'on' : ''}" data-tab="friends">Friends${D ? ' · ' + D.friends.length : ''}</button><button class="${this.tab === 'requests' ? 'on' : ''}" data-tab="requests">Requests${n ? ` <i class="fr-n">${n}</i>` : ''}</button></div>
-      <div class="fr-list">${body}</div>
-      <button class="rm-btn wide" data-me>🪪 My profile</button>
-    </div>`);
+    const meBtn = me ? `<button class="hd-me" data-me aria-label="My profile"><img src="${faceSrc(me.look)}" alt=""></button>` : '';
+    this.show(`${head('Friends', meBtn)}
+      <div class="ios-seg">
+        <button class="${this.tab === 'friends' ? 'on' : ''}" data-tab="friends">${glyph('people')}Friends${D && D.friends.length ? `<i class="seg-n">${D.friends.length}</i>` : ''}</button>
+        <button class="${this.tab === 'requests' ? 'on' : ''}" data-tab="requests">${glyph('inbox')}Requests${n ? `<i class="seg-n red">${n}</i>` : ''}</button>
+      </div>
+      <div class="fr-list2">${body}</div>`, 'fr-card');
     const P = this.panel;
     P.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { this.tab = b.dataset.tab; this.play('tab'); this.renderFriends(); }));
-    P.querySelectorAll('.fr-row').forEach((r) => r.addEventListener('click', (e) => { if (!e.target.closest('button')) this.openProfile(Number(r.dataset.p)); }));
+    P.querySelectorAll('.fr-row2').forEach((r) => r.addEventListener('click', (e) => { if (!e.target.closest('button')) this.openProfile(Number(r.dataset.p)); }));
     P.querySelectorAll('[data-join]').forEach((b) => b.addEventListener('click', () => this.rooms.go(b.dataset.join)));
     const act = (sel, key, action) => P.querySelectorAll(sel).forEach((b) => b.addEventListener('click', async () => {
-      b.disabled = true;
+      b.disabled = true; b.innerHTML = spinner('sm');
       try { await call('friend', { id: Number(b.dataset[key]), action }); } catch (e) { this.ui.toast(e.message || 'Try again'); }
-      if (action === 'accept') { this.play('buy'); this.haptic('medium'); this.ui.toast('🎉 New friend!'); }
+      if (action === 'accept') { this.play('buy'); this.haptic('medium'); this.ui.toast('New friend!'); }
       await this.refresh(); this.renderFriends();
     }));
     act('[data-acc]', 'acc', 'accept'); act('[data-dec]', 'dec', 'decline'); act('[data-can]', 'can', 'cancel');
-    P.querySelector('[data-me]').addEventListener('click', () => this.state.me && this.openProfile(this.state.me.id));
+    const mb = P.querySelector('[data-me]');
+    if (mb) mb.addEventListener('click', () => this.openProfile(me.id));
+  }
+
+  empty(ic, title, text) {
+    return `<div class="ios-empty2"><span class="em-ic">${glyph(ic)}</span><b>${title}${text ? tip(text) : ''}</b></div>`;
   }
 
   // ---------------------------------------------------------------- profile card
   async openProfile(id) {
-    if (!(id > 0)) { this.ui.toast('🤖 A club bot: just here to dance'); return; }
+    if (!(id > 0)) { this.ui.toast('A club bot: just here to dance'); return; }
     this.view = 'profile';
-    this.show(`<div class="st-card rm-card pf-card"><div class="st-head"><span class="rm-logo">🪪</span>Profile<button class="bs-close" data-x aria-label="Close">✕</button></div><p class="rm-muted">Loading…</p></div>`);
+    this.show(`${head('')}<div class="ios-loading">${spinner()}</div>`, 'pf2');
     let p;
     try { p = await call('profile', { id }); } catch (e) { this.ui.toast(e.message || 'Could not load the profile'); this.close(); return; }
     if (this.view !== 'profile') return;
@@ -146,43 +159,44 @@ export class Social {
     const av = avatarOf(parseLook(p.look));
     const ch = av.kind === 'pix' ? PIXEL_CHARS[av.ci] : null;
     const L = levelOf(p.xp || 0);
-    const since = p.since ? new Date(p.since).toLocaleDateString(undefined, { month: 'short', year: 'numeric' }) : '';
-    const relBtns = {
-      self: `<button class="rm-btn alt" data-edit>✏️ Edit bio</button>`,
-      none: `<button class="rm-btn" data-f="add">➕ Add friend</button>`,
-      sent: `<button class="rm-btn alt" data-f="cancel">⏳ Requested · cancel</button>`,
-      received: `<button class="rm-btn" data-f="accept">✓ Accept friend</button><button class="rm-btn alt" data-f="decline">✕</button>`,
-      friends: `<span class="pf-friends">💛 Friends</span><button class="rm-btn alt small" data-f="remove">Unfriend</button>`,
+    const since = p.since ? new Date(p.since).toLocaleDateString(undefined, { month: 'short', year: '2-digit' }) : '—';
+    const self = p.rel === 'self';
+    const btn = (attr, ic, label, cls = '') => `<button class="pf-act ${cls}" ${attr}><span>${glyph(ic)}</span><small>${label}</small></button>`;
+    const acts = {
+      self: btn('data-edit', 'pencil', 'Edit bio') + btn('data-friends', 'people', 'Friends'),
+      none: btn('data-f="add"', 'personPlus', 'Add friend', 'main'),
+      sent: btn('data-f="cancel"', 'clock', 'Requested'),
+      received: btn('data-f="accept"', 'personCheck', 'Accept', 'main') + btn('data-f="decline"', 'close', 'Decline'),
+      friends: btn('data-f="remove"', 'personCheck', 'Friends', 'on'),
     }[p.rel] || '';
-    const join = p.rel === 'friends' && p.online && p.room && p.room.slug !== this.state.room ? `<button class="rm-btn" data-join="${esc(p.room.slug)}">🚪 Join in ${esc(p.room.title)}</button>` : '';
-    const where = p.room ? (p.online ? `🟢 Online · ${esc(p.room.title)}` : '⚪ Offline') : '';
-    this.show(`<div class="st-card rm-card pf-card">
-      <div class="st-head"><span class="rm-logo">🪪</span>Profile<button class="bs-close" data-x aria-label="Close">✕</button></div>
-      <div class="pf-top">
-        <div class="pf-stage">${av.kind === 'pix' ? '<canvas width="200" height="230"></canvas>' : `<img src="assets/characters/${CHARACTERS[av.index].id}.webp" alt="">`}</div>
-        <div class="pf-id">
-          ${p.photo ? `<img class="pf-photo" src="${esc(p.photo)}" alt="" referrerpolicy="no-referrer">` : ''}
-          <div class="pf-name">${esc(p.name)}</div>
-          <div class="pf-lv"><span class="pp-lv">Lv ${L.level}</span><span class="pp-bar"><i style="width:${Math.max(3, (L.into / L.need) * 100).toFixed(1)}%"></i></span></div>
-          ${p.circle ? `<div class="pf-circle">◎ ${esc(p.circle.title)}</div>` : ''}
-          <div class="pf-kind">${ch ? esc(ch.name) + ' · ' + esc(ch.kind) : av.kind === '3d' ? '3D character' : ''}</div>
-          ${where ? `<div class="pf-where">${where}</div>` : ''}
-          ${p.gift ? `<div class="pf-gift">🎁 Wearing ${esc(p.gift)}</div>` : ''}
+    const join = p.rel === 'friends' && p.online && p.room && p.room.slug !== this.state.room ? btn(`data-join="${esc(p.room.slug)}"`, 'door', 'Join them', 'main') : '';
+    const chips = [
+      p.online != null ? `<span class="pf-chip ${p.online ? 'on' : ''}">${glyph('dot')}${p.online ? esc(p.room ? p.room.title : 'Online') : 'Offline'}</span>` : '',
+      p.circle ? `<button class="pf-chip" data-circle="${esc(p.circle.slug)}">${glyph('circle')}${esc(p.circle.title)}</button>` : '',
+      p.gift ? `<span class="pf-chip">${glyph('gift')}${esc(p.gift)}</span>` : '',
+    ].join('');
+    const stat = (ic, v, label) => `<span class="pf-stat"><i>${glyph(ic)}</i><b>${v}</b><small>${label}</small></span>`;
+    this.show(`<button class="ios-icon-btn pf-x" data-x aria-label="Close">${glyph('close')}</button>
+      <div class="pf2-grid">
+        <div class="pf2-stage">
+          <div class="pf2-glow"></div><div class="pf2-podium"></div>
+          ${av.kind === 'pix' ? '<canvas width="200" height="230"></canvas>' : `<img class="pf2-3d" src="assets/characters/${CHARACTERS[av.index].id}.webp" alt="">`}
+          ${p.photo ? `<img class="pf2-photo" src="${esc(p.photo)}" alt="" referrerpolicy="no-referrer">` : ''}
         </div>
-      </div>
-      ${editing ? `<label class="rm-label">About you<textarea id="pfBio" maxlength="80" rows="2" placeholder="Say hi, your vibe, your channel…">${esc(p.bio)}</textarea></label><button class="rm-btn wide" data-save>Save</button>`
-        : `<div class="pf-bio">${p.bio ? esc(p.bio) : p.rel === 'self' ? '<span class="rm-muted">Add a short bio so people know your vibe ✨</span>' : ''}</div>`}
-      <div class="pf-stats">
-        <span><b>${p.stats.pts}</b><small>✈️ plane pts</small></span>
-        <span><b>${p.stats.friends}</b><small>👥 friends</small></span>
-        <span><b>${p.stats.rooms}</b><small>🏠 rooms</small></span>
-        <span><b>${esc(since)}</b><small>📅 member</small></span>
-      </div>
-      <div class="rm-btns pf-btns">${editing ? '' : relBtns}${editing ? '' : join}</div>
-    </div>`);
+        <div class="pf2-info">
+          <div class="pf2-name"><b>${esc(p.name)}</b><span class="pp-lv">Lv ${L.level}</span></div>
+          <div class="pf2-kind">${ch ? esc(ch.name) + ' · ' + esc(ch.kind) : '3D character'}</div>
+          <div class="pf2-xp"><span class="pp-bar"><i style="width:${Math.max(3, (L.into / L.need) * 100).toFixed(1)}%"></i></span><small>${L.into}/${L.need} XP</small></div>
+          ${chips ? `<div class="pf-chips">${chips}</div>` : ''}
+          ${editing
+            ? `<div class="pf2-edit"><textarea id="pfBio" maxlength="80" rows="2" placeholder="Your vibe, your channel…">${esc(p.bio)}</textarea><button class="ios-btn primary sm" data-save>${glyph('check')}Save</button></div>`
+            : p.bio ? `<p class="pf2-bio">${esc(p.bio)}</p>` : self ? `<p class="pf2-bio muted">No bio yet</p>` : ''}
+          <div class="pf-stats2">${stat('plane', p.stats.pts, 'Points')}${stat('people', p.stats.friends, 'Friends')}${stat('door', p.stats.rooms, 'Rooms')}${stat('calendar', esc(since), 'Joined')}</div>
+          ${editing ? '' : `<div class="pf-acts">${acts}${join}</div>`}
+        </div>
+      </div>`, 'pf2');
     const P = this.panel;
-    // their character dancing
-    const cv = P.querySelector('.pf-stage canvas');
+    const cv = P.querySelector('.pf2-stage canvas');
     cancelAnimationFrame(this.raf); this.raf = 0;
     if (cv) {
       const g = cv.getContext('2d');
@@ -198,21 +212,23 @@ export class Social {
       loop();
     }
     P.querySelectorAll('[data-join]').forEach((b) => b.addEventListener('click', () => this.rooms.go(b.dataset.join)));
-    P.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => this.renderProfile(p, true)));
+    P.querySelectorAll('[data-circle]').forEach((b) => b.addEventListener('click', () => { this.close(); if (this.circles) this.circles.open(b.dataset.circle); }));
+    P.querySelectorAll('[data-friends]').forEach((b) => b.addEventListener('click', () => this.openFriends('friends')));
+    P.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => { this.renderProfile(p, true); setTimeout(() => $('pfBio') && $('pfBio').focus(), 50); }));
     P.querySelectorAll('[data-save]').forEach((b) => b.addEventListener('click', async () => {
-      b.disabled = true;
-      try { const r = await call('profile_save', { bio: $('pfBio').value }); p.bio = r.bio; this.ui.toast('Saved ✨'); } catch (e) { this.ui.toast(e.message || 'Could not save'); }
+      b.disabled = true; b.innerHTML = spinner('sm');
+      try { const r = await call('profile_save', { bio: $('pfBio').value }); p.bio = r.bio; this.ui.toast('Saved'); } catch (e) { this.ui.toast(e.message || 'Could not save'); }
       this.renderProfile(p);
     }));
     P.querySelectorAll('[data-f]').forEach((b) => b.addEventListener('click', async () => {
       const action = b.dataset.f;
       if (action === 'remove' && !confirm(`Unfriend ${p.name}?`)) return;
-      b.disabled = true;
+      b.disabled = true; b.querySelector('span').innerHTML = spinner('sm');
       try {
         const r = await call('friend', { id: p.id, action });
         p.rel = r.rel;
-        if (r.rel === 'sent') { this.play('select'); this.ui.toast(`Friend request sent to ${p.name} 💌`); }
-        if (r.rel === 'friends') { this.play('buy'); this.haptic('medium'); this.ui.toast(`🎉 You and ${p.name} are friends!`); }
+        if (r.rel === 'sent') { this.play('select'); this.ui.toast(`Request sent to ${p.name}`); }
+        if (r.rel === 'friends') { this.play('buy'); this.haptic('medium'); this.ui.toast(`You and ${p.name} are friends!`); }
         if (r.rel === 'friends' || r.rel === 'none') p = await call('profile', { id: p.id });
       } catch (e) { this.ui.toast(e.message || 'Try again'); }
       this.refresh();

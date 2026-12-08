@@ -40,7 +40,6 @@ export class ChatSheet {
             <button data-tab="world" class="on">${glyph('globe')}World</button>
             <button data-tab="circle">${glyph('circle')}<span id="csCircleName">Circle</span></button>
           </div>
-          <button class="ios-icon-btn" data-x aria-label="Close">${glyph('close')}</button>
         </div>
         <div class="cs-list" id="csList"></div>
         <form class="cs-input" id="csForm" autocomplete="off">
@@ -52,7 +51,6 @@ export class ChatSheet {
     this.el = el;
     this.list = el.querySelector('#csList');
     el.querySelector('.cs-scrim').addEventListener('click', () => this.close());
-    el.querySelector('[data-x]').addEventListener('click', () => this.close());
     el.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => this.setTab(b.dataset.tab)));
     el.querySelector('#csForm').addEventListener('submit', (e) => { e.preventDefault(); this.send(); });
     // drag the grabber down to close

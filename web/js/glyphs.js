@@ -26,9 +26,26 @@ const P = {
   mute: '<path d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z"/><path d="m16 9.5 5 5M21 9.5l-5 5"/>',
   door: '<path d="M5 20.5h14M7 20.5V5a1.5 1.5 0 0 1 1.5-1.5h7A1.5 1.5 0 0 1 17 5v15.5"/><circle cx="14" cy="12.5" r=".9" fill="currentColor"/>',
   person: '<circle cx="12" cy="8.2" r="3.7"/><path d="M4.8 20c.7-4 3.6-6.3 7.2-6.3s6.5 2.3 7.2 6.3"/>',
+  refresh: '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.8 4.2v4.6h-4.6"/>',
+  dice: '<rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="8.6" cy="8.6" r="1" fill="currentColor"/><circle cx="15.4" cy="15.4" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="15.4" cy="8.6" r="1" fill="currentColor"/><circle cx="8.6" cy="15.4" r="1" fill="currentColor"/>',
+  lock: '<rect x="5" y="10.5" width="14" height="10" rx="2.6"/><path d="M8.2 10.5V8a3.8 3.8 0 0 1 7.6 0v2.5"/>',
+  grid: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8"/>',
+  info: '<circle cx="12" cy="12" r="8.6"/><path d="M12 11v5.2"/><circle cx="12" cy="7.8" r=".6" fill="currentColor"/>',
+  personPlus: '<circle cx="10" cy="8.2" r="3.6"/><path d="M3.4 20c.6-3.9 3.3-6.2 6.6-6.2 1.6 0 3 .5 4.2 1.5"/><path d="M18.5 13.5v6M15.5 16.5h6"/>',
+  personCheck: '<circle cx="10" cy="8.2" r="3.6"/><path d="M3.4 20c.6-3.9 3.3-6.2 6.6-6.2 1.6 0 3 .5 4.2 1.5"/><path d="m15.2 17 2.2 2.2 4.1-4.4"/>',
+  personMinus: '<circle cx="10" cy="8.2" r="3.6"/><path d="M3.4 20c.6-3.9 3.3-6.2 6.6-6.2 1.6 0 3 .5 4.2 1.5"/><path d="M15.5 17h6"/>',
+  clock: '<circle cx="12" cy="12" r="8.6"/><path d="M12 7.5V12l3 2"/>',
+  pencil: '<path d="M15.5 4.5l4 4L8.5 19.5 4 20l.5-4.5z"/><path d="M13.5 6.5l4 4"/>',
+  gift: '<rect x="3.8" y="8.5" width="16.4" height="4.2" rx="1.2"/><path d="M5.5 12.7V19a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5v-6.3M12 8.5v12"/><path d="M12 8.5C10.8 5 7.2 4.6 7.2 7c0 1.3 2.4 1.5 4.8 1.5zM12 8.5c1.2-3.5 4.8-3.9 4.8-1.5 0 1.3-2.4 1.5-4.8 1.5z"/>',
+  target: '<circle cx="12" cy="12" r="8.6"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/>',
+  dot: '<circle cx="12" cy="12" r="4" fill="currentColor"/>',
+  inbox: '<path d="M3.5 13.5 6 5.5h12l2.5 8V18a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18z"/><path d="M3.5 13.5h5l1 2h5l1-2h5"/>',
   globe: '<circle cx="12" cy="12" r="8.6"/><path d="M3.4 12h17.2M12 3.4c2.4 2.4 3.6 5.3 3.6 8.6s-1.2 6.2-3.6 8.6c-2.4-2.4-3.6-5.3-3.6-8.6S9.6 5.8 12 3.4z"/>',
 };
 export const glyph = (name, cls = '') => `<svg class="gl ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[name] || ''}</svg>`;
+
+// Telegram-style paper plane, filled (the plane action button).
+export const tgPlane = (cls = '') => `<svg class="gl ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M2.6 11.1 20.2 4.3c.8-.3 1.6.2 1.3 1.5l-3 14.1c-.2 1-.8 1.2-1.6.8l-4.6-3.4-2.2 2.1c-.3.3-.5.5-1 .5l.3-4.7 8.5-7.7c.4-.3-.1-.5-.6-.2L6.8 13.9 2.3 12.5c-1-.3-1-1 .3-1.4z"/></svg>`;
 
 // Spinner (iOS activity indicator: 8 fading spokes).
 export const spinner = (cls = '') => `<span class="spin ${cls}" role="progressbar" aria-label="Loading">${'<i></i>'.repeat(8)}</span>`;

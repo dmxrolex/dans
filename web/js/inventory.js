@@ -9,7 +9,7 @@ import { avatarOf, pixelLook, FIRST_3D_SPECIES, PREMIUM_3D } from './avatar.js';
 import { PIXEL_CHARS, drawPixel, frameOf, PIX_TOP } from './pixelchars.js';
 import { makeCharPreview } from './charpreview.js';
 import { giftRenderer, tickGifts, rarityOf, toWorn, giftTitle } from './giftanim.js';
-import { icon } from './icons.js';
+import { glyph } from './glyphs.js';
 import { play, jelly } from './sfx.js';
 
 const $ = (id) => document.getElementById(id);
@@ -31,9 +31,9 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 
 // tab id -> look part index (null for gifts / emotes)
 const TABS = [
-  { id: 'gifts', ic: 'gift', name: 'My Gifts', part: null },
-  { id: 'char', ic: 'char', name: 'Character', part: 0 },
-  { id: 'emotes', ic: 'emote', name: 'Emotes', part: null },
+  { id: 'gifts', gl: 'gift', name: 'Gifts', part: null },
+  { id: 'char', gl: 'person', name: 'Characters', part: 0 },
+  { id: 'emotes', gl: 'sparkle', name: 'Emotes', part: null },
 ];
 
 export class InventoryUI {
@@ -53,9 +53,9 @@ export class InventoryUI {
         <div class="inv-fx" id="invFx" aria-hidden="true"></div>
         <div class="inv-name"><span class="inv-pfp" id="invPfp" aria-hidden="true"></span><span id="invName"></span></div>
         <div class="inv-actions">
-          <button class="inv-btn dice" id="invDice" data-sfx="select" aria-label="Random look">${icon('dice')}</button>
-          <button class="inv-btn no" id="invClose" data-sfx="close" aria-label="Close">${icon('close')}</button>
-          <button class="inv-btn ok" id="invSave" data-sfx="select" aria-label="Save">${icon('check')}</button>
+          <button class="inv-btn dice" id="invDice" data-sfx="select" aria-label="Random look">${glyph('dice')}</button>
+          <button class="inv-btn no" id="invClose" data-sfx="close" aria-label="Close">${glyph('close')}</button>
+          <button class="inv-btn ok" id="invSave" data-sfx="select" aria-label="Save">${glyph('check')}Save</button>
         </div>
       </section>
       <section class="inv-panel">
@@ -206,7 +206,7 @@ export class InventoryUI {
     const tabs = TABS.filter((t) => t.id !== 'gifts' || gifts === null || (gifts && gifts.length));
     if (!tabs.find((t) => t.id === this.tab)) this.tab = 'char';
     const nav = $('invTabs');
-    nav.innerHTML = tabs.map((t) => `<button class="inv-tab ${t.id === this.tab ? 'on' : ''}" data-id="${t.id}" data-sfx="tab" aria-label="${esc(t.name)}">${icon(t.ic)}</button>`).join('');
+    nav.innerHTML = tabs.map((t) => `<button class="inv-tab ${t.id === this.tab ? 'on' : ''}" data-id="${t.id}" data-sfx="tab" aria-label="${esc(t.name)}">${glyph(t.gl)}<span>${esc(t.name)}</span></button>`).join('');
     for (const b of nav.children) b.addEventListener('click', () => { this.tab = b.dataset.id; this.render(); });
     const cur = TABS.find((t) => t.id === this.tab);
     $('invLabel').textContent = cur.name;
@@ -266,8 +266,8 @@ export class InventoryUI {
       const t = this.tile(n++, 'pic char3d premium' + (on ? ' on' : ''));
       t.append(portrait(idx).cloneNode());
       t.insertAdjacentHTML('beforeend', `<span class="badge3d">3D</span><span class="cname">${esc(ch.name)}</span>`);
-      if (!owned) t.insertAdjacentHTML('beforeend', `<span class="lockic">${icon('lock')}</span><span class="price stars">⭐${it ? it.stars : ''}</span>`);
-      if (on) t.insertAdjacentHTML('beforeend', `<span class="tick">${icon('check')}</span>`);
+      if (!owned) t.insertAdjacentHTML('beforeend', `<span class="lockic">${glyph('lock')}</span><span class="price stars">⭐${it ? it.stars : ''}</span>`);
+      if (on) t.insertAdjacentHTML('beforeend', `<span class="tick">${glyph('check')}</span>`);
       t.setAttribute('aria-label', ch.name);
       t.addEventListener('click', () => {
         this.look[0] = +sp;
@@ -284,7 +284,7 @@ export class InventoryUI {
       const t = this.tile(n++, 'pix' + (on ? ' on' : ''));
       this.pixTile(t, ci, vi);
       t.insertAdjacentHTML('beforeend', `<span class="cname">${esc(ch.name)}</span>`);
-      if (on) t.insertAdjacentHTML('beforeend', `<span class="tick">${icon('check')}</span>`);
+      if (on) t.insertAdjacentHTML('beforeend', `<span class="tick">${glyph('check')}</span>`);
       t.setAttribute('aria-label', ch.name);
       t.addEventListener('click', () => {
         this.look = pixelLook(this.look, ci, on ? av.vi : 0);
@@ -303,7 +303,7 @@ export class InventoryUI {
     const off = this.tile(0, (av.kind === '3d' ? 'pic char3d' : 'pix') + (!this.gift ? ' on' : ''));
     if (av.kind === '3d') off.append(portrait(av.index).cloneNode());
     else this.pixTile(off, av.ci, av.vi);
-    if (!this.gift) off.insertAdjacentHTML('beforeend', `<span class="tick">${icon('check')}</span>`);
+    if (!this.gift) off.insertAdjacentHTML('beforeend', `<span class="tick">${glyph('check')}</span>`);
     off.setAttribute('aria-label', av.kind === '3d' ? CHARACTERS[av.index].name : PIXEL_CHARS[av.ci].name);
     off.addEventListener('click', () => { this.gift = null; this.render(); });
     box.append(off);
@@ -317,7 +317,7 @@ export class InventoryUI {
       cv.width = cv.height = 72 * dpr;
       t.append(cv);
       t.insertAdjacentHTML('beforeend', `<span class="rar">${esc(rar.label)}</span><span class="gnum">${g.number ? '#' + g.number : ''}</span>`);
-      if (on) t.insertAdjacentHTML('beforeend', `<span class="tick">${icon('check')}</span>`);
+      if (on) t.insertAdjacentHTML('beforeend', `<span class="tick">${glyph('check')}</span>`);
       t.setAttribute('aria-label', giftTitle(w));
       t.addEventListener('click', () => { this.gift = w; this.ui.toast(giftTitle(w), 1200); this.render(); });
       box.append(t);
@@ -331,7 +331,7 @@ export class InventoryUI {
       const owned = this.owns(it.id);
       const t = this.tile(i, 'emo' + (owned ? '' : ' locked'));
       t.innerHTML = `<span class="emo-ic">${it.emote === 'fire' ? '🔥' : '💖'}</span>`;
-      if (!owned) t.insertAdjacentHTML('beforeend', `<span class="lockic">${icon('lock')}</span><span class="price"><img src="assets/gold.svg" alt="">${it.gold}</span>`);
+      if (!owned) t.insertAdjacentHTML('beforeend', `<span class="lockic">${glyph('lock')}</span><span class="price"><img src="assets/gold.svg" alt="">${it.gold}</span>`);
       t.setAttribute('aria-label', it.name);
       t.addEventListener('click', () => {
         if (!owned) { this.close(); this.ui.openShop(it.id, null, it); return; }

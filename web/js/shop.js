@@ -6,7 +6,7 @@ import { parseLook } from './sprites.js';
 import { avatarOf } from './avatar.js';
 import { drawPixel, PIX_TOP } from './pixelchars.js';
 import { portrait } from './inventory.js';
-import { icon } from './icons.js';
+import { glyph } from './glyphs.js';
 import { play } from './sfx.js';
 
 const $ = (id) => document.getElementById(id);
@@ -14,11 +14,11 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const fmt = (n) => Number(n || 0).toLocaleString('en-US');
 
 const SECTIONS = [
-  { id: 'featured', name: 'Daily Pick', ic: 'star' },
+  { id: 'featured', name: 'Daily Pick', gl: 'clock' },
   { id: 'gold', name: 'Gold', img: 'assets/gold.svg' },
-  { id: 'character', name: 'Characters', ic: 'char' },
-  { id: 'accessory', name: 'Accessories', ic: 'acc' },
-  { id: 'emote', name: 'Emotes', ic: 'emote' },
+  { id: 'character', name: 'Characters', gl: 'person' },
+  { id: 'accessory', name: 'Accessories', gl: 'crown' },
+  { id: 'emote', name: 'Emotes', gl: 'sparkle' },
 ];
 // Painted card art (web/assets/shop). Characters and accessories show the real
 // pixel avatar on top of their backdrop.
@@ -46,12 +46,12 @@ export class ShopUI {
         <div class="mira-fig" id="miraFig"></div>
       </div>
       <header class="bs-head">
-        <div class="bs-title" data-sfx="shop">SHOP</div>
+        <div class="bs-title" data-sfx="shop">Shop</div>
         <div class="bs-wallet">
           <div class="bs-cur gold" data-sfx="coin"><img src="assets/gold.svg" alt="Gold"><b id="goldAmt">0</b><button class="bs-plus" id="goldPlus" aria-label="Get gold">+</button></div>
           <div class="bs-cur snow" data-sfx="select"><img src="assets/snow.svg" alt="Snow"><b id="snowAmt">0</b></div>
         </div>
-        <button class="bs-close" id="shopClose" data-sfx="close" aria-label="Close">${icon('close')}</button>
+        <button class="bs-close" id="shopClose" data-sfx="close" aria-label="Close">${glyph('close')}</button>
       </header>
       <nav class="bs-chips" id="shopChips"></nav>
       <div class="bs-track" id="shopTrack"></div>
@@ -155,7 +155,7 @@ export class ShopUI {
     const s = this.shop();
     this.setWallet(s.gold || 0, s.snow || 0);
     const chips = $('shopChips');
-    chips.innerHTML = SECTIONS.map((c) => `<button class="bs-chip" data-id="${c.id}" data-sfx="tab">${c.img ? `<img src="${c.img}" alt="">` : icon(c.ic)}<span>${c.name}</span></button>`).join('');
+    chips.innerHTML = SECTIONS.map((c) => `<button class="bs-chip" data-id="${c.id}" data-sfx="tab">${c.img ? `<img src="${c.img}" alt="">` : glyph(c.gl)}<span>${c.name}</span></button>`).join('');
     for (const c of chips.children) c.addEventListener('click', () => this.scrollTo(c.dataset.id));
 
     const track = $('shopTrack');
@@ -212,7 +212,7 @@ export class ShopUI {
       ${featured ? '<div class="bc-tag">DAILY</div><div class="bc-timer">New in <b>--</b></div>' : ''}
       <div class="bc-name">${esc(it.name)}</div>
       <div class="bc-art"></div>
-      ${owned ? '<div class="bc-own" aria-label="Owned">✓</div>' : ''}`);
+      ${owned ? `<div class="bc-own" aria-label="Owned">${glyph('check')}</div>` : ''}`);
     const fig = this.itemFig(it, featured ? 150 : 120);
     if (fig) c.querySelector('.bc-art').append(fig);
     const btn = document.createElement('button');
@@ -291,7 +291,7 @@ export class ShopUI {
           <div class="cf-title">${esc(item ? item.name : pack.name)}</div>
           <div class="cf-sub">${item ? (short ? `You need <b>${fmt(item.gold - (s.gold || 0))}</b> more gold` : starsItem ? `Premium ${esc(item.premium || '')} character, yours forever${testNote}` : 'Yours forever') : `<b>${fmt(pack.gold)}</b> gold for your treasury`}</div>
           <div class="cf-btns">
-            <button class="bc-price no" data-sfx="close" aria-label="Cancel">${icon('close')}</button>
+            <button class="bc-price no" data-sfx="close" aria-label="Cancel">${glyph('close')}</button>
             <button class="bc-price ${pack || starsItem ? 'stars' : 'gold'} go" data-sfx="${short ? 'tab' : 'coin'}">${pack || starsItem ? `<span class="star">★</span>${fmt((pack || item).stars)}` : short ? 'Get gold' : `<img src="assets/gold.svg" alt="">${fmt(item.gold)}`}</button>
           </div>
         </div>

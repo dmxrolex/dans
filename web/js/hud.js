@@ -1,6 +1,6 @@
 // HUD pieces: the profile pill (top left: round character picture, Telegram @username,
 // level + XP bar) and the line icons of the static HUD buttons ([data-gl]).
-import { glyph } from './glyphs.js';
+import { glyph, tgPlane } from './glyphs.js';
 import { parseLook } from './sprites.js';
 import { avatarOf } from './avatar.js';
 import { CHARACTERS } from './characters.js';
@@ -27,6 +27,7 @@ export function faceSrc(look, size = 64) {
 
 export function fillGlyphs(root = document) {
   root.querySelectorAll('[data-gl]').forEach((el) => { el.innerHTML = glyph(el.dataset.gl); });
+  root.querySelectorAll('[data-tg-plane]').forEach((el) => { el.innerHTML = tgPlane(); });
 }
 
 const fmt = (n) => (n >= 10000 ? Math.round(n / 1000) + 'k' : String(n));

@@ -9,6 +9,7 @@
 // Server: /api/circle, /api/circle_create, /api/circle_join, /api/circle_chat.
 import { call } from './net.js';
 import { glyph, spinner } from './glyphs.js';
+import { head, backBtn, tip } from './ios.js';
 import { faceSrc } from './hud.js';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -61,9 +62,9 @@ export class Circles {
   }
 
   // ---------------------------------------------------------------- panel
-  show(html) {
+  show(html, cls = '') {
     const was = this.panel.classList.contains('hidden');
-    this.panel.innerHTML = `<div class="ios-card cc-card">${html}</div>`;
+    this.panel.innerHTML = `<div class="ios-card cc-card ${cls}">${html}</div>`;
     this.panel.classList.remove('hidden');
     if (was) { this.panel.classList.add('opening'); setTimeout(() => this.panel.classList.remove('opening'), 420); }
     this.panel.querySelectorAll('[data-x]').forEach((b) => b.addEventListener('click', () => this.close()));
@@ -72,10 +73,7 @@ export class Circles {
 
   close() { if (!this.panel.classList.contains('hidden')) { this.panel.classList.add('hidden'); this.play('close'); } }
 
-  head(title, back) {
-    return `<div class="ios-head">${back ? `<button class="ios-icon-btn" data-back="${back}" aria-label="Back">${glyph('back')}</button>` : '<span class="ios-head-sp"></span>'}
-      <b>${esc(title)}</b><button class="ios-icon-btn" data-x aria-label="Close">${glyph('close')}</button></div>`;
-  }
+  head(title, back, extra = '') { return head(esc(title), back ? backBtn(back) : '', extra); }
 
   loading(title) { this.show(`${this.head(title)}<div class="ios-loading">${spinner()}</div>`); }
 
@@ -95,20 +93,17 @@ export class Circles {
   renderHub(d) {
     this.view = 'hub';
     const top = d.top.filter((c) => c.slug !== d.mine);
-    const row = (c) => `<button class="ios-row cc-row" data-open="${esc(c.slug)}">${cPic(c)}
-        <span class="ios-row-txt"><b>${esc(c.title)}</b><small>${plural(c.members, 'member')}${c.username ? ' · @' + esc(c.username) : ''}</small></span>${glyph('chevron', 'ios-chev')}</button>`;
-    const mineRow = d.mine && this.info ? `<div class="ios-sec">Your Circle</div><div class="ios-group">${row(this.info)}</div>` : '';
-    this.show(`${this.head('Circles', d.mine ? 'mine' : '')}
-      <div class="cc-hero">
-        <span class="cc-hero-ic">${glyph('circle')}</span>
-        <p>Circles are hangouts for a Telegram channel's people: a members list, a shared chat and, soon, events hosted by the channel owner.</p>
-      </div>
-      ${mineRow}
-      <button class="ios-btn primary wide" data-create>${glyph('plus')} Create a Circle for your channel</button>
+    const tile = (c) => `<button class="cc-tile" data-open="${esc(c.slug)}">${cPic(c)}<b>${esc(c.title)}</b><small>${glyph('people')}${c.members}</small></button>`;
+    const mine = d.mine && this.info ? `<button class="cc-banner" data-open="${esc(this.info.slug)}">
+        <span class="cc-banner-bg"${this.info.photo ? ` style="background-image:url('${this.info.photo}')"` : ''}></span>
+        ${cPic(this.info)}<span class="ios-row-txt"><small>Your Circle</small><b>${esc(this.info.title)}</b><small>${glyph('people')}${plural(this.info.members, 'member')}</small></span>${glyph('chevron', 'ios-chev')}</button>` : '';
+    this.show(`${this.head('Circles', d.mine ? 'mine' : '', tip('Circles are hangouts for a Telegram channel: members, a shared chat and soon events by the channel owner.'))}
+      ${mine}
+      <button class="cc-new" data-create><span class="cc-new-ic">${glyph('plus')}</span><span class="ios-row-txt"><b>Create a Circle</b><small>For your Telegram channel</small></span>${glyph('chevron', 'ios-chev')}</button>
       <div class="ios-sec">Popular</div>
-      <div class="ios-group">${top.length ? top.map(row).join('') : '<p class="ios-empty">No Circles yet. Be the first one!</p>'}</div>
+      ${top.length ? `<div class="cc-tiles">${top.map(tile).join('')}</div>` : `<div class="ios-empty2"><span class="em-ic">${glyph('circle')}</span><b>No Circles yet</b></div>`}
       <div class="ios-sec">More</div>
-      <div class="ios-group"><button class="ios-row" data-rooms><span class="ios-row-ic">${glyph('door')}</span><span class="ios-row-txt"><b>Rooms &amp; leaderboards</b><small>Creator rooms with plane contests</small></span>${glyph('chevron', 'ios-chev')}</button></div>`);
+      <div class="ios-group"><button class="ios-row" data-rooms><span class="ios-row-ic">${glyph('door')}</span><span class="ios-row-txt"><b>Rooms</b><small>Creator rooms and plane contests</small></span>${glyph('chevron', 'ios-chev')}</button></div>`);
     const P = this.panel;
     P.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => this.open(b.dataset.open)));
     P.querySelector('[data-create]').addEventListener('click', () => this.openCreate());
@@ -122,43 +117,42 @@ export class Circles {
     const isOwner = c.owner === meId;
     const inIt = d.mine === c.slug;
     const online = d.members.filter((m) => m.online).length;
-    const actions = isOwner
-      ? `<button class="ios-btn primary" data-share>${glyph('share')} Invite</button><button class="ios-btn" data-copy>${glyph('link')} Copy link</button>`
-      : inIt
-        ? `<button class="ios-btn primary" data-share>${glyph('share')} Invite</button><button class="ios-btn" data-leave>Leave</button>`
-        : `<button class="ios-btn primary" data-join>${glyph('plus')} Join${d.mine ? ' (leaves your Circle)' : ''}</button><button class="ios-btn" data-share>${glyph('share')}</button>`;
-    const members = d.members.map((m) => `<button class="ios-row mb-row" data-p="${m.id}">
-        <span class="mb-face"><img src="${faceSrc(m.look, 48)}" alt="">${m.online ? '<i class="on-dot"></i>' : ''}</span>
-        <span class="ios-row-txt"><b>${esc(m.name)}</b><small>${m.online ? 'In the club now' : 'Member'}</small></span>
-        ${m.id === c.owner ? `<span class="mb-tag">${glyph('crown')} Owner</span>` : ''}</button>`).join('');
-    this.show(`${this.head('Circle', 'hub')}
-      <div class="cc-top">
-        ${cPic(c, 'big')}
-        <div class="cc-id">
-          <b class="cc-title">${esc(c.title)}</b>
-          ${c.username ? `<button class="cc-chan" data-chan>@${esc(c.username)}</button>` : '<span class="cc-chan">Private channel</span>'}
-          <span class="cc-meta">${plural(c.members, 'member')} · ${online} online</span>
-        </div>
+    const act = (attr, ic, label, cls = '') => `<button class="pf-act ${cls}" ${attr}><span>${glyph(ic)}</span><small>${label}</small></button>`;
+    const actions = [
+      inIt ? (isOwner ? act('data-owner', 'crown', 'Owner', 'on') : act('data-leave', 'check', 'Joined', 'on')) : act('data-join', 'plus', 'Join', 'main'),
+      act('data-share', 'share', 'Invite'),
+      act('data-copy', 'link', 'Link'),
+      c.username ? act('data-chan', 'chat', 'Channel') : '',
+    ].join('');
+    const members = d.members.map((m) => `<button class="mb-tile" data-p="${m.id}">
+        <span class="mb-face big"><img src="${faceSrc(m.look, 64)}" alt="">${m.online ? '<i class="on-dot"></i>' : ''}${m.id === c.owner ? `<i class="mb-crown">${glyph('crown')}</i>` : ''}</span>
+        <small>${esc(m.name)}</small></button>`).join('');
+    this.show(`<div class="cc-cover"><span class="cc-cover-bg"${c.photo ? ` style="background-image:url('${c.photo}')"` : ''}></span>
+        <span class="cc-cover-nav">${backBtn('hub')}<button class="ios-icon-btn" data-x aria-label="Close">${glyph('close')}</button></span></div>
+      <div class="cc-id2">${cPic(c, 'big')}
+        <b class="cc-title">${esc(c.title)}</b>
+        ${c.username ? `<span class="cc-handle">@${esc(c.username)}</span>` : ''}
+        <span class="cc-stats"><span>${glyph('people')}${c.members}</span><span class="on">${glyph('dot')}${online} online</span>${c.about ? tip(c.about) : ''}</span>
       </div>
-      ${c.about ? `<p class="cc-about">${esc(c.about)}</p>` : ''}
-      <div class="ios-actions">${actions}</div>
+      <div class="pf-acts cc-acts">${actions}</div>
       <div class="ios-seg" role="tablist">
-        <button class="${this.tab === 'members' ? 'on' : ''}" data-tab="members">Members</button>
-        <button class="${this.tab === 'events' ? 'on' : ''}" data-tab="events">Events</button>
+        <button class="${this.tab === 'members' ? 'on' : ''}" data-tab="members">${glyph('people')}Members</button>
+        <button class="${this.tab === 'events' ? 'on' : ''}" data-tab="events">${glyph('calendar')}Events</button>
       </div>
       ${this.tab === 'members'
-        ? `<div class="ios-group cc-members">${members || '<p class="ios-empty">No members yet.</p>'}</div>`
-        : `<div class="cc-events"><span class="cc-ev-ic">${glyph('calendar')}</span><b>Events are coming</b><p>${isOwner ? 'Soon you can host dance parties, plane contests and drops for your members right here.' : 'The owner will host parties and contests for members here.'}</p></div>`}
-      ${isOwner ? `<button class="ios-btn danger wide" data-del>Delete Circle</button>` : ''}`);
+        ? (members ? `<div class="mb-grid">${members}</div>` : `<div class="ios-empty2"><span class="em-ic">${glyph('people')}</span><b>No members yet</b></div>`)
+        : `<div class="ios-empty2"><span class="em-ic">${glyph('calendar')}</span><b>Events are coming</b>${tip(isOwner ? 'Soon you can host dance parties, plane contests and drops for your members here.' : 'The owner will host parties and contests for members here.')}</div>`}
+      ${isOwner ? `<button class="cc-del" data-del>Delete Circle</button>` : ''}`, 'cc-page');
     const P = this.panel;
     P.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { this.tab = b.dataset.tab; this.play('tab'); this.renderPage(d); }));
     P.querySelectorAll('[data-p]').forEach((b) => b.addEventListener('click', () => this.social.openProfile(Number(b.dataset.p))));
     P.querySelectorAll('[data-share]').forEach((b) => b.addEventListener('click', () => this.share(c, d.bot)));
     P.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', () => this.copy(this.link(c, d.bot))));
     P.querySelectorAll('[data-chan]').forEach((b) => b.addEventListener('click', () => this.openLink('https://t.me/' + c.username)));
-    const act = (sel, action, confirmText) => P.querySelectorAll(sel).forEach((b) => b.addEventListener('click', async () => {
+    P.querySelectorAll('[data-owner]').forEach((b) => b.addEventListener('click', () => this.ui.toast("It's your Circle")));
+    const run = (sel, action, confirmText) => P.querySelectorAll(sel).forEach((b) => b.addEventListener('click', async () => {
       if (confirmText && !confirm(confirmText)) return;
-      b.disabled = true; b.innerHTML = spinner('sm');
+      b.disabled = true; const sp = b.querySelector('span'); if (sp) sp.innerHTML = spinner('sm'); else b.innerHTML = spinner('sm');
       try {
         const r = await call('circle_join', { slug: c.slug, action });
         this.mine = r.mine;
@@ -170,9 +164,9 @@ export class Circles {
       } catch (e) { this.play('error'); this.ui.toast(e.message || 'Try again'); }
       this.open(c.slug);
     }));
-    act('[data-join]', 'join');
-    act('[data-leave]', 'leave', `Leave ${c.title}?`);
-    act('[data-del]', 'delete', `Delete ${c.title}? Members and its chat are removed.`);
+    run('[data-join]', 'join', d.mine && d.mine !== c.slug ? 'Join this Circle? You will leave your current one.' : '');
+    run('[data-leave]', 'leave', `Leave ${c.title}?`);
+    run('[data-del]', 'delete', `Delete ${c.title}? Members and its chat are removed.`);
   }
 
   // ---------------------------------------------------------------- create
@@ -185,25 +179,25 @@ export class Circles {
     this.renderCreate(d);
   }
 
-  renderCreate(d, busy) {
+  renderCreate(d) {
     this.view = 'create';
     const chans = d.channels.map((ch) => `<div class="ios-row cc-row">
         <span class="cc-pic letter">${esc(Array.from(ch.title || '?')[0].toUpperCase())}</span>
         <span class="ios-row-txt"><b>${esc(ch.title)}</b><small>${ch.username ? '@' + esc(ch.username) : 'Private channel'}</small></span>
         <button class="ios-btn primary sm" data-pick="${ch.id}">Create</button></div>`).join('');
     this.show(`${this.head('New Circle', 'hub')}
-      <ol class="cc-steps">
-        <li><span class="cc-n">1</span><div><b>Add @${esc(d.bot)} to your channel as an admin</b>
-          <small>Telegram asks you to pick the channel. This proves you own it. The bot only needs the basic rights and never posts on its own.</small>
-          <button class="ios-btn primary" data-addbot>${glyph('plus')} Add to my channel</button></div></li>
-        <li><span class="cc-n">2</span><div><b>Pick your channel</b>
-          <small>Its name and picture become your Circle's.</small>
-          <div class="ios-group">${chans || `<p class="ios-empty">No channel found yet. After adding the bot, tap Refresh.</p>`}</div>
-          <button class="ios-btn sm" data-refresh>Refresh</button>
-          <div class="cc-or">or type it</div>
+      <div class="cc-step">
+        <span class="cc-n">1</span>
+        <div class="cc-step-body"><b>Add the bot to your channel ${tip(`Telegram asks you to pick the channel and makes @${d.bot} an admin. That proves you own it. The bot never posts.`)}</b>
+          <button class="ios-btn primary" data-addbot>${glyph('plus')}Add to channel</button></div>
+      </div>
+      <div class="cc-step">
+        <span class="cc-n">2</span>
+        <div class="cc-step-body"><b>Pick your channel ${tip("Its name and picture become your Circle's. Not listed? Tap refresh or type its @name.")}<button class="ios-icon-btn cc-refresh" data-refresh aria-label="Refresh">${glyph('refresh')}</button></b>
+          ${chans ? `<div class="ios-group">${chans}</div>` : ''}
           <div class="ios-field"><input id="ccChat" placeholder="@yourchannel" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="64"><button class="ios-btn primary sm" data-typed>Create</button></div>
-        </div></li>
-      </ol>`);
+        </div>
+      </div>`);
     const P = this.panel;
     P.querySelector('[data-addbot]').addEventListener('click', () => this.openLink(`https://t.me/${d.bot}?startchannel&admin=post_messages`));
     P.querySelector('[data-refresh]').addEventListener('click', () => this.openCreate());

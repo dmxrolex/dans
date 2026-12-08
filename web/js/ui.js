@@ -188,7 +188,7 @@ export class UI {
     const more = document.createElement('button');
     more.type = 'button';
     more.className = 'dock-more' + ($('moves').classList.contains('hidden') ? '' : ' open');
-    more.textContent = '◀';
+    more.innerHTML = glyph('grid');
     more.dataset.sfx = 'open';
     more.setAttribute('aria-label', 'All moves');
     more.addEventListener('click', () => this.toggle('moves'));

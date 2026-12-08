@@ -17,10 +17,12 @@ import { Social } from './social.js';
 import { Circles } from './circles.js';
 import { ChatSheet } from './chatsheet.js';
 import { ProfilePill, fillGlyphs } from './hud.js';
+import { installTips } from './ios.js';
 
 loadIcons();
 installUiJuice();
 fillGlyphs();
+installTips();
 const settings = loadSettings();
 
 const SYNC_MS = 1500;
@@ -647,6 +649,7 @@ for (const b of makeBots()) {
 const rooms = new Rooms({ state, scene, ui, tg, play, haptic });
 const social = new Social({ state, ui, play, haptic, rooms });
 const circles = new Circles({ state, ui, tg, play, haptic, social, rooms });
+social.circles = circles;
 const chat = new ChatSheet({ ui, state, circles, play, haptic });
 const pill = new ProfilePill(() => state.me && social.openProfile(state.me.id));
 // tap a dancer to see their profile
