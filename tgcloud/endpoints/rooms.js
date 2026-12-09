@@ -4,7 +4,7 @@ import { db, api, EndpointError } from 'sdk';
 import { sql } from 'sdk/db';
 import { cleanRoom } from '../lib/room.js';
 import { getRoom, onlineCounts, board, cleanActs } from '../lib/rooms.js';
-import { ACTIVITIES, ROOM_LEVELS, MAX_ROOMS_PER_USER, MAIN_ROOM } from '../lib/config.js';
+import { ACTIVITIES, MAX_ROOMS_PER_USER, MAIN_ROOM } from '../lib/config.js';
 
 let botName = null;
 
@@ -25,7 +25,9 @@ export default async function (input, ctx) {
       planetTitle: room.planet ? ((await db.get(sql`SELECT title FROM circles WHERE slug = ${room.planet}`)) || {}).title || '' : '' },
     board: room.acts.includes('targets') ? await board(room.slug, user.id) : null,
     popular, mine, maxRooms: MAX_ROOMS_PER_USER,
-    activities: ACTIVITIES, levels: ROOM_LEVELS,
+    // (no ROOM_LEVELS here: its number keys can't cross the platform's result bridge,
+    // which left the Party sheet loading forever; the client never used it)
+    activities: ACTIVITIES,
     bot: botName,
   };
 }

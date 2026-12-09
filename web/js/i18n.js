@@ -151,6 +151,7 @@ const RU = {
   'Could not send it': 'Не удалось отправить',
   'wants to play Snakes & Ladders': 'хочет сыграть в «Змеи и лестницы»',
   'Play Snakes & Ladders': 'Играть в «Змеи и лестницы»',
+  "Couldn't load the party.": 'Не удалось загрузить вечеринку.',
   'Grab': 'Взять',
   'Grab snowballs': 'Взять снежки',
   'Grab snow at the snow patch ❄️': 'Возьми снег на снежной поляне ❄️',

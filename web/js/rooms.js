@@ -3,7 +3,7 @@
 // small "this party" sheet: host planet, who's here, invite, leave. (Plane Targets and
 // the daily plane board were removed on 2026-12-08; targets.js / api/score are unused.)
 import { call } from './net.js';
-import { glyph } from './glyphs.js';
+import { glyph, spinner } from './glyphs.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -32,13 +32,14 @@ export class Rooms {
   async load() {
     try {
       this.info = await call('rooms', { room: this.state.room });
+      this.failed = false;
       this.scene.setActivities([]); // plane targets + boards removed (owner 2026-12-08); activities come later
       if (this.state.room !== 'main' && !this.greeted) {
         this.greeted = true;
         const r = this.info.room;
         this.ui.addSystem(`🏠 ${r.title}${r.ownerName ? ' by ' + r.ownerName : ''}`);
       }
-    } catch (e) { console.warn('rooms', e); }
+    } catch (e) { console.warn('rooms', e); this.failed = true; }
     return this.info;
   }
 
@@ -83,7 +84,14 @@ export class Rooms {
   render() {
     const I = this.info;
     const nav = (t) => `<div class="pl-nav"><span class="pl-sp"></span><b>${esc(t)}</b><button class="pl-rb" data-x aria-label="Close">${glyph('close')}</button></div>`;
-    if (!I) { this.panel.innerHTML = `<div class="ios-card pl-card pl-room">${nav('Party')}<div class="ios-loading"></div></div>`; this.wire(); return; }
+    if (!I) {
+      // never spin forever: a failed load says so and offers a retry
+      this.panel.innerHTML = `<div class="ios-card pl-card pl-room">${nav('Party')}${this.failed
+        ? `<div class="pl-fail"><p>Couldn't load the party.</p><button class="ios-btn" data-retry>Try again</button></div>`
+        : `<div class="ios-loading">${spinner()}</div>`}</div>`;
+      this.wire();
+      return;
+    }
     const r = I.room;
     const A = { public: ['globe', 'Public'], members: ['people', 'Members'], code: ['lock', 'Invite only'] }[r.access || 'public'];
     this.panel.innerHTML = `<div class="ios-card pl-card pl-room">${nav(r.slug === 'main' ? 'Zuvo' : 'Party')}
@@ -103,6 +111,7 @@ export class Rooms {
 
   wire() {
     const P = this.panel;
+    P.querySelectorAll('[data-retry]').forEach((b) => b.addEventListener('click', () => { this.failed = false; this.open(); }));
     P.querySelectorAll('[data-x]').forEach((b) => b.addEventListener('click', () => this.close()));
     P.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => this.go(b.dataset.go)));
     P.querySelectorAll('[data-share]').forEach((b) => b.addEventListener('click', () => this.share(this.info.room)));

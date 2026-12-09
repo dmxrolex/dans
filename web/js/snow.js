@@ -273,6 +273,18 @@ export class Snow {
         }
       }
     }
+    // anyone walking through the snow kicks up little puffs at their feet
+    const spot = this.scene.venue && this.scene.venue.snowSpot;
+    this.puffT = (this.puffT || 0) + dt;
+    if (spot && this.puffT > 0.11) {
+      this.puffT = 0;
+      for (const a of this.state.avatars.values()) {
+        if (a.gone || a.show || !(a.walking || a.remoteWalk)) continue;
+        const p = this.pos(a.id);
+        if (!p || Math.hypot(p.x - spot.x, p.z - spot.z) > spot.r) continue;
+        this.scene.sparks.emit(p.x + (Math.random() - 0.5) * 0.3, 0.06, p.z + (Math.random() - 0.5) * 0.3, { n: 4, color: SNOW_COLS, speed: 0.9, up: 1.2, size: 0.13, life: 0.45, grav: -5, flat: true });
+      }
+    }
     // thaw (mine): the frost on the screen melts away
     const me = this.state.me;
     if (me && this.frost && this.frost.classList.contains('on') && !this.frozen) {

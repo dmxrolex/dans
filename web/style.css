@@ -2076,3 +2076,5 @@ body:not(.roaming) #snowBtn { display: none; }
 #frost.thaw { animation: frostOut 0.7s ease-in forwards; }
 @keyframes frostIn { from { opacity: 0; transform: scale(1.08); } to { opacity: 1; transform: none; } }
 @keyframes frostOut { from { opacity: 1; } to { opacity: 0; } }
+.pl-fail { display: grid; place-items: center; gap: 12px; padding: 36px 16px; text-align: center; }
+.pl-fail p { margin: 0; font: 400 15px/1.4 var(--ios); color: var(--l2); }
