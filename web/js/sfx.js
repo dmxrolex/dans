@@ -104,6 +104,13 @@ const SOUNDS = {
   freeze(t) { [2637, 3136, 3951, 4699].forEach((f, i) => tone(t + i * 0.04, 'sine', f, f * 1.02, 0.35, 0.05)); noise(t, 0.5, 0.12, 'highpass', 6000, 9000, 2); tone(t, 'triangle', 220, 140, 0.4, 0.12); },
   thaw(t) { noise(t, 0.25, 0.3, 'highpass', 3000, 7000, 1); [1568, 1319, 1047].forEach((f, i) => tone(t + i * 0.04, 'triangle', f, f, 0.08, 0.06)); },
   push(t) { tone(t, 'sine', 140, 70, 0.14, 0.4); noise(t, 0.1, 0.3, 'bandpass', 800, 300, 1); },
+  // ---- farm + teleport ----
+  plant(t) { noise(t, 0.12, 0.3, 'lowpass', 900, 300, 0.8); tone(t + 0.06, 'sine', 300, 520, 0.1, 0.18); },
+  harvest(t) { const p = rnd(0.05); tone(t, 'sine', 500 * p, 900 * p, 0.08, 0.25); tone(t + 0.07, 'triangle', 900 * p, 1400 * p, 0.1, 0.14); noise(t, 0.1, 0.18, 'bandpass', 2400, 1200, 1); },
+  sell(t) { [988, 1319, 1760].forEach((f, i) => tone(t + i * 0.05, 'square', f, f, 0.1, 0.06)); noise(t + 0.1, 0.2, 0.08, 'highpass', 6500); },
+  crystal(t) { [1568, 2093, 2637, 3136, 4186].forEach((f, i) => tone(t + i * 0.06, 'sine', f, f, 0.4, 0.06)); noise(t, 0.4, 0.05, 'highpass', 8000); },
+  levelUp(t) { [523, 659, 784, 1047, 1319].forEach((f, i) => tone(t + i * 0.08, 'triangle', f, f, 0.22, 0.12)); [1047, 1568].forEach((f) => tone(t + 0.45, 'sine', f, f, 0.8, 0.08)); },
+  teleport(t) { tone(t, 'sine', 220, 1760, 0.55, 0.16); tone(t + 0.05, 'triangle', 330, 2640, 0.5, 0.08); noise(t, 0.6, 0.12, 'bandpass', 400, 6000, 1.5); [2093, 2637, 3136].forEach((f, i) => tone(t + 0.4 + i * 0.05, 'sine', f, f, 0.3, 0.05)); },
   error(t) { tone(t, 'sawtooth', 180, 140, 0.18, 0.12); tone(t + 0.09, 'sawtooth', 150, 110, 0.18, 0.1); },
 };
 

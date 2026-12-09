@@ -17,6 +17,8 @@ import { Social } from './social.js';
 import { Circles } from './circles.js';
 import { Snakes } from './snakes.js';
 import { Snow } from './snow.js';
+import { Farm } from './farm.js';
+import { Teleport } from './teleport.js';
 import { ChatSheet } from './chatsheet.js';
 import { ProfilePill, fillGlyphs, faceSrc } from './hud.js';
 import { installTips } from './ios.js';
@@ -54,7 +56,7 @@ const WALK = { x0: -32.6, x1: 32.6, z0: -12.2, z1: 42.8 };
 const PLAYER_R = 0.35;    // walker radius for collisions (world units)
 // Close enough to the dance floor to join the show (floor fractions).
 const JOIN_ZONE = { x0: -0.1, x1: 1.1, y0: -0.12, y1: 1.18 };
-const ST_SHOW = 1, ST_WALK = 2, ST_LEFT = 4, ST_SIT = 8; // sync state bits (tgcloud/lib/config.js)
+const ST_SHOW = 1, ST_WALK = 2, ST_LEFT = 4, ST_SIT = 8, ST_AWAY = 16; // sync state bits (tgcloud/lib/config.js); AWAY = on the farm
 const SPOT_MS = 3200;
 const REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -275,10 +277,11 @@ async function doSync() {
 
   const input = {
     room: state.room,
-    x: Math.round(state.me.tx * 10000) / 10000,
-    y: Math.round(state.me.ty * 10000) / 10000,
+    // on the farm the club keeps the spot you left from, and others don't see you there
+    x: Math.round((state.mode === 'farm' ? state.clubPos.x : state.me.tx) * 10000) / 10000,
+    y: Math.round((state.mode === 'farm' ? state.clubPos.y : state.me.ty) * 10000) / 10000,
     move: state.move,
-    s: (state.mode === 'show' ? ST_SHOW : 0) | (state.me.walking ? ST_WALK : 0) | (state.me.facing < 0 ? ST_LEFT : 0) | (state.me.seat && state.mode === 'roam' ? ST_SIT : 0),
+    s: state.mode === 'farm' ? ST_AWAY : (state.mode === 'show' ? ST_SHOW : 0) | (state.me.walking ? ST_WALK : 0) | (state.me.facing < 0 ? ST_LEFT : 0) | (state.me.seat && state.mode === 'roam' ? ST_SIT : 0),
     since: state.chatSince,
     hsince: snow.hsince,
   };
@@ -322,6 +325,7 @@ async function doSync() {
 function applySync(r) {
   const seen = new Set();
   for (const [id, name, look, x, y, move, giftJson, emote, emoteTs, st = ST_SHOW] of r.p) {
+    if (id !== state.me.id && (st & ST_AWAY)) continue; // away on their farm: not in the club
     seen.add(id);
     let a = state.avatars.get(id);
     if (!a) {
@@ -581,6 +585,23 @@ document.addEventListener('visibilitychange', () => {
 function setMode(mode, quiet) {
   const me = state.me;
   if (!me) return;
+  if (state.mode === 'farm' && mode !== 'farm') { // back from the farm: where you left the club
+    farm.exit();
+    me.x = me.tx = state.clubPos.x; me.y = me.ty = state.clubPos.y;
+  }
+  if (mode === 'farm') {
+    if (state.mode === 'show') setMode('roam', true);
+    if (me.seat) { me.seat = null; me.sit = false; }
+    state.clubPos = { x: me.x, y: me.y };
+    state.mode = 'farm';
+    document.body.classList.add('roaming');
+    controls.setEnabled(true);
+    ui.setShowButton(null);
+    state.zoom = 1;
+    farm.enter();
+    syncSoon();
+    return;
+  }
   state.mode = mode;
   document.body.classList.toggle('roaming', mode === 'roam');
   if (mode === 'show') {
@@ -622,7 +643,8 @@ function moveMe(dt) {
   const vx = frozen ? 0 : inp.x * c - inp.y * sn, vz = frozen ? 0 : -inp.x * sn - inp.y * c;
   const sp = Math.hypot(vx, vz);
   let wx = FLOOR.x0 + me.x * SX, wz = FLOOR.z0 + me.y * SY;
-  const shove = snow.takeShove(dt); // someone ran into me
+  const inFarm = state.mode === 'farm';
+  const shove = inFarm ? null : snow.takeShove(dt); // someone ran into me
   if (shove) {
     wx = Math.min(WALK.x1, Math.max(WALK.x0, wx + shove[0]));
     wz = Math.min(WALK.z1, Math.max(WALK.z0, wz + shove[1]));
@@ -633,6 +655,11 @@ function moveMe(dt) {
     // small sub-steps so a slow frame can't jump through a chair or a table edge
     const n = Math.max(1, Math.ceil(step / (PLAYER_R * 0.6)));
     for (let i = 0; i < n; i++) {
+      if (inFarm) {
+        [wx, wz] = farm.clamp(wx + (vx / sp) * step / n, wz + (vz / sp) * step / n);
+        [wx, wz] = resolve(wx, wz, PLAYER_R, farm.grid);
+        continue;
+      }
       wx = Math.min(WALK.x1, Math.max(WALK.x0, wx + (vx / sp) * step / n));
       wz = Math.min(WALK.z1, Math.max(WALK.z0, wz + (vz / sp) * step / n));
       [wx, wz] = resolve(wx, wz, PLAYER_R, scene.venue.grid);
@@ -642,13 +669,14 @@ function moveMe(dt) {
     me.facing = me.dirX < 0 ? -1 : 1;
     if (!me.walking) syncSoon(); // tell others right away that I started running
     me.walking = true;
-    if (sp > 0.55) snow.checkPush(wx, wz, me.dirX, me.dirZ);
+    if (sp > 0.55 && !inFarm) snow.checkPush(wx, wz, me.dirX, me.dirZ);
   } else {
     if (me.walking) syncSoon();
     me.walking = false;
   }
   me.x = (wx - FLOOR.x0) / SX; me.y = (wz - FLOOR.z0) / SY;
   me.tx = me.x; me.ty = me.y;
+  if (inFarm) { farm.onMove(wx, wz); return; }
   const near = me.x > JOIN_ZONE.x0 && me.x < JOIN_ZONE.x1 && me.y > JOIN_ZONE.y0 && me.y < JOIN_ZONE.y1;
   nearSeat = near ? null : freeSeatNear(wx, wz);
   const spot = scene.venue.snowSpot;
@@ -819,11 +847,17 @@ social.circles = circles;
 rooms.circles = circles;
 const snakes = new Snakes({ stage: scene, state, ui, clock, call, play, haptic });
 const snow = new Snow({ state, scene, ui, play, haptic, syncSoon, controls, FLOOR });
+const farm = new Farm({ state, scene, ui, play, haptic, pill: null, FLOOR });
+const teleport = new Teleport({
+  here: () => (state.mode === 'farm' ? 'farm' : 'club'),
+  onGo: (id) => { if (!state.me) return; setMode(id === 'farm' ? 'farm' : 'roam', true); },
+  play, haptic,
+});
 social.snakes = snakes;
 snakes.onGo = () => { if (state.mode === 'show') setMode('roam', true); if (state.me && state.me.seat) standUp(); };
 const chat = new ChatSheet({ ui, state, circles, play, haptic });
 circles.chat = chat;
-const pill = new ProfilePill(() => state.me && social.openProfile(state.me.id));
+const pill = farm.pill = new ProfilePill(() => state.me && social.openProfile(state.me.id));
 // tap a dancer to see their profile
 controls.onTap = (x, y) => {
   if (!state.me) return;
@@ -944,7 +978,7 @@ function frame() {
     state.lastBotSlot = slot;
   }
 
-  if (state.me && state.mode === 'roam') moveMe(dt);
+  if (state.me && (state.mode === 'roam' || state.mode === 'farm')) moveMe(dt);
   snakes.update(dt);
   snow.update(dt);
   for (const a of state.avatars.values()) {
@@ -978,15 +1012,16 @@ function frame() {
     tl,
     now,
     dt,
-    avatars: [...state.avatars.values()].filter((a) => settings.bots || !a.isBot),
+    // on the farm you're alone on your land
+    avatars: state.mode === 'farm' ? [state.me] : [...state.avatars.values()].filter((a) => settings.bots || !a.isBot),
     names: settings.names,
     meId: state.me ? state.me.id : null,
     spotlight: state.spotlight,
     autoCamera: state.autoCamera && state.mode === 'show',
     camMode: state.camMode,
-    roam: state.me && state.mode === 'roam' ? { x: state.me.x, y: state.me.y } : null,
+    roam: state.me && (state.mode === 'roam' || state.mode === 'farm') ? { x: state.me.x, y: state.me.y } : null,
     zoom: state.zoom,
-    shake: !REDUCED_MOTION && settings.shake,
+    shake: !REDUCED_MOTION && settings.shake && state.mode !== 'farm',
     spectrum: spec,
     count: state.count,
   });
@@ -996,5 +1031,5 @@ requestAnimationFrame(frame);
 
 if (!inTelegram) {
   console.info('Zuvo dev mode: using local /api endpoints');
-  window.__club = { dj, state, snakes, snow, controls, setMode, stage: scene, circles, rooms, ui, track: () => timeline(clock.now()).track.title }; // dev/test hook
+  window.__club = { dj, state, snakes, snow, farm, teleport, controls, setMode, stage: scene, circles, rooms, ui, track: () => timeline(clock.now()).track.title }; // dev/test hook
 }

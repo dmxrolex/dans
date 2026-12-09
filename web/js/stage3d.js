@@ -467,6 +467,23 @@ export class Stage3D {
     S.add(this.confetti);
     this.sparks = new Sparks(S, this.camera);
     this.impact = 0;
+    this.world = null; // another place (the farm, farm.js) drawn instead of the club
+  }
+
+  // Another world (its own THREE.Scene with sky + lights): the club is not drawn at all
+  // while you're there; your character and the sparks move along with you.
+  enterWorld(world) {
+    this.world = world;
+    for (const v of this.views.values()) world.add(v.group);
+    world.add(this.sparks.mesh);
+    this.roamSnap = true;
+  }
+  leaveWorld() {
+    if (!this.world) return;
+    for (const v of this.views.values()) this.scene.add(v.group);
+    this.scene.add(this.sparks.mesh);
+    this.world = null;
+    this.roamSnap = true;
   }
 
   hiddenFromAbove() {
@@ -487,13 +504,14 @@ export class Stage3D {
     // Light shows made for the side-on show cameras would streak across the floor
     // from above; the walking view leaves them out (the floor spots stay).
     const top = this.topView;
-    const hide = top ? this.hiddenFromAbove() : [];
+    const sc = this.world || this.scene;
+    const hide = top && !this.world ? this.hiddenFromAbove() : [];
     const cut = []; // open air (2026-12-08): nothing is cut any more (the lighthouse and palms are taller than the old 11 m cut)
     for (const o of hide) { o.userData.wasVisible = o.visible; o.visible = false; }
-    if (this.post.enabled) this.post.render(r, this.scene, this.camera, cut);
+    if (this.post.enabled) this.post.render(r, sc, this.camera, cut);
     else {
       r.clippingPlanes = cut;
-      r.render(this.scene, this.camera);
+      r.render(sc, this.camera);
       r.clippingPlanes = [];
     }
     for (const o of hide) o.visible = o.userData.wasVisible;
@@ -501,10 +519,10 @@ export class Stage3D {
     let any = false;
     for (const v of this.views.values()) if (v.bubble) { any = true; break; }
     if (!any) return;
-    const cam = this.camera, ac = r.autoClear, bg = this.scene.background;
-    cam.layers.set(OVERLAY); r.autoClear = false; this.scene.background = null;
-    r.setRenderTarget(null); r.render(this.scene, cam);
-    cam.layers.set(0); r.autoClear = ac; this.scene.background = bg;
+    const cam = this.camera, ac = r.autoClear, bg = sc.background;
+    cam.layers.set(OVERLAY); r.autoClear = false; sc.background = null;
+    r.setRenderTarget(null); r.render(sc, cam);
+    cam.layers.set(0); r.autoClear = ac; sc.background = bg;
   }
 
   makeSheetTexture(sheet) {
@@ -613,7 +631,7 @@ export class Stage3D {
       v = { look: null, name: null, bubbleText: null };
       v.group = new THREE.Group();
       v.shadow = { s: 1 };
-      this.scene.add(v.group);
+      (this.world || this.scene).add(v.group);
       this.views.set(a.id, v);
       v.a = a;
     }
@@ -1034,11 +1052,16 @@ export class Stage3D {
     this.glow.material.color.copy(hsl(hue + 30, 0.8, 0.8));
     this.glow.material.opacity = (0.12 + 0.2 * e + 0.2 * kick * e) * (this.post.enabled ? 0.45 : 1);
 
-    this.updateTiles(tl, hue);
-    this.updateScenery(tl, hue, t, S.spectrum);
-    this.updateEq(tl, hue, S.spectrum, t);
-    this.updateBeams(tl, hue, t);
-    this.updateLasers(tl, hue, t);
+    if (this.world) { // daylight elsewhere: a soft glow only, the club's light show stays home
+      P.bloom = 0.28; P.streak = 0; P.haze = 0;
+      if (this.world.userData.update) this.world.userData.update(t, dt);
+    } else {
+      this.updateTiles(tl, hue);
+      this.updateScenery(tl, hue, t, S.spectrum);
+      this.updateEq(tl, hue, S.spectrum, t);
+      this.updateBeams(tl, hue, t);
+      this.updateLasers(tl, hue, t);
+    }
 
     // Camera first: the character cards turn to face it.
     this.updateCamera(S, tl, t, dt);

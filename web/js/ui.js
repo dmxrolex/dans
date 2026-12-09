@@ -264,6 +264,7 @@ export class UI {
   }
 
   setWallet(stars, coins) {
+    this.stars = stars;
     const short = (n) => (n >= 100000 ? Math.floor(n / 1000) + 'k' : Number(n).toLocaleString('en-US'));
     $('pillStars').textContent = short(stars);
     $('pillCoins').textContent = short(coins);

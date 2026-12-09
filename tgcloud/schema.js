@@ -234,3 +234,14 @@ export const slInvites = table('sl_invites', {
   key: text('key').primaryKey(),
   ts:  integer('ts').notNull(),
 });
+
+// Farm (owner 2026-12-09): every player's own land. The whole farm as JSON (plots,
+// seeds, warehouse, seed-shop purchases, market sales this hour), written with an
+// optimistic ver. crystals = the rare farm currency (Coins stay in balances.snow).
+export const farms = table('farms', {
+  tgId:     integer('tg_id').primaryKey(),
+  ver:      integer('ver').notNull().default(0),
+  data:     text('data').notNull().default(''),
+  crystals: integer('crystals').notNull().default(0),
+  ts:       integer('ts').notNull().default(0),
+});
