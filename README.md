@@ -74,6 +74,26 @@ web/                     the Mini App (plain JS modules, no build step)
 dev/                     local dev server + SDK mock + multiplayer test (not deployed)
 ```
 
+## Unity build (in progress)
+
+The game is being rewritten in Unity (`unity/`, Unity 6000.3.28f1, WebGL). GitHub Actions builds
+it on every push to `main` that touches `unity/` (or by hand: Actions → "Unity WebGL" → Run
+workflow) and uploads the build as the artifact `zuvo-webgl`.
+
+One-time licence setup (free Unity Personal):
+1. Install Unity Hub, sign in, and activate a Personal licence (Preferences → Licenses → Add).
+2. Find the licence file:
+   Windows `C:\ProgramData\Unity\Unity_lic.ulf`,
+   macOS `/Library/Application Support/Unity/Unity_lic.ulf`,
+   Linux `~/.local/share/unity3d/Unity/Unity_lic.ulf`.
+3. In GitHub: repo Settings → Secrets and variables → Actions → New repository secret:
+   `UNITY_LICENSE` (the whole `.ulf` file contents), `UNITY_EMAIL`, `UNITY_PASSWORD`.
+   Never paste these anywhere else.
+
+The world is built from code (no scene editing needed). In the editor, endpoint calls go to the
+local dev server (`npm run dev`, port 8787) and canvas text shows as flat placeholders; text and
+emoji render properly in the WebGL build.
+
 ## Run locally
 
 Requires Node 22+.
