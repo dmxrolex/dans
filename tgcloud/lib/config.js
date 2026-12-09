@@ -30,7 +30,7 @@ export const CHAT_KEEP_MS = 6 * 60 * 60 * 1000;
 // Avatar look = 8 numbers joined by dots:
 // species . colourway . hair . hair colour . top . top colour . pants . extra
 // Keep in sync with LOOK_SIZES in web/js/sprites.js.
-export const LOOK_SIZES = [33, 8, 6, 8, 4, 10, 8, 8];
+export const LOOK_SIZES = [34, 8, 6, 8, 4, 10, 8, 8];
 // Species 16..31 = the pixel characters (web/js/pixelchars.js PIXEL_CHARS), the default
 // crowd since 2026-12-08. 8..14 = 3D characters (web/js/characters.js): only Rubi (13) is
 // offered, as a paid premium character; the other 3D looks and the old pixel species
@@ -38,7 +38,7 @@ export const LOOK_SIZES = [33, 8, 6, 8, 4, 10, 8, 8];
 export const FIRST_3D_SPECIES = 8;
 export const CHARACTERS_3D = 7;
 export const FIRST_PIXEL_SPECIES = 16;
-export const PIXEL_CHARACTERS = 17;
+export const PIXEL_CHARACTERS = 18;
 // Everyone starts as Gloop (pixel character 11, the plain slime); every other character
 // is bought with Stars (owner 2026-12-08: one plain default, the rest 100-500 Stars).
 export const DEFAULT_SPECIES = FIRST_PIXEL_SPECIES + 11;
@@ -95,6 +95,7 @@ export const SHOP_ITEMS = [
   { id: 'char_midnight', cat: 'character', part: 0, value: 30, name: 'Midnight', stars: 500 },
   { id: 'char_hopper', cat: 'character', part: 0, value: 31, name: 'Hopper', stars: 300 },
   { id: 'char_flutter', cat: 'character', part: 0, value: 32, name: 'Flutter', stars: 400 },
+  { id: 'char_surfer', cat: 'character', part: 0, value: 33, name: 'Surfer', stars: 500 },
   { id: 'char_robot',    cat: 'character', part: 0, value: 4, name: 'Robot',    stars: 25, retired: true },
   { id: 'char_skeleton', cat: 'character', part: 0, value: 5, name: 'Skeleton', stars: 25, retired: true },
   { id: 'char_ninja',    cat: 'character', part: 0, value: 6, name: 'Ninja',    stars: 50, retired: true },

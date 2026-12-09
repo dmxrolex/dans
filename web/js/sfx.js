@@ -78,7 +78,6 @@ const SOUNDS = {
   settings(t) { noise(t, 0.025, 0.35, 'bandpass', 3000, 3000, 3); noise(t + 0.06, 0.03, 0.3, 'bandpass', 2200, 2200, 3); },
   // chat: bubble pop
   chat(t) { const p = rnd(0.07); tone(t, 'sine', 420 * p, 1300 * p, 0.08, 0.3); },
-  pong(t) { tone(t, 'sine', 1500, 900, 0.05, 0.3); noise(t, 0.03, 0.18, 'bandpass', 2500, 2500, 2); },
   whoosh(t) { noise(t, 0.32, 0.3, 'bandpass', 700, 3400, 1.2); tone(t + 0.02, 'sine', 520, 1100, 0.2, 0.08); },
   emote(t) { [784, 988, 1175, 1568].forEach((f, i) => tone(t + i * 0.045, 'triangle', f, f, 0.12, 0.13)); },
   // camera: shutter
@@ -87,6 +86,17 @@ const SOUNDS = {
   close(t) { noise(t, 0.14, 0.1, 'bandpass', 2500, 500, 1); tone(t, 'sine', 600, 300, 0.12, 0.1); },
   // purchase: cash register arpeggio
   buy(t) { [523, 659, 784, 1047, 1319].forEach((f, i) => tone(t + i * 0.06, 'square', f, f, 0.16, 0.07)); noise(t + 0.3, 0.25, 0.08, 'highpass', 6000); },
+  // ---- Snakes & Ladders (arcade chip sounds) ----
+  slDice(t) { for (let i = 0; i < 7; i++) { const d = i * (0.045 + i * 0.012); noise(t + d, 0.03, 0.28 - i * 0.025, 'bandpass', 2600 - i * 180, 2600 - i * 180, 4); tone(t + d, 'square', 1400 - i * 90, 1200 - i * 90, 0.02, 0.03); } },
+  slLand(t) { tone(t, 'sine', 180, 70, 0.14, 0.4); noise(t, 0.06, 0.25, 'lowpass', 900, 300, 1); tone(t + 0.02, 'square', 988, 988, 0.05, 0.05); },
+  slHop(t) { const p = rnd(0.04); tone(t, 'square', 620 * p, 940 * p, 0.07, 0.06); tone(t, 'triangle', 1240 * p, 1880 * p, 0.05, 0.05); },
+  slLadder(t) { [523, 659, 784, 1047, 1319, 1568, 2093].forEach((f, i) => tone(t + i * 0.055, 'square', f, f * 1.01, 0.09, 0.065)); tone(t + 0.4, 'triangle', 2093, 2637, 0.25, 0.08); },
+  slSnake(t) { tone(t, 'sawtooth', 880, 110, 0.75, 0.08); tone(t + 0.05, 'square', 660, 90, 0.7, 0.04); noise(t, 0.5, 0.12, 'highpass', 5200, 3800, 1); noise(t + 0.55, 0.25, 0.08, 'highpass', 4500); },
+  slTurn(t) { tone(t, 'square', 988, 988, 0.08, 0.07); tone(t + 0.1, 'square', 1319, 1319, 0.16, 0.07); tone(t + 0.1, 'triangle', 2637, 2637, 0.14, 0.04); },
+  slSix(t) { [1319, 1568, 2093, 1568, 2093, 2637].forEach((f, i) => tone(t + i * 0.05, 'square', f, f, 0.06, 0.06)); },
+  slStart(t) { [0, 0.22, 0.44].forEach((d) => tone(t + d, 'square', 660, 660, 0.1, 0.08)); tone(t + 0.66, 'square', 1320, 1320, 0.3, 0.09); },
+  slWin(t) { [523, 659, 784, 1047, 784, 1047, 1319, 1568].forEach((f, i) => tone(t + i * 0.09, 'square', f, f, i === 7 ? 0.6 : 0.12, 0.08)); [1047, 1319, 1568].forEach((f) => tone(t + 0.63, 'triangle', f, f, 0.7, 0.05)); noise(t + 0.63, 0.6, 0.06, 'highpass', 7000); },
+  slLose(t) { [784, 740, 698, 659].forEach((f, i) => tone(t + i * 0.18, 'square', f, f * 0.98, 0.16, 0.06)); tone(t + 0.72, 'sawtooth', 330, 160, 0.5, 0.06); },
   error(t) { tone(t, 'sawtooth', 180, 140, 0.18, 0.12); tone(t + 0.09, 'sawtooth', 150, 110, 0.18, 0.1); },
 };
 

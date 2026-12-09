@@ -9,7 +9,7 @@
 // Look = species . tone . hair . hairColor . top . topColor . pants . extra
 // Keep LOOK_SIZES / MOVES in sync with tgcloud/lib/config.js.
 
-export const LOOK_SIZES = [33, 8, 6, 8, 4, 10, 8, 8];
+export const LOOK_SIZES = [34, 8, 6, 8, 4, 10, 8, 8];
 export const GENERATED_SPECIES = 8;
 
 export const FW = 34;   // frame width (px)

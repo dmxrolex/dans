@@ -61,9 +61,47 @@ function wingAngle(anim, i) {
   if (base === 'run') return 0.15 + 0.9 * wave((i * 2 % RUN_FRAMES) / RUN_FRAMES); // two per stride
   return 0.1 + 0.45 * wave(i / IDLE_FRAMES);                            // slow drift
 }
+// One more extra joint: Surfer's surfboard (owner 2026-12-08). It isn't held: every frame
+// it gets its own place and turn (boardMatrix), so in a dance it flips and spins around
+// him, at rest it stands beside him and while running it rides on his back.
+BONE.board = REST.length + 2;
+const _b = new THREE.Matrix4(), _e = new THREE.Euler();
+function boardMatrix(M, anim, i, out) {
+  const view = /Up$/.test(anim) ? 'Up' : /Side$/.test(anim) ? 'Side' : '';
+  const base = anim.replace(/(Up|Side)$/, '');
+  const h = BONE.hips * 16, TAU = Math.PI * 2;
+  const frame = (x, y, z, rx, ry, rz) => {
+    _b.makeTranslation(M[h + 12], M[h + 13], M[h + 14]);
+    _b.multiply(_r.makeRotationY(VIEW_YAW[view]));
+    _b.multiply(_t.makeTranslation(x, y, z));
+    _b.multiply(_r.makeRotationFromEuler(_e.set(rx, ry, rz, 'YXZ')));
+  };
+  if (base[0] === 'm') {
+    const mv = +base.slice(1), u = i / DANCE_FRAMES, trick = mv % 4;
+    if (trick === 0) { // orbits him at chest height, kickflipping twice a loop
+      const a = u * TAU;
+      frame(Math.sin(a) * 0.46, 0.22 + 0.07 * Math.sin(2 * a), Math.cos(a) * 0.3, u * TAU * 2, a, 0.25);
+    } else if (trick === 1) { // tossed over his head, flipping end over end
+      const up = Math.abs(Math.sin(u * TAU * 2));
+      frame(0, 0.72 + 0.2 * up, 0.04, 0.35, 0.3, u * TAU * 2);
+    } else if (trick === 2) { // he rides it: board under his feet, carving left and right
+      frame(0, -0.47, 0.06, 0.5 + 0.12 * Math.sin(u * TAU), 0.25 * Math.sin(u * TAU * 2), 0.22 * Math.sin(u * TAU * 2));
+    } else { // spins like a wheel at his side
+      frame(0.42, 0.16, -0.02, 0, 0, u * TAU * 2);
+    }
+  } else if (base === 'run') { // strapped across his back
+    _b.fromArray(M, BONE.upperChest * 16);
+    _b.multiply(_t.makeTranslation(0, -0.06, -0.15));
+    _b.multiply(_r.makeRotationFromEuler(_e.set(0, Math.PI / 2, Math.PI / 2 - 0.35, 'YXZ')));
+  } else { // standing on its tail beside him, leaning a little
+    const bob = base === 'sit' ? 0 : 0.008 * Math.sin((i / IDLE_FRAMES) * TAU);
+    frame(0.36, -0.06 + bob, -0.04, Math.PI / 2 - 0.25, 0, Math.PI / 2 - 0.12);
+  }
+  _b.toArray(out, BONE.board * 16);
+}
 const _m = new THREE.Matrix4(), _r = new THREE.Matrix4(), _t = new THREE.Matrix4();
 function withWings(M, anim, i) {
-  const out = new Float32Array(M.length + 32);
+  const out = new Float32Array(M.length + 48);
   out.set(M);
   const a = wingAngle(anim, i), o = BONE.upperChest * 16;
   for (const [bi, s] of [[BONE.leftWing, 1], [BONE.rightWing, -1]]) {
@@ -73,6 +111,7 @@ function withWings(M, anim, i) {
     _m.multiply(_t.makeTranslation(-s * WING_ROOT, -0.05, 0.11));
     _m.toArray(out, bi * 16);
   }
+  boardMatrix(M, anim, i, out);
   return out;
 }
 
@@ -544,6 +583,40 @@ export const PIXEL_CHARS = [
       ];
     },
   },
+  {
+    // Schoolboy surfer (owner 2026-12-08, 500 Stars): his board flips, spins and rides
+    // around him while he dances (boardMatrix above).
+    id: 'surfer', name: 'Surfer', kind: 'Schoolboy surfer',
+    variants: [['#5a3a22', '#d8263c', '#1f2a4d', '#36c8ff', '#ffe14d'], ['#f2c14e', '#2f6bd8', '#3a3a48', '#ff7a3d', '#ffffff'],
+      ['#1b1230', '#2ea84f', '#5b3a2a', '#ff4f8b', '#36f0ff'], ['#c0482b', '#7a4dff', '#1d2236', '#9dffb0', '#ff4f8b']],
+    build: ([hair, tie, shorts, board, stripe]) => {
+      const skin = '#f6c9a0', shirt = '#f4f6fb';
+      return [
+        // surfboard: rail colour round the edge, deck, centre stripe, fin underneath
+        sph('board', [0, 0, 0], [0.42, 0.026, 0.125], stripe),
+        sph('board', [0, 0, 0], [0.4, 0.034, 0.11], board, 'g'),
+        sph('board', [0.02, 0, 0], [0.34, 0.04, 0.02], stripe),
+        sph('board', [0.3, 0, 0], [0.035, 0.042, 0.035], '#ffffff', 'e'),
+        sph('board', [-0.3, -0.05, 0], [0.055, 0.045, 0.01], stripe),
+        // school uniform: white short-sleeve shirt, tie, shorts, knee socks, sneakers
+        ...limbs({ sleeve: shirt, skin, pants: shorts, leg: 0.05, shoe: '#2a2030', sock: '#f4f4fb', longSleeve: false, cuff: null }),
+        ...torso(shirt, 0.125),
+        cap('upperChest', [0, 0.05, 0.11], 'chest', [0, -0.03, 0.12], 0.022, 0.03, tie),
+        sph('upperChest', [0, 0.06, 0.115], [0.03, 0.022, 0.015], tie),
+        ...both((sd, s) => [sph('upperChest', [s * 0.045, 0.08, 0.1], [0.045, 0.02, 0.02], shirt)]),
+        sph('upperChest', [-0.07, 0.0, 0.11], [0.028, 0.028, 0.01], '#2f6bd8'),
+        cap('hips', [-0.13, 0.04, 0], null, [0.13, 0.04, 0], 0.055, 0.055, shorts),
+        // head, messy hair with a few spikes, big eyes, grin
+        ...head(skin, 0.215),
+        sph('head', [0, 0.3, -0.02], [0.225, 0.14, 0.2], hair, 'g'),
+        ...[[-0.12, 0.36, 0.06, -0.2, 0.45, 0.1], [0.02, 0.4, 0.04, 0.0, 0.52, 0.08], [0.12, 0.37, 0.05, 0.22, 0.46, 0.06], [0.0, 0.34, -0.12, 0.05, 0.42, -0.22]]
+          .map(([x, y, z, x2, y2, z2]) => cap('head', [x, y, z], null, [x2, y2, z2], 0.06, 0.012, hair)),
+        ...both((sd, s) => [cap('head', [s * 0.1, 0.3, 0.15], null, [s * 0.16, 0.22, 0.17], 0.04, 0.01, hair)]),
+        ...animeEyes('#2a8cff', 0.17, 0.085, 0.17, 0.95), ...blush(0.1, 0.14, 0.15),
+        sph('head', [0, 0.085, 0.195], [0.04, 0.016, 0.012], '#6b1d3a'), sph('head', [0, 0.09, 0.2], [0.03, 0.007, 0.01], '#ffffff', 'e'),
+      ];
+    },
+  },
 ];
 export const PIXEL_COUNT = PIXEL_CHARS.length;
 
@@ -569,6 +642,7 @@ export const DANCE_FLAIR = {
   midnight: { fx: [['🌙', '✨'], 4] },
   hopper: { hop: [0.3, 1], fx: [['🎵', '🎶'], 2] },
   flutter: { fly: [0.65, 0.2], fx: [['🌸', '✨'], 2] },
+  surfer: { fx: [['🌊', '🏄'], 4] },
 };
 
 // ------------------------------------------------------------------ compile + raster

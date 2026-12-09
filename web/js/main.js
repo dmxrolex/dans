@@ -15,7 +15,7 @@ import { resolve } from './collide.js';
 import { Rooms } from './rooms.js';
 import { Social } from './social.js';
 import { Circles } from './circles.js';
-import { Tennis } from './tennis.js';
+import { Snakes } from './snakes.js';
 import { ChatSheet } from './chatsheet.js';
 import { ProfilePill, fillGlyphs } from './hud.js';
 import { installTips } from './ios.js';
@@ -340,10 +340,10 @@ function applySync(r) {
   for (const [cid, uid, name, text] of r.c) {
     if (cid <= state.chatSince) continue;
     state.chatSince = cid;
-    if (uid === 0 && name === '🏓 Table tennis') {
-      // someone sat down alone at the table tennis table (tt.js announce)
-      const who = String(text).replace(/ is waiting for an opponent$/, '');
-      if (!state.firstSync && !tennis.side) tennis.banner(who);
+    if (uid === 0 && name === '🎲 Snakes & Ladders') {
+      // someone sat down alone at the Snakes & Ladders table (sl.js announce)
+      const who = String(text).replace(/ wants to play$/, '');
+      if (!state.firstSync && !snakes.seated) snakes.banner(who);
       continue;
     }
     const sender = state.avatars.get(uid);
@@ -503,7 +503,7 @@ const ui = new UI({
   onJoinShow() { setMode('show'); },
   onExitShow() { setMode('roam'); },
   onSit() { sitDown(); },
-  onPlay() { tennis.sit(); },
+  onPlay() { snakes.open(); },
   onStand() { standUp(); },
   onAutoDance(on) { state.autoDance = on; },
   getShop: () => state.shop,
@@ -591,7 +591,6 @@ function moveMe(dt) {
   if (lk.dx || lk.dy) scene.addLook(lk.dx, lk.dy);
   scene.addOrbit(lk.odx, lk.ody, lk.orbiting, dt);
   const inp = controls.read();
-  if (me.tt) return; // at the table tennis table: the tennis pad takes the input
   if (me.seat) {
     // sitting: free look still works; pushing the stick stands you up
     if (Math.hypot(inp.x, inp.y) > 0.35) standUp();
@@ -623,7 +622,7 @@ function moveMe(dt) {
   me.tx = me.x; me.ty = me.y;
   const near = me.x > JOIN_ZONE.x0 && me.x < JOIN_ZONE.x1 && me.y > JOIN_ZONE.y0 && me.y < JOIN_ZONE.y1;
   nearSeat = near ? null : freeSeatNear(wx, wz);
-  ui.setShowButton(near ? 'join' : nearSeat ? 'sit' : tennis.canPlayHere(wx, wz) ? 'play' : null);
+  ui.setShowButton(near ? 'join' : nearSeat ? 'sit' : snakes.canPlayHere(wx, wz) ? 'play' : null);
   checkZones(wx, wz);
 }
 
@@ -786,9 +785,9 @@ const social = new Social({ state, ui, play, haptic, rooms });
 const circles = new Circles({ state, ui, tg, play, haptic, social, rooms });
 social.circles = circles;
 rooms.circles = circles;
-const tennis = new Tennis({ stage: scene, state, ui, clock, call, play, haptic });
-social.tennis = tennis;
-tennis.onGo = () => { if (state.mode === 'show') setMode('roam', true); if (state.me && state.me.seat) standUp(); };
+const snakes = new Snakes({ stage: scene, state, ui, clock, call, play, haptic });
+social.snakes = snakes;
+snakes.onGo = () => { if (state.mode === 'show') setMode('roam', true); if (state.me && state.me.seat) standUp(); };
 const chat = new ChatSheet({ ui, state, circles, play, haptic });
 circles.chat = chat;
 const pill = new ProfilePill(() => state.me && social.openProfile(state.me.id));
@@ -838,12 +837,9 @@ ui.onEnter(async () => {
     state.xp = m.xp || 0;
     pill.set({ username: m.username || (tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.username) || '', name: m.name, look: m.look, xp: state.xp });
     circles.start(m.circle);
-    if (new URLSearchParams(location.search).get('tt')) {
-      // opened from a table tennis challenge: walk me over to the table
-      const T = scene.venue.tennis;
-      state.me.x = state.me.tx = (T.x + T.len / 2 + 1.4 - FLOOR.x0) / SX;
-      state.me.y = state.me.ty = (T.z - FLOOR.z0) / SY;
-      setTimeout(() => ui.toast('Tap Play at the table 🏓'), 1400);
+    if (new URLSearchParams(location.search).get('sl')) {
+      // opened from a Snakes & Ladders invite: straight to the table
+      setTimeout(() => snakes.goPlay(), 1200);
     }
   } catch (e) {
     console.error(e);
@@ -913,7 +909,7 @@ function frame() {
   }
 
   if (state.me && state.mode === 'roam') moveMe(dt);
-  tennis.update(dt);
+  snakes.update(dt);
   for (const a of state.avatars.values()) {
     updateAvatar(a, dt);
     if (a.gone && a.alpha <= 0.01) state.avatars.delete(a.id);
@@ -945,8 +941,7 @@ function frame() {
     tl,
     now,
     dt,
-    // (at the tennis table my own character is hidden: my paddle stands for me and the view stays clear)
-    avatars: [...state.avatars.values()].filter((a) => (settings.bots || !a.isBot) && !(a.isMe && a.tt)),
+    avatars: [...state.avatars.values()].filter((a) => settings.bots || !a.isBot),
     names: settings.names,
     meId: state.me ? state.me.id : null,
     spotlight: state.spotlight,
@@ -964,5 +959,5 @@ requestAnimationFrame(frame);
 
 if (!inTelegram) {
   console.info('Zuvo dev mode: using local /api endpoints');
-  window.__club = { dj, state, tennis, controls, setMode, stage: scene, circles, rooms, track: () => timeline(clock.now()).track.title }; // dev/test hook
+  window.__club = { dj, state, snakes, controls, setMode, stage: scene, circles, rooms, track: () => timeline(clock.now()).track.title }; // dev/test hook
 }

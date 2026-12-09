@@ -207,7 +207,7 @@ export class Social {
       received: btn('data-f="accept"', 'personCheck', 'Accept', 'main') + btn('data-f="decline"', 'close', 'Decline'),
       friends: btn('data-f="remove"', 'personCheck', 'Friends', 'on'),
     }[p.rel] || '';
-    const duel = !self && this.tennis ? btn('data-tt', 'paddle', 'Challenge') : '';
+    const duel = !self && this.snakes ? btn('data-sl', 'dice', 'Invite to play') : '';
     const join = p.rel === 'friends' && p.online && p.room && p.room.slug !== this.state.room ? btn(`data-join="${esc(p.room.slug)}"`, 'door', 'Join them', 'main') : '';
     const chips = [
       p.online != null ? `<span class="pf-chip ${p.online ? 'on' : ''}">${glyph('dot')}${p.online ? esc(p.room ? p.room.title : 'Online') : 'Offline'}</span>` : '',
@@ -255,7 +255,7 @@ export class Social {
     }
     P.querySelectorAll('[data-join]').forEach((b) => b.addEventListener('click', () => this.rooms.go(b.dataset.join)));
     P.querySelectorAll('[data-circle]').forEach((b) => b.addEventListener('click', () => { this.close(); if (this.circles) this.circles.open(b.dataset.circle); }));
-    P.querySelectorAll('[data-tt]').forEach((b) => b.addEventListener('click', () => { b.disabled = true; this.tennis.invite(p.id); }));
+    P.querySelectorAll('[data-sl]').forEach((b) => b.addEventListener('click', () => { b.disabled = true; this.snakes.invite(p.id); }));
     P.querySelectorAll('[data-friends]').forEach((b) => b.addEventListener('click', () => this.openFriends('friends')));
     P.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => { this.renderProfile(p, true); setTimeout(() => $('pfBio') && $('pfBio').focus(), 50); }));
     P.querySelectorAll('[data-save]').forEach((b) => b.addEventListener('click', async () => {

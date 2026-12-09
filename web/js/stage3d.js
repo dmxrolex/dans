@@ -1169,20 +1169,6 @@ export class Stage3D {
   }
 
   updateCamera(S, tl, t, dt) {
-    if (this.ttCam && S.roam) {
-      // table tennis: fixed view from behind my own end (tennis.js sets ttCam)
-      const cam = this.camera, k = Math.min(1, dt * 5), fov = this.aspect < 0.85 ? 70 : 55;
-      if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix(); }
-      cam.position.lerp(this.ttCam.pos, k);
-      this._ttLook = this._ttLook || this.ttCam.look.clone();
-      this._ttLook.lerp(this.ttCam.look, k);
-      cam.lookAt(this._ttLook);
-      const d = this._ttLook.clone().sub(cam.position);
-      this.camRight.set(-d.z, 0, d.x).normalize();
-      this.topView = false;
-      return;
-    }
-    this._ttLook = null;
     if (S.roam) { this.topDown(S, dt); return; }
     this.topView = false;
     const portrait = this.aspect < 0.85;

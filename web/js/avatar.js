@@ -3,7 +3,7 @@
 //   avatarOf(look) -> { kind: 'pix', ci, vi }  (PIXEL_CHARS index, colourway)
 //                  or { kind: '3d', index, item }  (CHARACTERS index, shop item that unlocks it)
 //
-// Look species (first number): 16..32 pixel characters, 13 = Rubi (3D, sold for Stars).
+// Look species (first number): 16..33 pixel characters, 13 = Rubi (3D, sold for Stars).
 // Anything else (old pixel looks 0-7, retired 3D looks) shows a pixel character picked
 // from the whole look, so it stays the same on every phone.
 

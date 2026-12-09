@@ -276,7 +276,7 @@ export class UI {
         else if (k === 'play' && this.h.onPlay) this.h.onPlay();
       });
     }
-    const L = { join: ['join', 'Join show', 'Join the show'], exit: ['exit', 'Exit', 'Leave the show'], sit: ['sit', 'Sit', 'Sit down'], stand: ['stand', 'Stand', 'Stand up'], play: ['paddle', 'Play', 'Play table tennis'] }[kind];
+    const L = { join: ['join', 'Join show', 'Join the show'], exit: ['exit', 'Exit', 'Leave the show'], sit: ['sit', 'Sit', 'Sit down'], stand: ['stand', 'Stand', 'Stand up'], play: ['dice', 'Play', 'Play Snakes & Ladders'] }[kind];
     b.className = 'act-btn show-btn ' + (kind === 'sit' || kind === 'play' ? 'join' : kind === 'stand' ? 'join still' : kind || 'hidden');
     b.innerHTML = L ? `<span class="ab-c">${glyph(L[0])}</span><small>${L[1]}</small>` : '';
     b.setAttribute('aria-label', L ? L[2] : '');
