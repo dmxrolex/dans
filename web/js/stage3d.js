@@ -849,6 +849,65 @@ export class Stage3D {
     }
   }
 
+  // ---- snowball fight (snow.js, owner 2026-12-09) ----
+  // where a dancer is drawn right now (world), or null
+  posOf(id) { const v = this.views.get(id); return v ? v.group.position : null; }
+  // knocked back by a hit from direction (dx, dz): leans away, then springs upright
+  hitAt(id, dx, dz, power = 1) { const v = this.views.get(id); if (v) v.hit = { t: 0, dx, dz, p: power }; }
+  // frozen until performance.now() reaches `until` (0 = thaw now)
+  freeze(id, until) { const v = this.views.get(id); if (v) v.frozenUntil = until; }
+  hitFrozen(v, top, dt, scale) {
+    const now = performance.now();
+    let lean = 0, spring = 0;
+    if (v.hit) {
+      v.hit.t += dt;
+      const u = v.hit.t;
+      if (u > 1.1) v.hit = null;
+      else {
+        // which way it falls on screen: hit from the left leans right
+        const side = Math.sign(v.hit.dx * this.camRight.x + v.hit.dz * this.camRight.z) || 1;
+        spring = 0.55 * v.hit.p * Math.exp(-u * 4.5) * Math.cos(u * 11);
+        lean = side * spring;
+      }
+    }
+    const frozen = v.frozenUntil && now < v.frozenUntil;
+    if (v.sprite) {
+      if (v.isGift) v.sprite.rotation.z -= lean; else v.sprite.rotation.z = -lean;
+      if (frozen) v.sprite.position.x = Math.sin(now / 35) * 0.025; // shiver
+      else v.sprite.position.x = 0;
+      const col = v.sprite.material.color;
+      if (frozen) col.setRGB(0.62, 0.86, 1); else if (col.r !== 1 || col.g !== 1) col.setRGB(1, 1, 1);
+    }
+    if (v.char) {
+      // tip over the way the ball flew (world axes: yaw stays the innermost turn)
+      const r = v.char.root.rotation, L = Math.hypot(v.hit ? v.hit.dx : 0, v.hit ? v.hit.dz : 0) || 1;
+      if (r.order !== 'XZY') r.order = 'XZY';
+      r.x = v.hit ? (v.hit.dz / L) * spring * 0.8 : 0;
+      r.z = v.hit ? (-v.hit.dx / L) * spring * 0.8 : 0;
+      if (frozen) r.z += Math.sin(now / 35) * 0.015;
+    }
+    if (frozen) {
+      if (!v.ice) {
+        if (!this.iceMat) {
+          this.iceMat = new THREE.MeshPhongMaterial({ color: '#8fd0f5', emissive: '#0d2a40', specular: '#9fdcff', shininess: 90, transparent: true, opacity: 0.32, depthWrite: false });
+          this.iceGeo = new THREE.BoxGeometry(1, 1, 1);
+        }
+        v.ice = new THREE.Mesh(this.iceGeo, this.iceMat); v.ice.renderOrder = 8;
+        v.group.add(v.ice);
+      }
+      const h = Math.max(1.2, top * 0.98), w = 1.05 * Math.max(0.7, scale || 1);
+      const k = Math.min(1, (now - (v.frozenAt || now)) / 180); // grows in quickly
+      v.ice.visible = true; v.ice.scale.set(w * (0.6 + 0.4 * k), h * k, w * (0.6 + 0.4 * k)); v.ice.position.y = (h * k) / 2;
+      if (Math.random() < dt * 6) { const p = v.group.position; this.sparks.emit(p.x + (Math.random() - 0.5) * w, p.y + Math.random() * h, p.z + (Math.random() - 0.5) * w, { n: 1, color: '#e6f7ff', speed: 0.2, size: 0.12, life: 0.8, grav: -0.5 }); }
+    } else if (v.ice && v.ice.visible) {
+      v.ice.visible = false;
+      const p = v.group.position; // thaw: the ice shatters
+      this.sparks.emit(p.x, p.y + 1, p.z, { n: 30, color: ['#e6f7ff', '#bfeaff', '#ffffff'], speed: 3, up: 1.5, size: 0.16, life: 0.7, grav: -8 });
+    }
+    if (frozen && !v.frozenAt) v.frozenAt = now;
+    if (!frozen) v.frozenAt = 0;
+  }
+
   // effects at one dancer: 'pop' (joined the show, unlocked something)
   fxAt(id, kind = 'pop') {
     const v = this.views.get(id); if (!v) return;
@@ -1148,6 +1207,7 @@ export class Stage3D {
       v.sprite.position.y = (v.pix && !v.char ? pf.dy * st : pf.dy * CHAR_H * st) + lift;
       const top = (v.char ? (v.char.height * v.char.root.scale.y + 0.12) : v.pix ? (PIX_TOP + 4) * PIX * scale * st : (CHAR_H * scale + pf.dy * CHAR_H) * st) + lift;
       v.label.position.y = top + 0.04;
+      this.hitFrozen(v, top, dt, scale);
       // names never grow huge near the camera (they covered the dancers in close shots)
       const lk = clamp(cam.position.distanceTo(v.group.position) / 12, 0.4, 1) * 0.62;
       v.label.scale.set(lk * v.label.userData.aspect, lk, 1);

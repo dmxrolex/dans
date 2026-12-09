@@ -97,6 +97,13 @@ const SOUNDS = {
   slStart(t) { [0, 0.22, 0.44].forEach((d) => tone(t + d, 'square', 660, 660, 0.1, 0.08)); tone(t + 0.66, 'square', 1320, 1320, 0.3, 0.09); },
   slWin(t) { [523, 659, 784, 1047, 784, 1047, 1319, 1568].forEach((f, i) => tone(t + i * 0.09, 'square', f, f, i === 7 ? 0.6 : 0.12, 0.08)); [1047, 1319, 1568].forEach((f) => tone(t + 0.63, 'triangle', f, f, 0.7, 0.05)); noise(t + 0.63, 0.6, 0.06, 'highpass', 7000); },
   slLose(t) { [784, 740, 698, 659].forEach((f, i) => tone(t + i * 0.18, 'square', f, f * 0.98, 0.16, 0.06)); tone(t + 0.72, 'sawtooth', 330, 160, 0.5, 0.06); },
+  // ---- snowball fight ----
+  snowGrab(t) { noise(t, 0.16, 0.35, 'bandpass', 900, 2200, 0.9); noise(t + 0.12, 0.12, 0.28, 'bandpass', 1400, 600, 1.2); },
+  snowThrow(t) { noise(t, 0.22, 0.28, 'bandpass', 500, 2600, 1.4); tone(t, 'sine', 300, 700, 0.15, 0.06); },
+  snowHit(t) { noise(t, 0.18, 0.55, 'lowpass', 2400, 400, 0.7); noise(t, 0.08, 0.3, 'highpass', 4000); tone(t, 'sine', 160, 60, 0.12, 0.3); },
+  freeze(t) { [2637, 3136, 3951, 4699].forEach((f, i) => tone(t + i * 0.04, 'sine', f, f * 1.02, 0.35, 0.05)); noise(t, 0.5, 0.12, 'highpass', 6000, 9000, 2); tone(t, 'triangle', 220, 140, 0.4, 0.12); },
+  thaw(t) { noise(t, 0.25, 0.3, 'highpass', 3000, 7000, 1); [1568, 1319, 1047].forEach((f, i) => tone(t + i * 0.04, 'triangle', f, f, 0.08, 0.06)); },
+  push(t) { tone(t, 'sine', 140, 70, 0.14, 0.4); noise(t, 0.1, 0.3, 'bandpass', 800, 300, 1); },
   error(t) { tone(t, 'sawtooth', 180, 140, 0.18, 0.12); tone(t + 0.09, 'sawtooth', 150, 110, 0.18, 0.1); },
 };
 

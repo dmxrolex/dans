@@ -168,7 +168,10 @@ export class Controls {
     let dx = e.clientX - this.stick.x0, dy = e.clientY - this.stick.y0;
     const d = Math.hypot(dx, dy);
     if (d > R) { dx *= R / d; dy *= R / d; }
-    this.knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+    // the ball stays inside the ring (owner 2026-12-09): it travels 28 px at most, while
+    // the drag still reads the full 52 px for speed
+    const kv = 28 / R;
+    this.knob.style.transform = `translate(calc(-50% + ${(dx * kv).toFixed(1)}px), calc(-50% + ${(dy * kv).toFixed(1)}px))`;
     let mx = dx / R, my = -dy / R;
     const m = Math.hypot(mx, my);
     if (m < DEAD) { mx = 0; my = 0; } else { const k = (m - DEAD) / (1 - DEAD) / m; mx *= k; my *= k; }

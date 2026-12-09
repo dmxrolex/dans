@@ -3,7 +3,6 @@
 import { tg, inTelegram, Clock, timedCall, call } from './net.js';
 import { DJEngine, timeline, DJ_NAME, loadPlaylist } from './music.js';
 import { Stage3D, FLOOR } from './stage3d.js';
-import { FIRST_PIXEL_SPECIES } from './avatar.js';
 import { UI } from './ui.js';
 import { lookToString, randomLook, loadPacks, parseLook } from './sprites.js';
 import { makeBots, botMove, autoMove, botChatAt, BOT_CHAT_SLOT_MS } from './bots.js';
@@ -17,6 +16,7 @@ import { Rooms } from './rooms.js';
 import { Social } from './social.js';
 import { Circles } from './circles.js';
 import { Snakes } from './snakes.js';
+import { Snow } from './snow.js';
 import { ChatSheet } from './chatsheet.js';
 import { ProfilePill, fillGlyphs, faceSrc } from './hud.js';
 import { installTips } from './ios.js';
@@ -76,7 +76,6 @@ const state = {
   me: null, // avatar object for this player
   avatars: new Map(),
   bots: [],
-  extras: [], extraSlot: -1,
   move: 0,
   chatSince: -1,
   firstSync: true,
@@ -281,7 +280,10 @@ async function doSync() {
     move: state.move,
     s: (state.mode === 'show' ? ST_SHOW : 0) | (state.me.walking ? ST_WALK : 0) | (state.me.facing < 0 ? ST_LEFT : 0) | (state.me.seat && state.mode === 'roam' ? ST_SIT : 0),
     since: state.chatSince,
+    hsince: snow.hsince,
   };
+  const acts = snow.takeActs();
+  if (acts.length) input.act = acts;
   const msg = state.pendingMsg;
   const look = state.pendingLook;
   const gift = state.pendingGift;
@@ -296,12 +298,14 @@ async function doSync() {
   try {
     const r = await timedCall(clock, 'sync', input);
     applySync(r);
+    snow.onSync(r);
     if (r.slow) ui.toast('Easy there, one message every 1.5 seconds 🙂');
     if (r.lookRejected) ui.toast('Unlock that item in the shop first 🛍️');
     if (r.giftRejected) ui.toast("Couldn't verify that gift on your profile");
     failures = 0;
   } catch (e) {
     failures++;
+    snow.giveBack(acts);
     if (msg) ui.toast('Message not sent, connection problem');
     if (look && !state.pendingLook) state.pendingLook = look;
     if (gift !== undefined && state.pendingGift === undefined) state.pendingGift = gift;
@@ -520,6 +524,7 @@ const ui = new UI({
   onExitShow() { setMode('roam'); },
   onSit() { sitDown(); },
   onPlay() { snakes.open(); },
+  onGrab() { snow.grab(); },
   onStand() { standUp(); },
   onAutoDance(on) { state.autoDance = on; },
   getShop: () => state.shop,
@@ -613,9 +618,16 @@ function moveMe(dt) {
     else { ui.setShowButton('stand'); return; }
   }
   const yaw = scene.look.yaw, c = Math.cos(yaw), sn = Math.sin(yaw);
-  const vx = inp.x * c - inp.y * sn, vz = -inp.x * sn - inp.y * c;
+  const frozen = snow.frozen; // hit by a snowball: can't move for 5 s
+  const vx = frozen ? 0 : inp.x * c - inp.y * sn, vz = frozen ? 0 : -inp.x * sn - inp.y * c;
   const sp = Math.hypot(vx, vz);
   let wx = FLOOR.x0 + me.x * SX, wz = FLOOR.z0 + me.y * SY;
+  const shove = snow.takeShove(dt); // someone ran into me
+  if (shove) {
+    wx = Math.min(WALK.x1, Math.max(WALK.x0, wx + shove[0]));
+    wz = Math.min(WALK.z1, Math.max(WALK.z0, wz + shove[1]));
+    [wx, wz] = resolve(wx, wz, PLAYER_R, scene.venue.grid);
+  }
   if (sp > 0.01) {
     const step = RUN_SPEED * Math.min(1, sp) * dt;
     // small sub-steps so a slow frame can't jump through a chair or a table edge
@@ -630,6 +642,7 @@ function moveMe(dt) {
     me.facing = me.dirX < 0 ? -1 : 1;
     if (!me.walking) syncSoon(); // tell others right away that I started running
     me.walking = true;
+    if (sp > 0.55) snow.checkPush(wx, wz, me.dirX, me.dirZ);
   } else {
     if (me.walking) syncSoon();
     me.walking = false;
@@ -638,7 +651,10 @@ function moveMe(dt) {
   me.tx = me.x; me.ty = me.y;
   const near = me.x > JOIN_ZONE.x0 && me.x < JOIN_ZONE.x1 && me.y > JOIN_ZONE.y0 && me.y < JOIN_ZONE.y1;
   nearSeat = near ? null : freeSeatNear(wx, wz);
-  ui.setShowButton(near ? 'join' : nearSeat ? 'sit' : snakes.canPlayHere(wx, wz) ? 'play' : null);
+  const spot = scene.venue.snowSpot;
+  const inSnow = !!spot && Math.hypot(wx - spot.x, wz - spot.z) < spot.r + 0.3;
+  snow.setInPatch(inSnow);
+  ui.setShowButton(near ? 'join' : nearSeat ? 'sit' : snakes.canPlayHere(wx, wz) ? 'play' : inSnow && snow.ammo < 5 ? 'snow' : null);
   checkZones(wx, wz);
 }
 
@@ -702,34 +718,6 @@ for (const b of makeBots()) {
   const a = makeAvatar(b.id, b.name, b.look, b.x, b.y, 0, { isBot: true, seed: b.seed, show: true });
   state.bots.push(a);
   state.avatars.set(a.id, a);
-}
-
-// ---------- extras (polish pass 2026-12-09): a few bots hanging out off the floor ----------
-// They stand at the bar's high tables and in the café, tagged BOT like every bot (and
-// hidden with them in settings), never take a sofa seat, and now and then cheer.
-{
-  const spots = [[-9.5, 35.5, -0.8, 0], [-9.5, 35.5, 0.8, 0.1], [-3.6, 33.8, 0, 0.85], [3.6, 33.8, -0.85, 0], [3.6, 33.8, 0.85, 0],
-    [9.5, 35.5, 0, 0.85], [18.5, 15, 0, -1.1], [24, 20.8, 1.1, 0], [21.2, 26.2, 0, 1.1]];
-  const names = ['Nova', 'Kai', 'Eli', 'Mona', 'Tess', 'Ravi', 'Juno', 'Ilya', 'Pia'];
-  if (state.bots.length) spots.forEach(([tx, tz, dx, dz], i) => {
-    const r = (k) => ((Math.sin((i + 1) * 12.9898 + k * 78.233) * 43758.5453) % 1 + 1) % 1;
-    const L = parseLook(state.bots[i % state.bots.length].look); L[0] = FIRST_PIXEL_SPECIES + Math.floor(r(1) * 17); L[1] = Math.floor(r(2) * 4);
-    const wx = tx + dx, wz = tz + dz;
-    const a = makeAvatar(-(100 + i), names[i], lookToString(L), (wx - FLOOR.x0) / SX, (wz - FLOOR.z0) / SY, 0, { isBot: true, show: false, extra: true, seed: 100 + i });
-    a.dirX = -dx; a.dirZ = -dz;
-    state.avatars.set(a.id, a);
-    state.extras.push(a);
-  });
-}
-function tickExtras(tl) {
-  if (!state.extras.length) return;
-  const slot = Math.floor(clock.now() / 3500);
-  if (slot === state.extraSlot) return;
-  state.extraSlot = slot;
-  const a = state.extras[slot % state.extras.length];
-  if (!settings.bots) return;
-  const k = slot % 5;
-  scene.emote(a.id, k === 0 && tl.isDrop ? 'jump' : k % 2 ? 'fire' : 'love');
 }
 
 // ---------- jump (Space on a computer) ----------
@@ -830,6 +818,7 @@ const circles = new Circles({ state, ui, tg, play, haptic, social, rooms });
 social.circles = circles;
 rooms.circles = circles;
 const snakes = new Snakes({ stage: scene, state, ui, clock, call, play, haptic });
+const snow = new Snow({ state, scene, ui, play, haptic, syncSoon, controls, FLOOR });
 social.snakes = snakes;
 snakes.onGo = () => { if (state.mode === 'show') setMode('roam', true); if (state.me && state.me.seat) standUp(); };
 const chat = new ChatSheet({ ui, state, circles, play, haptic });
@@ -925,7 +914,6 @@ function frame() {
 
   // Bots: move changes every 8 bars; a line every few seconds (same on every phone).
   for (const b of state.bots) b.move = botMove(b, tl);
-  tickExtras(tl);
   // Auto-dance: my move follows the music (sent to the server so others see it).
   if (state.autoDance && state.me && state.mode === 'show') {
     const m = autoMove(state.me.id % 100000, tl);
@@ -958,6 +946,7 @@ function frame() {
 
   if (state.me && state.mode === 'roam') moveMe(dt);
   snakes.update(dt);
+  snow.update(dt);
   for (const a of state.avatars.values()) {
     updateAvatar(a, dt);
     if (a.gone && a.alpha <= 0.01) state.avatars.delete(a.id);
@@ -1007,5 +996,5 @@ requestAnimationFrame(frame);
 
 if (!inTelegram) {
   console.info('Zuvo dev mode: using local /api endpoints');
-  window.__club = { dj, state, snakes, controls, setMode, stage: scene, circles, rooms, ui, track: () => timeline(clock.now()).track.title }; // dev/test hook
+  window.__club = { dj, state, snakes, snow, controls, setMode, stage: scene, circles, rooms, ui, track: () => timeline(clock.now()).track.title }; // dev/test hook
 }

@@ -36,6 +36,22 @@ export const chat = table('chat', {
   tsIdx:     index('idx_chat_ts').on(t.ts),
 }));
 
+// Snowball hits and pushes (owner 2026-12-09), relayed by the sync endpoint so every
+// phone replays them; the victim's own phone applies the freeze / shove. to_id 0 =
+// a snowball that missed (dx/dz = its direction). Swept after a minute.
+export const hits = table('hits', {
+  id:     integer('id').primaryKey({ autoIncrement: true }),
+  room:   text('room').notNull(),
+  fromId: integer('from_id').notNull(),
+  toId:   integer('to_id').notNull().default(0),
+  k:      text('k').notNull(),
+  dx:     real('dx').notNull().default(0),
+  dz:     real('dz').notNull().default(0),
+  ts:     integer('ts').notNull(),
+}, (t) => ({
+  roomIdIdx: index('idx_hits_room_id').on(t.room, t.id),
+}));
+
 // Shop purchases (Telegram Stars). key = "<tg_id>:<item>".
 export const owned = table('owned', {
   key:      text('key').primaryKey(),

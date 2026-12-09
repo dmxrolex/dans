@@ -13,12 +13,12 @@ import { keyOf } from './controls.js';
 const $ = (id) => document.getElementById(id);
 
 const KEYS = [
-  ['F', 'showBtn'], ['Shift', 'planeBtn'], ['Space', 'jumpBtn'], ['Enter', 'chatBtn'], ['B', 'shopBtn'], ['I', 'wardrobeBtn'],
+  ['F', 'showBtn'], ['Shift', 'planeBtn'], ['Space', 'jumpBtn'], ['G', 'snowBtn'], ['Enter', 'chatBtn'], ['B', 'shopBtn'], ['I', 'wardrobeBtn'],
   ['C', 'circleBtn'], ['P', 'friendsBtn'], ['V', 'camBtn'], ['M', 'muteBtn'],
 ];
 
 const HELP = [
-  ['WASD', 'Walk'], ['Mouse / Q E', 'Look around'], ['Right drag', 'See your character'], ['Space', 'Jump (hold)'], ['Shift', 'Paper plane (hold)'], ['F', 'Join · exit · sit'],
+  ['WASD', 'Walk'], ['Mouse / Q E', 'Look around'], ['Right drag', 'See your character'], ['Space', 'Jump (hold)'], ['Shift', 'Paper plane (hold)'], ['G', 'Throw a snowball'], ['F', 'Join · exit · sit'],
   ['Enter', 'Chat'], ['1–6', 'Dance moves'], ['B I C P', 'Shop · wardrobe · circles · friends'], ['V M', 'Camera · sound'],
 ];
 

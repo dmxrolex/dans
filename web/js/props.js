@@ -267,6 +267,77 @@ export function buildProps(v, { canvasTex, roundedBox, ROOM, FONT }) {
     sign('LOUNGE', '#b9adff', X, 2.7, 11.8, 4.4);
   }
 
+  // ======================================================== SNOW patch (owner 2026-12-09)
+  // A corner of real snow between the lounge and the dance floor: walk in, grab
+  // snowballs (main.js shows the grab button in this zone), throw them (snow.js).
+  {
+    const X = -11, Z = 21, R = 2.8;
+    const snowTex = canvasTex(256, 256, (g, w) => {
+      const c = w / 2;
+      const gr = g.createRadialGradient(c, c, c * 0.55, c, c, c);
+      gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.85, '#e4f1ff'); gr.addColorStop(1, 'rgba(228,241,255,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, w, w);
+      for (let i = 0; i < 900; i++) { // sparkle + soft shadow speckles
+        const a = Math.random() * TAU, r = Math.sqrt(Math.random()) * c * 0.9;
+        g.fillStyle = Math.random() < 0.5 ? 'rgba(170,200,235,0.35)' : 'rgba(255,255,255,0.9)';
+        g.fillRect(c + Math.cos(a) * r, c + Math.sin(a) * r, 2, 2);
+      }
+    });
+    const disc = put(new THREE.CircleGeometry(R + 0.4, 40), new THREE.MeshLambertMaterial({ map: snowTex, color: '#c9d6e8', transparent: true, emissive: '#1c2738', polygonOffset: true, polygonOffsetFactor: -3 }), X, 0.02, Z);
+    disc.rotation.x = -Math.PI / 2;
+    const snow = lam('#d4e0ef', { emissive: '#1a2436' });
+    // soft drifts around the edge
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * TAU + 0.3, r = R - 0.2 + Math.sin(i * 2.1) * 0.25;
+      const m = put(new THREE.SphereGeometry(0.5 + (i % 3) * 0.14, 14, 10), snow, X + Math.cos(a) * r, 0, Z + Math.sin(a) * r);
+      m.scale.set(1.3, 0.42, 1);
+      m.rotation.y = a;
+    }
+    // a pile of ready snowballs in the middle
+    for (let i = 0; i < 7; i++) {
+      const a = i * 2.4, r = i ? 0.22 + (i % 2) * 0.08 : 0;
+      put(new THREE.SphereGeometry(0.11, 10, 8), snow, X + 0.9 + Math.cos(a) * r, i ? 0.1 : 0.26, Z + 0.7 + Math.sin(a) * r);
+    }
+    // snowman
+    const SX = X - 1.3, SZ = Z - 1.1;
+    put(new THREE.SphereGeometry(0.48, 18, 14), snow, SX, 0.42, SZ);
+    put(new THREE.SphereGeometry(0.34, 18, 14), snow, SX, 1.06, SZ);
+    put(new THREE.SphereGeometry(0.24, 18, 14), snow, SX, 1.52, SZ);
+    for (const s2 of [-1, 1]) put(new THREE.SphereGeometry(0.035, 8, 6), M.black, SX + s2 * 0.09, 1.58, SZ + 0.21);
+    for (let i = 0; i < 3; i++) put(new THREE.SphereGeometry(0.035, 8, 6), M.black, SX, 1.18 - i * 0.13, SZ + 0.32 - i * 0.01);
+    const nose = put(new THREE.ConeGeometry(0.045, 0.24, 10), lam('#ff8a2a'), SX, 1.52, SZ + 0.32);
+    nose.rotation.x = Math.PI / 2;
+    put(new THREE.CylinderGeometry(0.17, 0.17, 0.04, 16), M.black, SX, 1.74, SZ);
+    put(new THREE.CylinderGeometry(0.12, 0.12, 0.26, 16), M.black, SX, 1.88, SZ);
+    const scarf = put(new THREE.TorusGeometry(0.22, 0.05, 8, 18), lam('#ff3d7f'), SX, 1.32, SZ);
+    scarf.rotation.x = Math.PI / 2;
+    solidCircle(SX, SZ, 0.5, 2);
+    pool(X, Z, R + 1.6, '#7fd3ff', 0.12);
+    sign('SNOW', '#9fe3ff', X, 2.9, Z - R - 0.4, 3.4, 0, 'grab & throw');
+    // gently falling snow over the patch
+    {
+      const N = 160, pos = new Float32Array(N * 3), seed = new Float32Array(N);
+      for (let i = 0; i < N; i++) {
+        const a = Math.random() * TAU, r = Math.sqrt(Math.random()) * (R + 0.6);
+        pos[i * 3] = X + Math.cos(a) * r; pos[i * 3 + 1] = Math.random() * 4.5; pos[i * 3 + 2] = Z + Math.sin(a) * r;
+        seed[i] = Math.random() * 10;
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      const flake = canvasTex(32, 32, (g, w) => {
+        const gr = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2);
+        gr.addColorStop(0, '#fff'); gr.addColorStop(0.5, 'rgba(255,255,255,0.7)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+        g.fillStyle = gr; g.fillRect(0, 0, w, w);
+      });
+      const mat = new THREE.PointsMaterial({ map: flake, size: 0.075, transparent: true, depthWrite: false, fog: false });
+      const pts = new THREE.Points(geo, mat);
+      S.add(pts);
+      v.props.push({ kind: 'snowfall', geo, pos, seed, X, Z });
+    }
+    v.zones.push({ id: 'snow', x: X, z: Z, r: R + 0.3, label: 'Snow' });
+    v.snowSpot = { x: X, z: Z, r: R };
+  }
+
   // ======================================================== CAFE (front right)
   {
     // counter along the right wall, open towards the room
@@ -389,6 +460,17 @@ export function updateProps(v, tl, t) {
       case 'beam': p.mat.opacity = 0.22 + kick * 0.2 + Math.sin(t * 2) * 0.04; break;
       case 'vend': p.mat.color.setScalar(0.82 + kick * 0.25); break;
       case 'arcade': p.mat.color.setHSL(((p.hue / 360) + t * 0.05) % 1, 0.3, 0.75); p.mq.color.setHSL(((p.hue / 360) + t * 0.08) % 1, 0.9, 0.5 + kick * 0.2); break;
+      case 'snowfall': {
+        const P = p.pos, dt = Math.min(0.05, t - (p.t || t)); p.t = t;
+        for (let i = 0; i < p.seed.length; i++) {
+          let y = P[i * 3 + 1] - dt * (0.55 + (p.seed[i] % 1) * 0.4);
+          if (y < 0.05) y = 4.5;
+          P[i * 3 + 1] = y;
+          P[i * 3] += Math.sin(t * 1.3 + p.seed[i]) * dt * 0.25;
+        }
+        p.geo.attributes.position.needsUpdate = true;
+        break;
+      }
       case 'portal': p.tex.rotation = -t * 0.9; p.mat.opacity = 0.7 + e * 0.2 + kick * 0.1; break;
       case 'sign': {
         // fade a sign that stands between the walking camera and me (free look)

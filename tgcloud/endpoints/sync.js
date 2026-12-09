@@ -2,6 +2,8 @@
 // Telegram Serverless has no websockets/push, so one compact request does it all:
 //   in:  { room, x, y, move, s, since, msg?, look? }   (s = STATE_* bits)
 //   out: { t, p: [[id, name, look, x, y, move, gift, emote, emoteTs, s], ...], c: [[id, uid, name, text, ts], ...], slow? }
+//   snowballs + pushes (2026-12-09): in act: [{ k: 'snow'|'push', to, dx, dz }] (≤ 3), hsince;
+//   out h: [[id, from, to, k, dx, dz, ts], ...] since hsince, hm: newest hit id.
 // `t` (server time) lets every client run the same DJ timeline in sync.
 
 import { db, EndpointError } from 'sdk';
@@ -100,6 +102,33 @@ export default async function (input, ctx) {
   `);
   if (emoteSql) await db.run(sql`UPDATE players SET emote = ${emoteSql}, emote_ts = ${now} WHERE tg_id = ${user.id}`);
 
+  // Snowballs + pushes: the thrower's phone judges the hit (the server only checks the
+  // target is here and keeps a rate limit), every phone replays it.
+  if (Array.isArray(input.act) && input.act.length) {
+    const recent = await db.get(sql`SELECT COUNT(*) AS n FROM hits WHERE from_id = ${user.id} AND ts > ${now - 3000}`);
+    let budget = Math.max(0, 4 - ((recent && recent.n) || 0));
+    for (const a of input.act.slice(0, 3)) {
+      if (!budget || !a || (a.k !== 'snow' && a.k !== 'push')) continue;
+      const to = Number.isInteger(a.to) && a.to > 0 && a.to !== user.id ? a.to : 0;
+      if (a.k === 'push' && !to) continue;
+      if (to) {
+        const t = await db.get(sql`SELECT tg_id FROM players WHERE tg_id = ${to} AND room = ${room} AND last_seen > ${now - ACTIVE_WINDOW_MS}`);
+        if (!t) continue;
+      }
+      const dx = Math.round(cleanNumber(a.dx, -1, 1, 0) * 1000) / 1000, dz = Math.round(cleanNumber(a.dz, -1, 1, 0) * 1000) / 1000;
+      await db.run(sql`INSERT INTO hits (room, from_id, to_id, k, dx, dz, ts) VALUES (${room}, ${user.id}, ${to}, ${a.k}, ${dx}, ${dz}, ${now})`);
+      budget--;
+    }
+  }
+  const hsince = Number.isInteger(input.hsince) ? input.hsince : -1;
+  let hitRows = [], hm = 0;
+  if (hsince < 0) {
+    const r = await db.get(sql`SELECT MAX(id) AS m FROM hits`); hm = (r && r.m) || 0;
+  } else {
+    hitRows = await db.all(sql`SELECT id, from_id, to_id, k, dx, dz, ts FROM hits WHERE room = ${room} AND id > ${hsince} AND ts > ${now - 8000} ORDER BY id ASC LIMIT 30`);
+    hm = hitRows.length ? hitRows[hitRows.length - 1].id : hsince;
+  }
+
   const players = await db.all(sql`
     SELECT tg_id, name, look, x, y, move, gift, emote, emote_ts, state FROM players
     WHERE room = ${room} AND last_seen > ${now - ACTIVE_WINDOW_MS}
@@ -127,6 +156,7 @@ export default async function (input, ctx) {
   // Occasional housekeeping instead of a cron job (Serverless docs list none).
   if (Math.random() < 0.02) {
     await db.run(sql`DELETE FROM chat WHERE ts < ${now - CHAT_KEEP_MS}`);
+    await db.run(sql`DELETE FROM hits WHERE ts < ${now - 60000}`);
   }
 
   const result = {
@@ -134,6 +164,8 @@ export default async function (input, ctx) {
     p: players.map((r) => [r.tg_id, r.name, r.look, r.x, r.y, r.move, r.gift || '',
       r.emote_ts > now - 5000 ? r.emote : '', r.emote_ts || 0, r.state || 0]),
     c: messages.map((m) => [m.id, m.tg_id, m.name, m.text, m.ts]),
+    h: hitRows.map((r) => [r.id, r.from_id, r.to_id, r.k, r.dx, r.dz, r.ts]),
+    hm,
   };
   if (slow) result.slow = true;
   if (lookRejected) result.lookRejected = true;
