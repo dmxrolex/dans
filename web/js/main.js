@@ -17,7 +17,7 @@ import { Social } from './social.js';
 import { Circles } from './circles.js';
 import { Snakes } from './snakes.js';
 import { ChatSheet } from './chatsheet.js';
-import { ProfilePill, fillGlyphs } from './hud.js';
+import { ProfilePill, fillGlyphs, faceSrc } from './hud.js';
 import { installTips } from './ios.js';
 import { installPcKeys } from './pckeys.js';
 import { initI18n } from './i18n.js';
@@ -25,6 +25,18 @@ import { initI18n } from './i18n.js';
 loadIcons();
 installUiJuice();
 fillGlyphs();
+// title screen: a row of random character faces (decoration, no fake player count)
+setTimeout(() => {
+  try {
+    const row = document.querySelector('.en-faces'); if (!row) return;
+    const seen = new Set(); let html = '';
+    for (let k = 0; k < 40 && seen.size < 7; k++) {
+      const src = faceSrc(lookToString(randomLook()), 72); if (seen.has(src)) continue;
+      seen.add(src); html += `<img src="${src}" alt="" style="--i:${seen.size - 1}">`;
+    }
+    row.innerHTML = html;
+  } catch { /* decoration only */ }
+}, 0);
 initI18n(tg); // interface language (Settings → Language); translates the page as it is built
 installTips();
 installPcKeys({ jumpHold: (on) => holdJump(on) }); // keyboard shortcuts + key badges on computers

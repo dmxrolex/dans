@@ -9,7 +9,7 @@
 // /api/friends, /api/profile_save.
 import { call } from './net.js';
 import { glyph, spinner } from './glyphs.js';
-import { head, tip } from './ios.js';
+import { head, tip, hideSoft } from './ios.js';
 import { levelOf } from './hud.js';
 import { parseLook } from './sprites.js';
 import { avatarOf } from './avatar.js';
@@ -73,14 +73,14 @@ export class Social {
   show(html, cls = '') {
     const wasHidden = this.panel.classList.contains('hidden');
     this.panel.innerHTML = `<div class="ios-card ${cls}">${html}</div>`;
-    this.panel.classList.remove('hidden');
+    this.panel.classList.remove('hidden', 'closing');
     if (wasHidden) { this.panel.classList.add('opening'); setTimeout(() => this.panel.classList.remove('opening'), 420); }
     this.panel.querySelectorAll('[data-x]').forEach((b) => b.addEventListener('click', () => this.close()));
   }
 
   close() {
     if (this.panel.classList.contains('hidden')) return;
-    this.panel.classList.add('hidden');
+    hideSoft(this.panel);
     cancelAnimationFrame(this.raf); this.raf = 0;
     this.play('close');
   }

@@ -40,3 +40,12 @@ export function installTips() {
   }, true);
   for (const ev of ['scroll', 'resize']) window.addEventListener(ev, hide, true);
 }
+
+// Panels close with a short fade instead of vanishing (polish pass 2026-12-09).
+// Opening again during the fade cancels it (opens remove 'closing' too).
+export function hideSoft(el) {
+  if (el.classList.contains('hidden') || el.classList.contains('closing')) return;
+  el.classList.add('closing');
+  clearTimeout(el._ct);
+  el._ct = setTimeout(() => { if (el.classList.contains('closing')) { el.classList.remove('closing'); el.classList.add('hidden'); } }, 190);
+}

@@ -9,7 +9,7 @@
 // Server: /api/circle, /api/circle_create, /api/circle_join, /api/circle_chat, /api/room_save.
 import { call } from './net.js';
 import { glyph, spinner } from './glyphs.js';
-import { tip } from './ios.js';
+import { tip, hideSoft } from './ios.js';
 import { faceSrc } from './hud.js';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -90,7 +90,7 @@ export class Circles {
   show(html, cls = '') {
     const was = this.panel.classList.contains('hidden');
     this.panel.innerHTML = `<div class="ios-card pl-card ${cls}">${html}</div>`;
-    this.panel.classList.remove('hidden');
+    this.panel.classList.remove('hidden', 'closing');
     if (was) { this.panel.classList.add('opening'); setTimeout(() => this.panel.classList.remove('opening'), 420); }
     this.panel.querySelectorAll('[data-x]').forEach((b) => b.addEventListener('click', () => this.close()));
     this.panel.querySelectorAll('[data-back]').forEach((b) => b.addEventListener('click', () => {
@@ -99,7 +99,7 @@ export class Circles {
     }));
   }
 
-  close() { if (!this.panel.classList.contains('hidden')) { this.panel.classList.add('hidden'); this.play('close'); } }
+  close() { if (!this.panel.classList.contains('hidden') && !this.panel.classList.contains('closing')) { hideSoft(this.panel); this.play('close'); } }
 
   // iOS nav bar: round button, centred title, round button
   nav(title, left = '', right = '') {

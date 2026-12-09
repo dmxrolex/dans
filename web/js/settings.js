@@ -1,6 +1,7 @@
 // Settings (gear, top-right): music + sound-effect volume, screen shake,
 // names, bots, graphics. Saved on the phone.
 
+import { hideSoft } from './ios.js';
 import { icon } from './icons.js';
 import { play, setSfxVolume } from './sfx.js';
 import { LANGS, getLang, setLang } from './i18n.js';
@@ -88,9 +89,9 @@ export class SettingsUI {
   }
 
   open() {
-    this.el.classList.remove('hidden');
+    this.el.classList.remove('hidden', 'closing');
     this.el.classList.remove('opening'); void this.el.offsetWidth; this.el.classList.add('opening');
   }
 
-  close() { this.el.classList.add('hidden'); play('close'); }
+  close() { hideSoft(this.el); play('close'); }
 }

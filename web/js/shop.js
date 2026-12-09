@@ -4,6 +4,7 @@
 // (1:1 with Telegram Stars): paid from the Stars balance when it covers the
 // price (tap twice), otherwise straight with Telegram Stars (Telegram confirms).
 
+import { hideSoft } from './ios.js';
 import { avatarOf } from './avatar.js';
 import { parseLook } from './sprites.js';
 import { CHARACTERS } from './characters.js';
@@ -76,13 +77,13 @@ export class ShopUI {
     this.timer = setInterval(() => this.tickTimer(), 1000);
   }
 
-  get isOpen() { return !this.el.classList.contains('hidden'); }
+  get isOpen() { return !this.el.classList.contains('hidden') && !this.el.classList.contains('closing'); }
 
   async open(tab) {
     this.tab = tab === 'accessory' ? 'character' : TABS.some((t) => t.id === tab) ? tab : 'featured';
     this.sel = null;
     this.render(true);
-    this.el.classList.remove('hidden');
+    this.el.classList.remove('hidden', 'closing');
     this.el.classList.remove('opening'); void this.el.offsetWidth; this.el.classList.add('opening');
     play('shop');
     this.h.onShopOpen();
@@ -91,7 +92,7 @@ export class ShopUI {
   close() {
     if (!this.isOpen) return;
     play('close');
-    this.el.classList.add('hidden');
+    hideSoft(this.el);
   }
 
   // Older callers: "confirm" an item = put it on the stage.

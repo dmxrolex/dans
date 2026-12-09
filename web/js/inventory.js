@@ -3,6 +3,7 @@
 // live; ✓ saves. Characters are the pixel crowd (pixelchars.js, free, with colourways)
 // plus premium 3D Rubi (sold for Stars). See avatar.js for how a look maps to one.
 
+import { hideSoft } from './ios.js';
 import { parseLook, randomLook, lookToString, MOVES } from './sprites.js';
 import { CHARACTERS } from './characters.js';
 import { avatarOf, pixelLook, FIRST_3D_SPECIES, FIRST_PIXEL_SPECIES, PREMIUM_3D, DEFAULT_PIXEL } from './avatar.js';
@@ -75,7 +76,7 @@ export class InventoryUI {
     this.pv = null; // 3D preview, made on first open
   }
 
-  get isOpen() { return !this.el.classList.contains('hidden'); }
+  get isOpen() { return !this.el.classList.contains('hidden') && !this.el.classList.contains('closing'); }
 
   shop() { return this.h.getShop() || {}; }
   owns(id) { const s = this.shop(); return !!(s.owned && s.owned.includes(id)); }
@@ -96,7 +97,7 @@ export class InventoryUI {
     if (gifts === null) this.h.loadGifts().then(() => this.isOpen && this.render());
     this.tab = tab || (this.gift || (gifts && gifts.length) ? 'gifts' : this.tab === 'gifts' ? 'char' : this.tab);
     this.render();
-    this.el.classList.remove('hidden');
+    this.el.classList.remove('hidden', 'closing');
     this.el.classList.remove('opening'); void this.el.offsetWidth; this.el.classList.add('opening');
     play('inventory');
     cancelAnimationFrame(this.raf);
@@ -106,7 +107,7 @@ export class InventoryUI {
   close() {
     if (!this.isOpen) return;
     play('close');
-    this.el.classList.add('hidden');
+    hideSoft(this.el);
     cancelAnimationFrame(this.raf);
   }
 

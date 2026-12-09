@@ -105,6 +105,7 @@ const RU = {
   'Nobody is out tonight. Open your own room in Mine.': 'Сегодня пусто. Открой свою комнату во вкладке «Мои».',
   // enter / system
   'TAP TO CONTINUE': 'НАЖМИ, ЧТОБЫ ВОЙТИ',
+  'Enter the club': 'Войти в клуб', 'The dance club inside Telegram': 'Танцевальный клуб в Telegram', 'Live DJ': 'Живой диджей', 'Dance together': 'Танцуй вместе', 'Play games': 'Играй в игры',
   'Turn your phone sideways': 'Поверни телефон боком',
   'Zuvo plays in landscape': 'Zuvo работает в горизонтальном режиме',
   'Reconnecting…': 'Переподключение…',

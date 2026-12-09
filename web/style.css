@@ -1912,3 +1912,101 @@ body.sl-on #actions, body.sl-on .joy, body.sl-on .joy-hint { display: none !impo
 .sl-bn-go { border: 0; border-radius: 11px; padding: 8px 14px; background: #0a84ff; color: #fff; font: 600 14px/1 -apple-system, system-ui, sans-serif; flex: none; }
 .sl-bn-x { border: 0; background: none; color: rgba(255, 255, 255, 0.55); width: 28px; height: 28px; display: grid; place-items: center; padding: 0; flex: none; }
 .sl-bn-x .gl { width: 14px; height: 14px; }
+
+/* ==========================================================================
+   Polish pass (owner 2026-12-09: "on phone it looks garbage next to modern web games").
+   Same iOS base (glass, one violet accent, no jelly), plus depth, light and motion.
+   ========================================================================== */
+
+/* ---------- title screen ---------- */
+#enter { background: radial-gradient(120% 90% at 50% 42%, rgba(52, 34, 120, 0.42), rgba(7, 4, 15, 0.9) 70%);
+  -webkit-backdrop-filter: blur(8px) saturate(140%); backdrop-filter: blur(8px) saturate(140%); transition: opacity 0.5s ease, transform 0.5s ease; }
+#enter.gone { transform: scale(1.06); }
+.en-bg { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.en-bg i { position: absolute; left: var(--x); bottom: -10px; width: var(--s); height: var(--s); border-radius: 50%;
+  background: #cfc4ff; box-shadow: 0 0 10px 2px rgba(160, 140, 255, 0.7); opacity: 0; animation: enMote var(--d) linear var(--w) infinite; }
+@keyframes enMote { 10% { opacity: 0.8; } 80% { opacity: 0.5; } 100% { opacity: 0; transform: translate(20px, -110vh); } }
+#enterBtn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(4px, 1.6vh, 12px); font-family: var(--ios); }
+#enterBtn > * { animation: enUp 0.7s var(--ease) both; }
+#enterBtn > :nth-child(2) { animation-delay: 0.08s; } #enterBtn > :nth-child(3) { animation-delay: 0.16s; }
+#enterBtn > :nth-child(4) { animation-delay: 0.26s; } #enterBtn > :nth-child(5) { animation-delay: 0.36s; }
+@keyframes enUp { from { opacity: 0; transform: translateY(18px); } }
+.en-faces { display: flex; height: clamp(36px, 11vh, 52px); }
+.en-faces img { width: clamp(36px, 11vh, 52px); height: clamp(36px, 11vh, 52px); border-radius: 50%; margin-left: -10px; image-rendering: pixelated;
+  background: radial-gradient(circle at 50% 30%, #4a3d7a, #1c1630 75%); box-shadow: 0 0 0 2.5px #17122b, 0 6px 14px rgba(0, 0, 0, 0.4);
+  animation: enBob 3.2s ease-in-out infinite; animation-delay: calc(var(--i) * -0.45s); }
+.en-faces img:first-child { margin-left: 0; }
+@keyframes enBob { 50% { transform: translateY(-5px); } }
+.en-logo { font: 400 clamp(64px, 24vh, 132px)/0.9 var(--game); letter-spacing: 0.04em; padding: 0 0.06em;
+  background: linear-gradient(110deg, #cfc5ff 0%, #fff 28%, #fff 42%, #a993ff 50%, #fff 58%, #fff 72%, #cfc5ff 100%) 0 0 / 260% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 4px 0 #3b2a86) drop-shadow(0 0 24px rgba(143, 124, 255, 0.55)); }
+#enterBtn > .en-logo { animation: enUp 0.7s var(--ease) 0.08s both, enShine 5s linear 1s infinite; }
+@keyframes enShine { from { background-position: 100% 0; } to { background-position: -160% 0; } }
+.en-tag { font: 500 clamp(13px, 3.6vh, 16px)/1.2 var(--ios); color: rgba(235, 232, 255, 0.72); letter-spacing: 0.01em; }
+.en-cta { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: clamp(2px, 1.2vh, 8px);
+  min-width: 230px; height: clamp(46px, 13vh, 56px); padding: 0 28px; border-radius: 999px;
+  font: 700 clamp(16px, 4.4vh, 18px)/1 var(--ios); color: #fff; letter-spacing: 0.01em;
+  background: linear-gradient(180deg, #a796ff, #7a62ff); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 10px 30px rgba(122, 98, 255, 0.5), 0 0 0 6px rgba(143, 124, 255, 0.14);
+  transition: transform 0.12s ease, filter 0.15s; }
+.en-cta::after { content: ''; position: absolute; top: 0; bottom: 0; left: -60%; width: 40%; transform: skewX(-20deg);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent); animation: enSweep 3.2s ease-in-out 1.4s infinite; }
+@keyframes enSweep { 0%, 60% { left: -60%; } 100% { left: 130%; } }
+#enterBtn:active .en-cta { transform: scale(0.97); filter: brightness(0.95); }
+.en-spin { display: none; width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid rgba(255, 255, 255, 0.35); border-top-color: #fff; animation: enSpin 0.7s linear infinite; }
+@keyframes enSpin { to { transform: rotate(360deg); } }
+#enterBtn:disabled .en-spin { display: block; }
+#enterBtn:disabled .en-cta-t { opacity: 0.8; }
+#enterBtn:disabled .en-cta::after { display: none; }
+.en-feats { display: flex; gap: 8px; margin-top: clamp(2px, 1vh, 6px); }
+.en-feats > span { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px 0 9px; border-radius: 14px;
+  font: 600 12px/1 var(--ios); color: rgba(255, 255, 255, 0.82); background: rgba(255, 255, 255, 0.07); border: 0.5px solid rgba(255, 255, 255, 0.12); }
+.en-feats i { display: grid; place-items: center; color: var(--tint-2); }
+.en-feats .gl { width: 14px; height: 14px; }
+.enter-hint { font: 600 14px var(--ios); color: #ffb4c2; }
+@media (max-height: 340px) { .en-faces, .en-feats { display: none; } }
+@media (prefers-reduced-motion: reduce) { .en-bg i, .en-faces img, .en-logo, .en-cta::after { animation: none !important; } }
+
+/* ---------- HUD buttons: a touch of light on the glass + a quick press ---------- */
+.round.hud-btn, #walletPill, .pp, .pill, .act-btn .ab-c {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 -1px 0 rgba(0, 0, 0, 0.2), 0 8px 22px rgba(0, 0, 0, 0.28); }
+.round.hud-btn, #walletPill, .pp { transition: transform 0.12s ease, opacity 0.12s ease, background 0.15s; }
+.round.hud-btn:active, #walletPill:active, .pp:active { transform: scale(0.93); opacity: 0.85; }
+.act-btn:active .ab-c { transform: scale(0.93); }
+.round.hud-btn .gl { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35)); }
+#planeBtn .ab-c { background: linear-gradient(180deg, rgba(167, 150, 255, 0.55), rgba(122, 98, 255, 0.45)); border-color: rgba(214, 206, 255, 0.55); }
+.pp-bar i { box-shadow: 0 0 8px rgba(185, 173, 255, 0.8); }
+
+/* ---------- joystick: a lit ring with a glowing knob ---------- */
+.joy, .joy-hint { border: 0; background:
+    radial-gradient(circle, rgba(10, 8, 22, 0.25) 0 58%, transparent 59%),
+    conic-gradient(from 0deg, rgba(185, 173, 255, 0.55), rgba(255, 255, 255, 0.15), rgba(185, 173, 255, 0.55), rgba(255, 255, 255, 0.15), rgba(185, 173, 255, 0.55));
+  -webkit-mask: radial-gradient(circle, #000 0 64%, transparent 64.5% 66%, #000 66.5%); mask: radial-gradient(circle, #000 0 64%, transparent 64.5% 66%, #000 66.5%);
+  box-shadow: none; }
+.joy::after, .joy-hint::after { content: ''; position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25); }
+.joy-knob { width: 52px; height: 52px; background: radial-gradient(circle at 38% 30%, #fff 0 18%, #d9d1ff 45%, #8f7cff 100%);
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.25), 0 0 22px rgba(143, 124, 255, 0.85), 0 6px 14px rgba(0, 0, 0, 0.45); }
+
+/* ---------- panels: close as smoothly as they open ---------- */
+.settings.closing, .sx.closing, .inv.closing, .cs.closing { pointer-events: none; animation: fadeOut 0.2s ease forwards; }
+.settings.closing .st-card, .settings.closing .ios-card { animation: cardOut 0.2s ease forwards; }
+@keyframes fadeOut { to { opacity: 0; } }
+@keyframes cardOut { to { opacity: 0; transform: translateY(16px) scale(0.97); } }
+/* list rows and tiles arrive one after another */
+.settings.opening .ios-row, .settings.opening .cx-box, .settings.opening .ios-group > *, .sx.opening .sx-grid > *, .inv.opening .inv-tiles > * {
+  animation: rowIn 0.42s var(--ease) both; }
+.settings.opening :is(.ios-row, .cx-box, .ios-group > *):nth-child(2), .sx.opening .sx-grid > :nth-child(2), .inv.opening .inv-tiles > :nth-child(2) { animation-delay: 0.04s; }
+.settings.opening :is(.ios-row, .cx-box, .ios-group > *):nth-child(3), .sx.opening .sx-grid > :nth-child(3), .inv.opening .inv-tiles > :nth-child(3) { animation-delay: 0.08s; }
+.settings.opening :is(.ios-row, .cx-box, .ios-group > *):nth-child(4), .sx.opening .sx-grid > :nth-child(4), .inv.opening .inv-tiles > :nth-child(4) { animation-delay: 0.12s; }
+.settings.opening :is(.ios-row, .cx-box, .ios-group > *):nth-child(5), .sx.opening .sx-grid > :nth-child(5), .inv.opening .inv-tiles > :nth-child(5) { animation-delay: 0.16s; }
+.settings.opening :is(.ios-row, .cx-box, .ios-group > *):nth-child(n+6), .sx.opening .sx-grid > :nth-child(n+6), .inv.opening .inv-tiles > :nth-child(n+6) { animation-delay: 0.2s; }
+@keyframes rowIn { from { opacity: 0; transform: translateY(10px); } }
+/* cards get the same lit glass edge as the HUD */
+.ios-card, .st-card { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 30px 70px rgba(0, 0, 0, 0.5); }
+@media (prefers-reduced-motion: reduce) { .settings.opening *, .sx.opening *, .inv.opening * { animation: none !important; } }
+/* soft cinematic edge over the 3D view (no GPU cost) */
+#vignette { position: fixed; inset: 0; pointer-events: none;
+  background: radial-gradient(140% 120% at 50% 48%, transparent 55%, rgba(6, 3, 16, 0.42) 100%); }
+body.sl-on #vignette { display: none; }
+/* rarity badges sit above the tile edge: leave room so they aren't cut off */
+.inv-tiles { padding-top: 12px; }

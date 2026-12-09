@@ -12,6 +12,7 @@
 </head>
 <body>
   <canvas id="stage"></canvas>
+  <div id="vignette" aria-hidden="true"></div>
   <div id="flash"></div>
 
   <header id="hud">
@@ -69,8 +70,16 @@
   <div id="shop" class="shop hidden" role="dialog" aria-label="Shop"></div>
   <div id="settings" class="settings hidden" role="dialog" aria-label="Settings"></div>
 
+  <!-- title screen (2026-12-09 polish pass): logo, character faces, one big button; tap anywhere still enters -->
   <div id="enter">
-    <button id="enterBtn" type="button"><span class="tap-text">TAP TO CONTINUE</span></button>
+    <div class="en-bg" aria-hidden="true"><i style="--x:43%;--d:12.6s;--w:-7.3s;--s:3px"></i><i style="--x:11%;--d:11.7s;--w:-10.9s;--s:3px"></i><i style="--x:66%;--d:7.5s;--w:-11.0s;--s:6px"></i><i style="--x:10%;--d:7.7s;--w:-5.4s;--s:3px"></i><i style="--x:74%;--d:6.9s;--w:-9.3s;--s:3px"></i><i style="--x:75%;--d:10.1s;--w:-11.4s;--s:4px"></i><i style="--x:7%;--d:9.9s;--w:-10.4s;--s:6px"></i><i style="--x:20%;--d:9.8s;--w:-5.1s;--s:4px"></i><i style="--x:15%;--d:10.1s;--w:-4.3s;--s:5px"></i><i style="--x:14%;--d:9.8s;--w:-11.2s;--s:3px"></i><i style="--x:81%;--d:7.4s;--w:-3.8s;--s:6px"></i><i style="--x:42%;--d:9.3s;--w:-0.9s;--s:5px"></i><i style="--x:40%;--d:7.7s;--w:-9.8s;--s:4px"></i><i style="--x:12%;--d:10.0s;--w:-5.7s;--s:5px"></i><i style="--x:95%;--d:9.1s;--w:-4.7s;--s:3px"></i><i style="--x:17%;--d:9.6s;--w:-10.0s;--s:5px"></i></div>
+    <button id="enterBtn" type="button" aria-label="Enter the club">
+      <span class="en-faces" aria-hidden="true"></span>
+      <span class="en-logo">ZUVO</span>
+      <span class="en-tag">The dance club inside Telegram</span>
+      <span class="en-cta"><span class="en-cta-t">Enter the club</span><span class="en-spin" aria-hidden="true"></span></span>
+      <span class="en-feats" aria-hidden="true"><span><i data-gl="sound"></i>Live DJ</span><span><i data-gl="people"></i>Dance together</span><span><i data-gl="dice"></i>Play games</span></span>
+    </button>
     <p class="enter-hint" id="enterHint" role="status"></p>
   </div>
 

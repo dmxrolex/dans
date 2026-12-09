@@ -1139,6 +1139,7 @@ export class Stage3D {
     }
     this.shadows.count = nSh; this.shadows.instanceMatrix.needsUpdate = true;
     for (const id of [...this.views.keys()]) if (!seen.has(id)) this.removeView(id);
+    this.declutterNames(S, dt);
 
     // confetti + emotes
     this.updateConfetti(dt);
@@ -1166,6 +1167,45 @@ export class Stage3D {
     }
 
     this.renderFrame();
+  }
+
+  // Walking around (owner 2026-12-09: the back rows were a pile of names): names fade
+  // with distance and a name that would cover a nearer one hides, so every name you see
+  // is readable. You, your friends and whoever is talking always keep theirs. In the show
+  // the names stay dense on purpose (the reference look).
+  declutterNames(S, dt) {
+    const cam = this.camera, asp = this.aspect || 1, P = new THREE.Vector3(), Q = new THREE.Vector3();
+    const list = [];
+    for (const v of this.views.values()) {
+      if (!v.label || !v.label.visible) continue;
+      if (!S.roam) { v.nameA = 1; continue; }
+      const a = v.a || {};
+      v.label.getWorldPosition(P);
+      const d = cam.position.distanceTo(P);
+      const pin = a.isMe || !!v.bubble || (S.friendIds && S.friendIds.has && S.friendIds.has(a.id));
+      P.project(cam);
+      Q.copy(v.label.position); Q.y += v.label.scale.y; v.group.localToWorld(Q); Q.project(cam);
+      const h = Math.abs(Q.y - P.y), w = h * v.label.userData.aspect / asp;
+      list.push({ v, d, pin, x: P.x, y: P.y, w, h, off: P.z > 1 });
+    }
+    if (!S.roam) return;
+    list.sort((A, B) => (B.pin - A.pin) || (A.d - B.d));
+    const kept = [];
+    for (const L of list) {
+      let want = L.off ? 0 : L.pin ? 1 : clamp((22 - L.d) / 8, 0, 1);
+      if (want > 0 && !L.pin) {
+        for (const K of kept) {
+          const ox = Math.min(L.x + L.w / 2, K.x + K.w / 2) - Math.max(L.x - L.w / 2, K.x - K.w / 2);
+          const oy = Math.min(L.y + L.h, K.y + K.h) - Math.max(L.y, K.y);
+          if (ox > L.w * 0.15 && oy > L.h * 0.25) { want = 0; break; }
+        }
+      }
+      if (want > 0) kept.push(L);
+      const v = L.v;
+      v.nameA = (v.nameA === undefined ? want : v.nameA + (want - v.nameA) * Math.min(1, dt * 8));
+      v.label.material.opacity *= v.nameA;
+      if (v.nameA < 0.02) v.label.visible = false;
+    }
   }
 
   updateCamera(S, tl, t, dt) {
