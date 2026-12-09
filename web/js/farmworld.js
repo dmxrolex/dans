@@ -3,8 +3,9 @@
 // instead of the club), far from the club's coordinates so no club logic can match it.
 //
 // Layout (local, +z = towards the camera at spawn): the field of 15 raised beds in the
-// middle, the barn on the left, the market stall on the right, the order board and the
-// chicken coop by the path, the teleport pad behind you, windmill / pond / trees around.
+// middle, the barn on the left, the market stall on the right, the order board by the
+// path, four animal pens (chickens, cows, sheep, pigs), the teleport pad behind you,
+// windmill / pond / trees around.
 //
 // Draw calls stay low for phones: static scenery is merged into a few vertex-coloured
 // meshes (Build below), grass / flowers / shadows are instanced, each bed's crops are
@@ -365,31 +366,38 @@ export class FarmWorld {
       shadows.push([X, Z, 2.8]);
     }
 
-    // ---- chicken coop + chickens (front left)
-    {
-      const X = -12, Z = 9;
-      B.add(G.box, '#e7d3a8', X, 0.9, Z, 0, 0.5, 0, 1.8, 1.2, 1.4).add(G.box, '#b5452f', X, 1.65, Z, 0, 0.5, 0, 2.1, 0.3, 1.7);
-      B.add(G.box, '#3b2a1e', X + 0.62, 0.75, Z + 0.36, 0, 0.5, 0, 0.06, 0.5, 0.4, 0);
-      for (const [dx, dz] of [[-0.7, -0.5], [0.7, -0.5], [-0.7, 0.5], [0.7, 0.5]]) B.add(G.box, '#7a5030', X + dx, 0.15, Z + dz, 0, 0.5, 0, 0.12, 0.3, 0.12, 0);
-      B.add(G.box, '#a47447', X + 1.1, 0.25, Z + 0.62, 0, 0.5, -0.45, 0.9, 0.06, 0.4);
-      solidC(X, Z, 1.2);
-      shadows.push([X, Z, 2.6]);
-      const ch = new Build();
-      ch.add(G.ball, '#ffffff', 0, 0.32, 0, 0, 0, 0, 0.22, 0.2, 0.28).add(G.ball, '#ffffff', 0, 0.52, 0.18, 0, 0, 0, 0.12)
-        .add(G.cone4, '#ffb020', 0, 0.5, 0.31, Math.PI / 2, 0, 0, 0.035, 0.1, 0.035, 0).add(G.box, '#ff3b30', 0, 0.66, 0.17, 0, 0, 0, 0.04, 0.08, 0.12, 0)
-        .add(G.ball, '#ff3b30', 0, 0.43, 0.27, 0, 0, 0, 0.03, 0.05, 0.03, 0).add(G.cone, '#f2f2f2', 0, 0.42, -0.27, -0.9, 0, 0, 0.12, 0.22, 0.08)
-        .add(G.ball, '#1a1a1a', 0.075, 0.55, 0.26, 0, 0, 0, 0.018, 0.018, 0.018, 0).add(G.ball, '#1a1a1a', -0.075, 0.55, 0.26, 0, 0, 0, 0.018, 0.018, 0.018, 0);
-      for (const s of [-1, 1]) ch.add(G.cyl, '#ffb020', s * 0.08, 0.08, 0, 0, 0, 0, 0.02, 0.16, 0.02, 0);
-      const chGeo = ch.geo();
-      this.chickens = [];
-      for (let k = 0; k < 4; k++) {
-        const m = new THREE.Mesh(chGeo, vc); const x = X + rnd(-1, 2.5), z = Z + rnd(1, 3);
-        m.position.set(x, 0, z); root.add(m);
-        this.chickens.push({ m, tx: x, tz: z, wait: rnd(0, 2), peck: 0 });
+    // ---- animal pens: fenced yards with a trough; animals bought on the server live here
+    this.pens = {};
+    this.vc = vc;
+    for (const [id, X, Z, w, d] of PEN_SPOTS) {
+      const x0 = X - w / 2, x1 = X + w / 2, z0 = Z - d / 2, z1 = Z + d / 2, front = Z > 0 ? z0 : z1; // front = side facing the field
+      const run = (ax, az, bx, bz) => {
+        const L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(L / 1.1)), ry = -Math.atan2(bz - az, bx - ax);
+        for (let i = 0; i <= n; i++) B.add(G.box, '#a8774a', ax + (bx - ax) * i / n, 0.4, az + (bz - az) * i / n, 0, 0, 0, 0.14, 0.8, 0.14);
+        for (const y of [0.28, 0.58]) B.add(G.box, '#c99a63', (ax + bx) / 2, y, (az + bz) / 2, 0, ry, 0, L, 0.09, 0.06, 0);
+      };
+      run(x0, z0, x1, z0); run(x0, z1, x1, z1); run(x0, z0, x0, z1); run(x1, z0, x1, z1);
+      solidB(x0 - 0.1, z0 - 0.1, x1 + 0.1, z1 + 0.1);
+      // trough by the front fence, filled with what they eat
+      const tz = front + (Z > 0 ? 0.55 : -0.55);
+      B.add(G.box, '#7a5030', X, 0.2, tz, 0, 0, 0, 1.6, 0.3, 0.5).add(G.box, '#5a3a20', X, 0.33, tz, 0, 0, 0, 1.4, 0.06, 0.34, 0);
+      const feed = new THREE.Mesh(G.box, lam(FEED_COL[id])); feed.position.set(X, 0.34, tz); feed.scale.set(1.36, 0.08, 0.3); feed.visible = false; root.add(feed);
+      // a dirt patch inside
+      const dirtM = put(new THREE.PlaneGeometry(w - 0.4, d - 0.4), new THREE.MeshLambertMaterial({ map: pathTex, transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }), X, 0.012, Z);
+      dirtM.rotation.x = -Math.PI / 2;
+      if (id === 'chicken') { // coop
+        const cx = x0 + 1.2, cz = Z - (Z > 0 ? -0.6 : 0.6);
+        B.add(G.box, '#e7d3a8', cx, 0.8, cz, 0, 0, 0, 1.5, 1.0, 1.2).add(G.box, '#b5452f', cx, 1.42, cz, 0, 0, 0, 1.8, 0.26, 1.5).add(G.box, '#3b2a1e', cx + 0.76, 0.65, cz, 0, 0, 0, 0.05, 0.45, 0.4, 0);
+        for (const [dx, dz] of [[-0.6, -0.45], [0.6, -0.45], [-0.6, 0.45], [0.6, 0.45]]) B.add(G.box, '#7a5030', cx + dx, 0.15, cz + dz, 0, 0, 0, 0.1, 0.3, 0.1, 0);
+        shadows.push([cx, cz, 2.2]);
+      } else if (id === 'cow') { // hay pile
+        B.add(G.ico, '#e6c25c', x1 - 0.9, 0.3, Z, 0, 0, 0, 0.7, 0.45, 0.6);
+      } else if (id === 'pig') { // mud
+        const mud = put(new THREE.CircleGeometry(1, 20), lam('#6b4a2e'), X + 0.8, 0.02, Z + 0.3); mud.rotation.x = -Math.PI / 2; mud.scale.set(1.2, 0.8, 1);
       }
-      this.pen = { x: X + 0.8, z: Z + 2, r: 2.6 };
+      const sign = makeBubble(); sign.position.set(X, 1.5, front); sign.scale.set(1.5, 1.5, 1); root.add(sign);
+      this.pens[id] = { id, X, Z, x0, x1, z0, z1, front, tz, feed, sign, list: [] };
     }
-
     // ---- windmill (back left)
     {
       const X = -9, Z = -13;
@@ -441,7 +449,7 @@ export class FarmWorld {
       solidC(x, z, 0.45 * s);
       shadows.push([x, z, 2.8 * s]);
     };
-    for (const [x, z, s, k] of [[-19, -10, 1.2, 0], [-21, 4, 1, 1], [-18, 13, 1.3, 0], [19, -9, 1.1, 1], [21, 5, 1.2, 0], [18, 12, 1, 1], [-3, -17, 1.1, 0], [3.5, -18, 1.3, 1], [-14, -17, 0.9, 1], [15, -18, 1, 0], [-24, -3, 1.1, 1], [24, -2, 1, 1], [-8, 18, 1, 0], [9, 19, 1.1, 1], [-22, 12, 0.9, 1], [23, 13, 0.9, 0]]) tree(x, z, s, k);
+    for (const [x, z, s, k] of [[-19, -10, 1.2, 0], [-21, 4, 1, 1], [-18, 13, 1.3, 0], [22, -12, 1.1, 1], [21, 5, 1.2, 0], [18, 12, 1, 1], [-3, -17, 1.1, 0], [3.5, -18, 1.3, 1], [-14, -17, 0.9, 1], [15, -18, 1, 0], [-24, -3, 1.1, 1], [24, -2, 1, 1], [-8, 18, 1, 0], [9, 19, 1.1, 1], [-22, 12, 0.9, 1], [23, 13, 0.9, 0]]) tree(x, z, s, k);
     const bush = (x, z, s) => { for (let k = 0; k < 3; k++) W.add(G.ico, ['#3f9a37', '#4fae42', '#5cbc4c'][k], x + rnd(-0.4, 0.4) * s, 0.35 * s, z + rnd(-0.4, 0.4) * s, 0, rnd(0, 3), 0, rnd(0.45, 0.65) * s); shadows.push([x, z, 1.6 * s]); };
     for (let i = 0; i < 26; i++) { const a = rnd(0, TAU), r = rnd(24.5, 28.5); bush(Math.cos(a) * r, Math.sin(a) * r, rnd(0.8, 1.4)); }
     for (const [x, z] of [[-17.5, -3.5], [17.8, 2.6], [-6, -16], [6, 15.5], [-16, 6]]) bush(x, z, 1);
@@ -631,6 +639,59 @@ export class FarmWorld {
     this.arrow.visible = this.arrowRing.visible = !!p;
     if (p) { this.arrowRing.position.set(p.x, 0.4, p.z); this.arrowRing.visible = !p.noRing; }
   }
+  // pens from the server: [[animal, [fedAt...]]] (0 = hungry)
+  setPens(pens, defs) {
+    if (!this.pens || !pens) return;
+    this.penState = pens; if (defs) this.animalDefs = defs;
+    for (const [id, list] of pens) {
+      const P = this.pens[id]; if (!P) continue;
+      while (P.list.length < list.length) {
+        const m = new THREE.Mesh(animalGeo(id), this.vc), x = rnd(P.x0 + 0.8, P.x1 - 0.8), z = rnd(P.z0 + 0.8, P.z1 - 0.8);
+        m.position.set(x, 0, z); m.rotation.y = rnd(0, TAU); this.root.add(m);
+        const bubble = makeBubble(); bubble.scale.set(0.62, 0.62, 1); this.root.add(bubble);
+        P.list.push({ m, bubble, tx: x, tz: z, wait: rnd(0, 2), peck: 0, ph: rnd(0, 6), st: '' });
+        if (P.list.length > 1 || this.penAnimTick) { m.scale.setScalar(0.01); this.fx.push({ grow: m, t: 0 }); }
+      }
+      while (P.list.length > list.length) { const an = P.list.pop(); this.root.remove(an.m, an.bubble); }
+    }
+    this.penAnimTick = true;
+    this.refreshPens();
+  }
+  refreshPens() {
+    if (!this.penState || !this.animalDefs) return;
+    const now = this.serverNow ? this.serverNow() : Date.now(), lvl = this.state ? this.state.level : 1;
+    for (const [id, list] of this.penState) {
+      const P = this.pens[id], a = this.animalDefs.find((x) => x.id === id); if (!P || !a) continue;
+      const prod = this.crops[a.prod], feed = this.crops[a.feed];
+      let eating = false;
+      list.forEach((t, k) => {
+        const an = P.list[k]; if (!an) return;
+        const st = !t ? 'hungry' : now >= t + a.min * 60000 ? 'ready' : 'eat';
+        if (st === 'eat') eating = true;
+        if (st !== an.st) { an.st = st; an.wait = Math.min(an.wait, 0.2); }
+        if (st === 'ready' && prod) setBubble(an.bubble, 'ready', prod.e, 1, prod.col);
+        else if (st === 'hungry' && feed) setBubble(an.bubble, 'need', feed.e, 0);
+        else setBubble(an.bubble, '');
+      });
+      P.feed.visible = eating;
+      if (lvl < a.lvl) setBubble(P.sign, 'sign', '🔒 Lv ' + a.lvl);
+      else if (!list.length) setBubble(P.sign, 'sign', a.e + ' ' + a.cost[0] + (a.cost[1] ? ' +' + a.cost[1] + '💎' : ''), 0, '', true);
+      else setBubble(P.sign, '');
+    }
+  }
+  // the pen you're standing next to (outside its fence), or null
+  nearPen(wx, wz) {
+    for (const P of Object.values(this.pens || {})) {
+      const x = wx - FARM.x, z = wz - FARM.z;
+      const dx = Math.max(P.x0 - x, 0, x - P.x1), dz = Math.max(P.z0 - z, 0, z - P.z1);
+      if (Math.hypot(dx, dz) < 1.9) return P.id;
+    }
+    return null;
+  }
+  penSpot(id) { const P = this.pens[id]; return P && { x: FARM.x + P.X, z: FARM.z + P.front + (P.Z > 0 ? -1 : 1), y: 0.3 }; }
+  // world spots of this pen's animals with a ready product (for flying loot)
+  animalSpots(id, st) { const P = this.pens[id]; return P ? P.list.filter((an) => !st || an.st === st).map((an) => ({ x: FARM.x + an.m.position.x, y: ANIMAL_H[id], z: FARM.z + an.m.position.z })) : []; }
+
   setOrders(ok) { (this.notes || []).forEach((n, k) => n.material.color.set(ok[k] === 1 ? '#bff5c4' : ok[k] === 0 ? '#fff8e8' : '#d8cdb8')); }
 
   setState(st, crops) {
@@ -719,17 +780,32 @@ export class FarmWorld {
       }
       a.needsUpdate = true;
     }
-    // chickens: walk to a spot, peck, pick another
-    for (const c of this.chickens || []) {
-      const m = c.m, dx = c.tx - m.position.x, dz = c.tz - m.position.z, d = Math.hypot(dx, dz);
-      if (c.wait > 0) { c.wait -= dt; c.peck += dt; m.rotation.x = Math.max(0, Math.sin(c.peck * 9)) * 0.5; if (c.wait <= 0) { const a = rnd(0, TAU), r = rnd(0, this.pen.r); c.tx = this.pen.x + Math.cos(a) * r; c.tz = this.pen.z + Math.sin(a) * r; } }
-      else if (d < 0.05) { c.wait = rnd(1, 3.5); c.peck = 0; }
-      else { const sp = Math.min(d, dt * 0.9); m.position.x += dx / d * sp; m.position.z += dz / d * sp; m.rotation.y = Math.atan2(dx, dz); m.rotation.x = 0; m.position.y = Math.abs(Math.sin(t * 14)) * 0.05; }
+    // animals: wander their yard; fed ones go eat at the trough; ready ones hop
+    for (const P of Object.values(this.pens || {})) for (const an of P.list) {
+      const m = an.m, dx = an.tx - m.position.x, dz = an.tz - m.position.z, d = Math.hypot(dx, dz), H = ANIMAL_H[P.id];
+      if (an.wait > 0) {
+        an.wait -= dt; an.peck += dt;
+        const eating = an.st === 'eat' && an.atTrough;
+        m.rotation.x = (P.id === 'chicken' || eating) ? Math.max(0, Math.sin(an.peck * (eating ? 5 : 9))) * (P.id === 'chicken' ? 0.5 : 0.25) : 0;
+        m.position.y = an.st === 'ready' ? Math.abs(Math.sin(t * 6 + an.ph)) * 0.1 : 0;
+        if (an.wait <= 0) {
+          an.atTrough = an.st === 'eat' && Math.random() < 0.6;
+          if (an.atTrough) { an.tx = P.X + rnd(-0.6, 0.6); an.tz = P.tz + (P.Z > 0 ? 0.45 : -0.45); }
+          else { an.tx = rnd(P.x0 + 0.7, P.x1 - 0.7); an.tz = rnd(P.z0 + 0.7, P.z1 - 0.7); }
+        }
+      } else if (d < 0.05) { an.wait = an.atTrough ? rnd(2.5, 5) : rnd(1, 3.5); an.peck = 0; }
+      else {
+        const sp = Math.min(d, dt * ANIMAL_SPEED[P.id]);
+        m.position.x += dx / d * sp; m.position.z += dz / d * sp;
+        const want = Math.atan2(dx, dz); let dr = want - m.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); m.rotation.y += dr * Math.min(1, dt * 8);
+        m.rotation.x = 0; m.rotation.z = Math.sin(t * 12 + an.ph) * 0.06; m.position.y = Math.abs(Math.sin(t * 12 + an.ph)) * 0.05;
+      }
+      if (an.bubble.visible) an.bubble.position.set(m.position.x, H + 0.35 + (an.st === 'ready' ? Math.abs(Math.sin(t * 3 + an.ph)) * 0.15 : 0), m.position.z);
     }
     // your shadow
     if (this.mePos && this.meShadow) { const p = this.mePos(); this.meShadow.position.set(p[0], 0.03, p[1]); }
     this.tick = (this.tick || 0) + dt;
-    if (this.tick > 0.5) { this.tick = 0; this.refresh(false); }
+    if (this.tick > 0.5) { this.tick = 0; this.refresh(false); this.refreshPens(); }
     // plots: pop when a stage changes, ready badges bounce
     const nowMs = performance.now();
     for (const P of this.plots) {
@@ -745,7 +821,9 @@ export class FarmWorld {
       }
     }
     for (let i = this.fx.length - 1; i >= 0; i--) {
-      const f = this.fx[i]; f.t += dt / 0.45;
+      const f = this.fx[i];
+      if (f.grow) { f.t += dt / 0.5; const u = Math.min(1, f.t); f.grow.scale.setScalar(Math.max(0.01, 1 + 2.2 * Math.pow(u - 1, 3) + 1.2 * Math.pow(u - 1, 2))); if (u >= 1) this.fx.splice(i, 1); continue; }
+      f.t += dt / 0.45;
       if (f.t >= 1) { this.root.remove(f.m); f.m.geometry.dispose(); this.fx.splice(i, 1); continue; }
       f.m.position.y = 0.2 + f.t * 1.2; f.m.scale.setScalar(1 + f.t * 0.3 - f.t * f.t * 1.25);
     }
@@ -770,6 +848,54 @@ export function fmtLeft(ms) {
   return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
 }
 
+// ---- animals: [id, centre x, centre z, width, depth] of each pen (local)
+const PEN_SPOTS = [['chicken', -13, 10.5, 7, 5], ['cow', 13, 10.5, 7, 5], ['sheep', -15, -10.5, 5.5, 4.5], ['pig', 17, -9.5, 5, 4.5]];
+const FEED_COL = { chicken: '#e8c15a', cow: '#ffd23a', sheep: '#ff8a2a', pig: '#ff3b30' };
+const ANIMAL_H = { chicken: 0.75, cow: 1.45, sheep: 1.05, pig: 0.95 };
+const ANIMAL_SPEED = { chicken: 0.9, cow: 0.5, sheep: 0.6, pig: 0.7 };
+const AGEO = {};
+function animalGeo(id) {
+  if (AGEO[id]) return AGEO[id];
+  const b = new Build();
+  if (id === 'chicken') {
+    b.add(G.ball, '#ffffff', 0, 0.32, 0, 0, 0, 0, 0.22, 0.2, 0.28).add(G.ball, '#ffffff', 0, 0.52, 0.18, 0, 0, 0, 0.12)
+      .add(G.cone4, '#ffb020', 0, 0.5, 0.31, Math.PI / 2, 0, 0, 0.035, 0.1, 0.035, 0).add(G.box, '#ff3b30', 0, 0.66, 0.17, 0, 0, 0, 0.04, 0.08, 0.12, 0)
+      .add(G.ball, '#ff3b30', 0, 0.43, 0.27, 0, 0, 0, 0.03, 0.05, 0.03, 0).add(G.cone, '#f2f2f2', 0, 0.42, -0.27, -0.9, 0, 0, 0.12, 0.22, 0.08)
+      .add(G.ball, '#1a1a1a', 0.075, 0.55, 0.26, 0, 0, 0, 0.018, 0.018, 0.018, 0).add(G.ball, '#1a1a1a', -0.075, 0.55, 0.26, 0, 0, 0, 0.018, 0.018, 0.018, 0);
+    for (const s of [-1, 1]) b.add(G.cyl, '#ffb020', s * 0.08, 0.08, 0, 0, 0, 0, 0.02, 0.16, 0.02, 0).add(G.leaf, '#f4f4f4', s * 0.2, 0.34, -0.02, 0, 0, s * 1.3, 0.14, 1, 0.2, 0);
+  } else if (id === 'cow') {
+    b.add(G.ball, '#ffffff', 0, 0.82, 0, 0, 0, 0, 0.4, 0.36, 0.62);
+    for (const [x, y, z, r] of [[0.33, 0.9, 0.15, 0.2], [-0.32, 0.8, -0.2, 0.22], [0.25, 1.05, -0.3, 0.16], [-0.2, 1.08, 0.25, 0.14]]) b.add(G.ball, '#2a2a2a', x, y, z, 0, 0, 0, Math.abs(x) > 0.3 ? 0.08 : r, r, r, 0);
+    b.add(G.ball, '#ffffff', 0, 1.05, 0.62, 0, 0, 0, 0.22, 0.22, 0.26).add(G.ball, '#ffb3b3', 0, 0.95, 0.84, 0, 0, 0, 0.17, 0.12, 0.1, 0)
+      .add(G.ball, '#5a2a2a', 0.06, 0.96, 0.93, 0, 0, 0, 0.025, 0.025, 0.02, 0).add(G.ball, '#5a2a2a', -0.06, 0.96, 0.93, 0, 0, 0, 0.025, 0.025, 0.02, 0)
+      .add(G.ball, '#1a1a1a', 0.1, 1.13, 0.8, 0, 0, 0, 0.03, 0.03, 0.02, 0).add(G.ball, '#1a1a1a', -0.1, 1.13, 0.8, 0, 0, 0, 0.03, 0.03, 0.02, 0)
+      .add(G.ball, '#ffb3b3', 0, 0.5, -0.12, 0, 0, 0, 0.12, 0.08, 0.12, 0);
+    for (const s of [-1, 1]) {
+      b.add(G.cone, '#f2e6c8', s * 0.14, 1.3, 0.58, 0, 0, s * -0.5, 0.04, 0.16, 0.04, 0).add(G.leaf, '#2a2a2a', s * 0.24, 1.15, 0.56, 0, 0, s * 1.2, 0.1, 1, 0.07, 0);
+      for (const z of [-0.38, 0.38]) b.add(G.cyl, '#ffffff', s * 0.22, 0.27, z, 0, 0, 0, 0.07, 0.54, 0.07).add(G.cyl, '#3a2a20', s * 0.22, 0.04, z, 0, 0, 0, 0.075, 0.08, 0.075, 0);
+    }
+    b.add(G.cyl6, '#2a2a2a', 0, 0.7, -0.62, 0.35, 0, 0, 0.02, 0.5, 0.02, 0);
+  } else if (id === 'sheep') {
+    for (const [x, y, z, r] of [[0, 0.62, 0, 0.3], [0.17, 0.64, 0.17, 0.22], [-0.17, 0.64, 0.17, 0.22], [0.17, 0.64, -0.2, 0.22], [-0.17, 0.64, -0.2, 0.22], [0, 0.8, 0, 0.24], [0, 0.66, -0.3, 0.2], [0, 0.7, 0.28, 0.2]]) b.add(G.ico, '#fbf8f0', x, y, z, 0, x * 9, 0, r);
+    b.add(G.ball, '#3a3030', 0, 0.74, 0.43, 0, 0, 0, 0.14, 0.16, 0.18).add(G.ico, '#fbf8f0', 0, 0.88, 0.4, 0, 0, 0, 0.11)
+      .add(G.ball, '#ffffff', 0.06, 0.78, 0.58, 0, 0, 0, 0.03, 0.03, 0.02, 0).add(G.ball, '#ffffff', -0.06, 0.78, 0.58, 0, 0, 0, 0.03, 0.03, 0.02, 0);
+    for (const s of [-1, 1]) {
+      b.add(G.leaf, '#3a3030', s * 0.15, 0.78, 0.4, 0, 0, s * 1.4, 0.08, 1, 0.05, 0);
+      for (const z of [-0.2, 0.2]) b.add(G.cyl, '#3a3030', s * 0.13, 0.2, z, 0, 0, 0, 0.045, 0.4, 0.045);
+    }
+  } else { // pig
+    b.add(G.ball, '#ffb3c1', 0, 0.48, 0, 0, 0, 0, 0.34, 0.3, 0.46).add(G.ball, '#ffb3c1', 0, 0.58, 0.4, 0, 0, 0, 0.22)
+      .add(G.cyl, '#ff8fa6', 0, 0.54, 0.62, Math.PI / 2, 0, 0, 0.1, 0.08, 0.08).add(G.ball, '#c25a72', 0.04, 0.54, 0.665, 0, 0, 0, 0.02, 0.025, 0.01, 0).add(G.ball, '#c25a72', -0.04, 0.54, 0.665, 0, 0, 0, 0.02, 0.025, 0.01, 0)
+      .add(G.ball, '#1a1a1a', 0.09, 0.66, 0.56, 0, 0, 0, 0.025, 0.025, 0.02, 0).add(G.ball, '#1a1a1a', -0.09, 0.66, 0.56, 0, 0, 0, 0.025, 0.025, 0.02, 0)
+      .add(G.ball, '#ff8fa6', 0, 0.55, -0.46, 0, 0, 0, 0.05, 0.05, 0.05, 0);
+    for (const s of [-1, 1]) {
+      b.add(G.cone, '#ff9fb4', s * 0.13, 0.8, 0.38, 0.5, 0, s * -0.3, 0.07, 0.13, 0.04, 0);
+      for (const z of [-0.25, 0.25]) b.add(G.cyl, '#ffa3b6', s * 0.18, 0.12, z, 0, 0, 0, 0.06, 0.24, 0.06);
+    }
+  }
+  return (AGEO[id] = b.geo());
+}
+
 // ---- plot badges: canvas sprites, redrawn only when what they show changes
 function makeBubble() {
   const c = document.createElement('canvas'); c.width = 256; c.height = 256;
@@ -778,9 +904,10 @@ function makeBubble() {
   s.userData = { c, tex, key: null, kind: '' }; s.visible = false; s.renderOrder = 5;
   return s;
 }
-function setBubble(s, kind, a, b, col) {
+function setBubble(s, kind, a, b, col, warm) {
   const U = s.userData;
-  const key = kind + '|' + a + '|' + (kind === 'grow' ? Math.round(b * 48) : b) + (coinImg ? 1 : 0);
+  if (kind === 'sign') col = warm ? '' : 'dark';
+  const key = kind + '|' + a + '|' + (kind === 'grow' ? Math.round(b * 48) : b) + (coinImg ? 1 : 0) + col;
   if (U.key === key) return;
   U.key = key; U.kind = kind;
   s.visible = !!kind;
@@ -788,7 +915,18 @@ function setBubble(s, kind, a, b, col) {
   const g = U.c.getContext('2d'), W = 256;
   g.clearRect(0, 0, W, W);
   g.textAlign = 'center'; g.textBaseline = 'middle';
-  if (kind === 'sale') {
+  if (kind === 'sign') {
+    g.font = '900 44px system-ui, -apple-system, "Apple Color Emoji", sans-serif';
+    const tw = Math.min(230, g.measureText(a).width + 40);
+    g.fillStyle = 'rgba(0,0,0,0.25)'; roundRect(g, 128 - tw / 2 + 4, 96, tw, 72, 20); g.fill();
+    g.fillStyle = col === '' ? '#ffd23a' : '#3a2a18'; roundRect(g, 128 - tw / 2, 90, tw, 72, 20); g.fill();
+    g.fillStyle = col === '' ? '#5a3a00' : '#ffffff'; g.fillText(a, 128, 128);
+  } else if (kind === 'need') {
+    g.fillStyle = 'rgba(0,0,0,0.22)'; g.beginPath(); g.arc(128, 136, 92, 0, TAU); g.fill();
+    g.fillStyle = '#ffffff'; g.beginPath(); g.arc(128, 128, 92, 0, TAU); g.fill();
+    g.strokeStyle = '#ffb020'; g.lineWidth = 10; g.setLineDash([18, 12]); g.beginPath(); g.arc(128, 128, 80, 0, TAU); g.stroke(); g.setLineDash([]);
+    g.globalAlpha = 0.9; g.font = '96px system-ui, "Apple Color Emoji", "Segoe UI Emoji", sans-serif'; g.fillText(a, 128, 136); g.globalAlpha = 1;
+  } else if (kind === 'sale') {
     // a wooden sign with the price: 256 x 128 used
     g.fillStyle = 'rgba(0,0,0,0.25)'; roundRect(g, 14, 22, 228, 92, 22); g.fill();
     g.fillStyle = '#ffd23a'; roundRect(g, 10, 14, 236, 92, 22); g.fill();

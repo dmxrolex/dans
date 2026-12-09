@@ -24,11 +24,13 @@ const mins = (m) => (m >= 60 ? m / 60 + 'h' : m + 'm');
 const GUIDE = [
   ['plant', 'Plant seeds in your field'],
   ['harvest', 'Harvest when it’s ripe'],
+  ['feed', 'Feed your chickens wheat'],
   ['sell', 'Sell your crops at the Market'],
   ['order', 'Fill an order on the Board'],
   ['buy', 'Buy new seeds at the Market'],
 ];
 const store = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } } };
+const ANIMAL_SFX = { chicken: 'cluck', cow: 'moo', sheep: 'baa', pig: 'oink' };
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const V = new THREE.Vector3();
 
@@ -117,9 +119,11 @@ export class Farm {
     if (!r) return;
     this.skew = r.now - Date.now();
     if (r.crops) for (const c of r.crops) this.crops[c.id] = c;
+    if (r.animalDefs) this.animalDefs = r.animalDefs;
     const old = this.st;
     this.st = r;
     this.world.setState(r, this.crops);
+    this.world.setPens(r.pens, this.animalDefs);
     this.state.xp = r.xp;
     this.pill && this.pill.set({ xp: r.xp });
     const g = r.gained || {}, op = input.op;
@@ -144,7 +148,8 @@ export class Farm {
       this.state.me && this.scene.fxAt(this.state.me.id, 'pop');
     }
     // the guide
-    const did = { plant: 'plant', harvest: 'harvest', sell: 'sell', sellall: 'sell', deliver: 'order', buy: 'buy' }[op];
+    if (g.adopted) { const a = this.animal(g.adopted); this.banner({ icon: a.e, title: `New ${a.name}!`, sub: `Feed it ${this.crop(a.feed).e} to get ${this.crop(a.prod).e}`, tone: 'green' }); this.play(ANIMAL_SFX[a.id]); }
+    const did = { plant: 'plant', harvest: 'harvest', sell: 'sell', sellall: 'sell', deliver: 'order', buy: 'buy', tend: 'feed' }[op];
     if (did) this.done(did);
     this.world.setOrders(this.orderState());
     if (this.panelKind) this.renderPanel();
@@ -156,6 +161,8 @@ export class Farm {
   onMove(wx, wz) {
     const i = this.world.nearPlot(wx, wz);
     if (i !== this.plot) { this.plot = i; this.world.highlight(i); this.closePop(); }
+    const pen = i < 0 ? this.world.nearPen(wx, wz) : null;
+    if (pen !== this.pen) { this.pen = pen; this.closePop(); }
     this.refreshAct();
     const W = this.world, zones = [['barn', W.barnZone], ['market', W.marketZone], ['orders', W.boardZone]];
     const hit = zones.find(([, z]) => z && Math.hypot(wx - z.x, wz - z.z) < z.r);
@@ -168,9 +175,26 @@ export class Farm {
   seedsOwned() { return (this.st ? this.st.seeds : []).filter(([, n]) => n > 0); }
   pickSeed() { const own = this.seedsOwned(); return own.find(([id]) => id === this.pick) || own[0] || null; }
 
+  animal(id) { return (this.animalDefs || []).find((a) => a.id === id); }
+  penOf(id) { const p = this.st && (this.st.pens || []).find(([a]) => a === id); return p ? p[1] : []; }
+  // what the pen you're next to needs
+  penCtx(id) {
+    const a = this.animal(id); if (!a || !this.st) return null;
+    const list = this.penOf(id), now = this.now(), prod = this.crop(a.prod), feed = this.crop(a.feed);
+    if (this.st.level < a.lvl) return { kind: 'penlock', icon: '🔒', label: `Level ${a.lvl}`, a };
+    if (!list.length) return { kind: 'adopt', icon: a.e, label: 'Buy', a };
+    const ready = list.filter((t) => t && now >= t + a.min * 60000).length, hungry = list.filter((t) => !t).length;
+    if (ready) return { kind: 'tend', icon: prod.e, label: 'Collect', n: ready, a };
+    if (hungry && this.have(a.feed) >= a.fn) return { kind: 'tend', icon: feed.e, label: 'Feed', n: hungry, a };
+    if (hungry) return { kind: 'needfeed', icon: feed.e, label: `Need ${feed.name}`, a };
+    const next = Math.min(...list.map((t) => t + a.min * 60000)), soonest = list.find((t) => t + a.min * 60000 === next);
+    return { kind: 'animalgrow', icon: a.e, label: fmtLeft(next - now), u: Math.min(1, (now - soonest) / (a.min * 60000)), col: prod.col, a };
+  }
+
   // what the big button does here
   context() {
     const st = this.st, i = this.plot;
+    if (st && i < 0 && this.pen) return this.penCtx(this.pen);
     if (!st || i < 0) return null;
     if (i >= st.plots.length) return st.plotNext ? { kind: 'expand', label: 'Buy land', icon: '🪧' } : null;
     const s = this.world.stageOf(i, this.now());
@@ -188,8 +212,8 @@ export class Farm {
       this.act.classList.toggle('hidden', !c);
       if (c) {
         this.act.dataset.kind = c.kind;
-        const ring = c.kind === 'grow' ? `<svg class="fa-ring" viewBox="0 0 80 80"><circle cx="40" cy="40" r="36"/><circle cx="40" cy="40" r="36" style="stroke:${c.col};stroke-dashoffset:${(226.2 * (1 - c.u)).toFixed(1)}"/></svg>` : '';
-        this.act.innerHTML = `<span class="fa-c">${ring}<i>${c.icon}</i></span><small>${c.label}</small>`;
+        const ring = c.kind === 'grow' || c.kind === 'animalgrow' ? `<svg class="fa-ring" viewBox="0 0 80 80"><circle cx="40" cy="40" r="36"/><circle cx="40" cy="40" r="36" style="stroke:${c.col};stroke-dashoffset:${(226.2 * (1 - c.u)).toFixed(1)}"/></svg>` : '';
+        this.act.innerHTML = `<span class="fa-c">${ring}<i>${c.icon}</i>${c.n > 1 ? `<b>${c.n}</b>` : ''}</span><small>${c.label}</small>`;
       }
     }
     // the seed tray shows on an empty bed
@@ -203,7 +227,9 @@ export class Farm {
       const now = this.now();
       const readyN = st.plots.filter((_, k) => this.world.stageOf(k, now).stage === 3).length;
       const emptyN = st.plots.filter(([cid]) => !cid).length, p = this.pickSeed();
-      if (readyN > 1) all = { kind: 'harvest', icon: '🧺', n: readyN, label: 'Harvest all' };
+      const pc = this.pen && this.plot < 0 ? this.penCtx(this.pen) : null;
+      if (pc && pc.kind !== 'penlock' && pc.kind !== 'adopt' && this.penOf(pc.a.id).length < pc.a.max) all = { kind: 'adopt', icon: pc.a.e, n: '+1', label: 'Buy', seed: pc.a.id };
+      else if (readyN > 1) all = { kind: 'harvest', icon: '🧺', n: readyN, label: 'Harvest all' };
       else if (this.plot >= 0 && emptyN > 1 && p) all = { kind: 'plant', icon: this.crop(p[0]).e, n: Math.min(emptyN, p[1]), label: 'Plant all', seed: p[0] };
     }
     const allKey = all ? all.kind + all.n + all.icon : '';
@@ -233,12 +259,16 @@ export class Farm {
     if (c.kind === 'harvest') this.harvest([this.plot]);
     else if (c.kind === 'plant') this.plant(c.seed, [this.plot], this.act);
     else if (c.kind === 'shop') { this.tab = 'seeds'; this.openPanel('market'); }
-    else if (c.kind === 'grow' || c.kind === 'expand') this.togglePop(c.kind);
+    else if (c.kind === 'grow' || c.kind === 'expand' || c.kind === 'adopt' || c.kind === 'animalgrow') this.togglePop(c.kind === 'animalgrow' ? 'adopt' : c.kind);
+    else if (c.kind === 'tend') this.tend(c.a);
+    else if (c.kind === 'needfeed') { this.ui.toast(`${c.a.e} eats ${c.a.fn} ${this.crop(c.a.feed).e} ${this.crop(c.a.feed).name} each — grow some in your field`, 2600); this.play('error'); }
+    else if (c.kind === 'penlock') { this.ui.toast(`${c.a.e} ${c.a.name}s unlock at level ${c.a.lvl}`, 2200); }
   }
   pressAll() {
     const a = this.allCtx; if (!a || !this.st) return;
     this.haptic('medium');
     const now = this.now();
+    if (a.kind === 'adopt') { this.togglePop('adopt'); return; }
     if (a.kind === 'harvest') this.harvest(this.st.plots.map((_, k) => k).filter((k) => this.world.stageOf(k, now).stage === 3), true);
     else this.plant(a.seed, this.st.plots.map((p, k) => (p[0] ? -1 : k)).filter((k) => k >= 0), this.all, true);
   }
@@ -254,6 +284,19 @@ export class Farm {
     }
     this.play('harvest'); this.haptic('medium');
     await this.ask(all ? { op: 'harvest', all: true } : { op: 'harvest', plot: idx[0] });
+  }
+
+  // collect what's ready, then feed the hungry ones (one tap)
+  async tend(a) {
+    const ready = this.world.animalSpots(a.id, 'ready'), hungry = this.world.animalSpots(a.id, 'hungry');
+    const prod = this.crop(a.prod), feed = this.crop(a.feed);
+    ready.slice(0, 8).forEach((p, j) => { const s = this.screen(p.x, p.y, p.z); this.fly({ from: s, to: this.chip('barn'), html: `<span class="fm-fly-em">${prod.e}</span>`, delay: j * 90, dur: 850 }); this.scene.sparks.emit(p.x, p.y, p.z, { n: 12, color: [prod.col, '#ffffff', '#ffe27a'], speed: 2, up: 2.4, size: 0.15, life: 0.7, grav: -6 }); });
+    if (!ready.length && hungry.length) {
+      const P = this.world.penSpot(a.id), to = this.screen(P.x, 0.4, P.z + (P.z > FARM.z ? 1 : -1) * 0.45), from = this.chip('barn').getBoundingClientRect();
+      for (let j = 0; j < Math.min(5, hungry.length * a.fn); j++) this.fly({ from: { x: from.left + 20, y: from.top + 16 }, to, html: `<span class="fm-fly-seed">${feed.e}</span>`, delay: j * 80, dur: 650 });
+    }
+    this.play(ANIMAL_SFX[a.id]); this.haptic('medium');
+    await this.ask({ op: 'tend', animal: a.id });
   }
 
   async plant(cropId, idx, fromEl, all) {
@@ -373,6 +416,7 @@ export class Farm {
       if (k2 < 0) k2 = st.plots.findIndex(([c]) => c);
       if (k2 >= 0) { const p = W.plotWorld(k2); at = { x: p.x, z: p.z, y: 1.6, noRing: true }; } else { const k3 = st.plots.findIndex(([c]) => !c); if (k3 >= 0) { const p = W.plotWorld(k3); at = { x: p.x, z: p.z, y: 0.3 }; } }
     } else if (g[0] === 'sell' || g[0] === 'buy') at = { x: W.marketZone.x, z: W.marketZone.z, y: 0 };
+    else if (g[0] === 'feed') at = W.penSpot('chicken');
     else if (g[0] === 'order') at = { x: W.boardZone.x, z: W.boardZone.z, y: 0 };
     W.pointAt(at);
   }
@@ -412,6 +456,9 @@ export class Farm {
         const k = this.plot, r = await this.ask({ op: 'speed', plot: k });
         if (r) { this.play('crystal'); this.puff(k); this.scene.sparks.emit(this.world.plotWorld(k).x, 1, this.world.plotWorld(k).z, { n: 30, color: ['#7ad7ff', '#ffffff', '#b9a8ff'], speed: 2.5, up: 3, size: 0.18, life: 0.8, grav: -4 }); }
         this.closePop();
+      } else if (b.dataset.adopt != null) {
+        await this.ask({ op: 'adopt', animal: this.popPen });
+        this.paintPop();
       } else if (b.dataset.expand != null) {
         const k = this.st.plots.length, r = await this.ask({ op: 'expand' });
         if (r) { this.play('buy'); this.burst(k, null); this.banner({ icon: '🌱', title: 'New plot!', sub: `${r.plots.length} beds to grow on`, tone: 'green' }); }
@@ -447,7 +494,7 @@ export class Farm {
   // ---------- the popover over the big button ----------
   togglePop(kind) {
     if (!this.pop.classList.contains('hidden') && this.popKind === kind) { this.closePop(); return; }
-    this.popKind = kind; this.popPlot = this.plot;
+    this.popKind = kind; this.popPlot = this.plot; this.popPen = this.pen;
     this.pop.classList.remove('hidden');
     this.paintPop();
     this.play('open');
@@ -461,6 +508,12 @@ export class Farm {
       this.pop.innerHTML = `<div class="pp-h"><span>${s.c.e}</span><div><b>${s.c.name}</b><small>⏱ <span data-t>${fmtLeft(s.left)}</span></small></div></div>
         <div class="fm-prog"><u data-prog style="width:${(s.u * 100).toFixed(1)}%;background:${s.c.col}"></u></div>
         <button class="fm-btn cry" data-speedup ${st.crystals >= cost ? '' : 'disabled'}>⚡ Finish now <span class="pr">${CRY}<span data-speed>${cost}</span></span></button>`;
+    } else if (this.popKind === 'adopt') {
+      const a = this.animal(this.popPen); if (!a) { this.closePop(); return; }
+      const n = this.penOf(a.id).length, ok = st.coins >= a.cost[0] && st.crystals >= a.cost[1], full = n >= a.max;
+      this.pop.innerHTML = `<div class="pp-h"><span>${a.e}</span><div><b>${a.name}</b><small>${n} / ${a.max}</small></div></div>
+        <div class="pp-loop"><span>${this.crop(a.feed).e}<b>×${a.fn}</b></span><i>→</i><span>⏱<b>${a.min >= 60 ? a.min / 60 + 'h' : a.min + 'm'}</b></span><i>→</i><span>${this.crop(a.prod).e}<b>${COIN}${this.crop(a.prod).p}</b></span></div>
+        ${full ? '<div class="fm-none">Pen full</div>' : `<button class="fm-btn" data-adopt ${ok ? '' : 'disabled'}>Buy <span class="pr">${COIN}${nf(a.cost[0])}${a.cost[1] ? ` ${CRY}${a.cost[1]}` : ''}</span></button>`}`;
     } else if (this.popKind === 'expand') {
       const n = st.plotNext; if (!n) { this.closePop(); return; }
       const ok = st.coins >= n[0] && st.crystals >= n[1];

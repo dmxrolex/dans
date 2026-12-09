@@ -28,7 +28,24 @@ export const CROPS = [
   { id: 'moonflower', name: 'Moonflower',  e: '🌙', lvl: 8, c: 0,   x: 12, min: 720, y: 2, p: 3000, xp: 700, cr: 1,     shop: [0.03, 1, 1], col: '#bf5af2' },
 ];
 export const RARITY = { wheat: 'common', carrot: 'common', corn: 'common', tomato: 'uncommon', strawberry: 'uncommon', pumpkin: 'rare', sunflower: 'rare', frostberry: 'epic', starfruit: 'legendary', moonflower: 'mythic' };
-const BY_ID = Object.fromEntries(CROPS.map((c) => [c.id, c]));
+// animals (2026-12-09): feed one a crop, it makes a product after a while. Products go to
+// the barn like crops, sell at the market and show up in orders. Every farm starts with
+// two hungry chickens; more animals and new kinds are bought (kinds unlock by level).
+export const ANIMALS = [
+  { id: 'chicken', name: 'Chicken', e: '🐔', lvl: 1, cost: [80, 0],    max: 6, feed: 'wheat',  fn: 1, min: 10,  prod: 'egg',     xp: 4 },
+  { id: 'cow',     name: 'Cow',     e: '🐄', lvl: 3, cost: [400, 0],   max: 4, feed: 'corn',   fn: 2, min: 30,  prod: 'milk',    xp: 12 },
+  { id: 'sheep',   name: 'Sheep',   e: '🐑', lvl: 4, cost: [700, 0],   max: 4, feed: 'carrot', fn: 3, min: 60,  prod: 'wool',    xp: 22 },
+  { id: 'pig',     name: 'Pig',     e: '🐖', lvl: 5, cost: [1200, 1],  max: 3, feed: 'tomato', fn: 2, min: 120, prod: 'truffle', xp: 45 },
+];
+// animal products: sold like crops (y = 1 for the "sold a lot this hour" drop)
+export const GOODS = [
+  { id: 'egg',     name: 'Egg',     e: '🥚', p: 14,  y: 1, col: '#f3e3c3', good: true, lvl: 1 },
+  { id: 'milk',    name: 'Milk',    e: '🥛', p: 46,  y: 1, col: '#e8f1ff', good: true, lvl: 3 },
+  { id: 'wool',    name: 'Wool',    e: '🧶', p: 70,  y: 1, col: '#ff9ec7', good: true, lvl: 4 },
+  { id: 'truffle', name: 'Truffle', e: '🍄', p: 160, y: 1, col: '#c98a5a', good: true, lvl: 5 },
+];
+export const animalOf = (id) => ANIMALS.find((a) => a.id === id) || null;
+const BY_ID = Object.fromEntries([...CROPS, ...GOODS].map((c) => [c.id, c]));
 export const cropOf = (id) => BY_ID[id] || null;
 
 export const START_PLOTS = 6;
@@ -47,15 +64,16 @@ const SPEED_MIN_PER_CRYSTAL = 15;
 // from selling a lot, so they are where surplus crops go. A filled slot waits a few
 // minutes for the next order; skipping one waits longer.
 export const ORDER_SLOTS = 3, ORDER_NEXT_MS = 3 * 60 * 1000, ORDER_SKIP_MS = 10 * 60 * 1000;
-export function makeOrder(tgId, slot, seq, level) {
-  const pool = CROPS.filter((c) => !c.x && c.lvl <= level);
+export function makeOrder(tgId, slot, seq, level, pens) {
+  const owned = new Set(Object.keys(pens || {}).filter((a) => pens[a].length).map((a) => animalOf(a) && animalOf(a).prod));
+  const pool = [...CROPS.filter((c) => !c.x && c.lvl <= level), ...GOODS.filter((g) => owned.has(g.id))];
   const h = (k) => hash01('or', tgId, slot, seq, k);
   const kinds = Math.min(pool.length, 1 + Math.floor(h('k') * Math.min(3, pool.length)));
   const picked = [], left = pool.slice();
   for (let i = 0; i < kinds; i++) picked.push(left.splice(Math.floor(h('p' + i) * left.length), 1)[0]);
-  const it = picked.map((c, i) => [c.id, c.min >= 60 ? 1 + Math.floor(h('q' + i) * c.y) : c.y * (1 + Math.floor(h('q' + i) * 3))]);
+  const it = picked.map((c, i) => [c.id, c.good ? 1 + Math.floor(h('q' + i) * 3) : c.min >= 60 ? 1 + Math.floor(h('q' + i) * c.y) : c.y * (1 + Math.floor(h('q' + i) * 3))]);
   let value = 0, xp = 5;
-  for (const [id, n] of it) { const c = cropOf(id); value += c.p * n; xp += Math.round(c.xp * n / c.y * 0.5); }
+  for (const [id, n] of it) { const c = cropOf(id); value += c.p * n; xp += c.good ? Math.round(c.p * n / 6) : Math.round(c.xp * n / c.y * 0.5); }
   const coins = Math.round(value * (1.3 + h('c') * 0.3));
   const x = h('x') < Math.min(0.2, 0.06 + level * 0.015) ? 1 : 0;
   return { it, c: coins, xp, x, at: 0, q: seq };
@@ -96,7 +114,7 @@ export function saleValue(c, unitPrice, sold, n) {
 }
 
 export function fresh() {
-  return { plots: Array.from({ length: START_PLOTS }, () => ({ c: '', t: 0 })), seeds: { wheat: 8, carrot: 4 }, barn: {}, wh: 0, stock: { w: -1, b: {} }, sold: { h: -1, n: {} }, cday: { d: '', n: 0 }, orders: [] };
+  return { plots: Array.from({ length: START_PLOTS }, () => ({ c: '', t: 0 })), seeds: { wheat: 8, carrot: 4 }, barn: {}, wh: 0, stock: { w: -1, b: {} }, sold: { h: -1, n: {} }, cday: { d: '', n: 0 }, orders: [], pens: { chicken: [0, 0] } };
 }
 
 export async function load(tgId) {

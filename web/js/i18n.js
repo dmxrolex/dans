@@ -180,6 +180,7 @@ const RU = {
   '🌾 Harvest to fill your barn': '🌾 Собери урожай — он попадёт в амбар', 'New plot': 'Новая грядка', 'Buy': 'Купить', '⚡ Finish now': '⚡ Готово сейчас', 'Delivered!': 'Доставлено!',
   'Bigger barn!': 'Амбар больше!', 'New plot!': 'Новая грядка!', 'Farmer!': 'Фермер!', 'You know the basics. Grow rarer crops to earn more.': 'Основы освоены. Выращивай редкие культуры, чтобы зарабатывать больше.',
   'A rare find!': 'Редкая находка!', 'New seeds unlocked': 'Открыты новые семена', 'Keep growing!': 'Расти дальше!', 'GOLDEN!': 'ЗОЛОТОЙ!', 'RAINBOW!': 'РАДУЖНЫЙ!', '⬆ +30 space': '⬆ +30 места', 'Sold out': 'Распродано',
+  'Feed your chickens wheat': 'Покорми кур пшеницей', 'Collect': 'Собрать', 'Feed': 'Покормить', 'Pen full': 'Загон полон', 'Chicken': 'Курица', 'Cow': 'Корова', 'Sheep': 'Овца', 'Pig': 'Свинья', 'Egg': 'Яйцо', 'Milk': 'Молоко', 'Wool': 'Шерсть', 'Truffle': 'Трюфель',
   'Wheat': 'Пшеница', 'Carrot': 'Морковь', 'Corn': 'Кукуруза', 'Tomato': 'Помидор', 'Strawberry': 'Клубника', 'Pumpkin': 'Тыква', 'Sunflower': 'Подсолнух', 'Frost Berry': 'Ледяная ягода', 'Star Fruit': 'Звёздный плод', 'Moonflower': 'Лунный цветок',
   'Grab': 'Взять',
   'Grab snowballs': 'Взять снежки',

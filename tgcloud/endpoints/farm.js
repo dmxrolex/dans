@@ -10,9 +10,11 @@
 //   sellall                     sell everything in the warehouse
 //   deliver { slot }              fill an order from the board (warehouse crops)
 //   skip    { slot }              throw an order away (the next one takes longer)
+//   tend    { animal }            collect every ready product of that kind, then feed the hungry ones
+//   adopt   { animal }            buy one more animal of that kind
 import { EndpointError } from 'sdk';
 import {
-  CROPS, RARITY, cropOf, ORDER_SLOTS, ORDER_NEXT_MS, ORDER_SKIP_MS, makeOrder, MAX_PLOTS, PLOT_COSTS, START_PLOTS, whCap, whCost, WH_MAX, RESTOCK_MS, GOLD, RAINBOW, CRYSTAL_DAY_CAP,
+  CROPS, GOODS, ANIMALS, animalOf, RARITY, cropOf, ORDER_SLOTS, ORDER_NEXT_MS, ORDER_SKIP_MS, makeOrder, MAX_PLOTS, PLOT_COSTS, START_PLOTS, whCap, whCost, WH_MAX, RESTOCK_MS, GOLD, RAINBOW, CRYSTAL_DAY_CAP,
   levelOf, stockFor, hourOf, marketMul, saleValue, load, save, coinsOf, addCoins, xpOf, addXp, barnUsed, ready,
 } from '../lib/farm.js';
 
@@ -31,11 +33,12 @@ export default async function (input, ctx) {
     if (f.stock.w !== win) f.stock = { w: win, b: {} };
     if (f.sold.h !== hour) f.sold = { h: hour, n: {} };
     if (!f.cday || f.cday.d !== day) f.cday = { d: day, n: 0 };
+    if (!f.pens) f.pens = { chicken: [0, 0] }; // farms from before animals get their two chickens
     if (!Array.isArray(f.orders)) f.orders = [];
     let newOrders = false;
     for (let k = 0; k < ORDER_SLOTS; k++) {
       const o = f.orders[k];
-      if (!o || (!o.it && now >= o.at)) { f.orders[k] = makeOrder(id, k, ((o && o.q) || 0) + 1, level); newOrders = true; }
+      if (!o || (!o.it && now >= o.at)) { f.orders[k] = makeOrder(id, k, ((o && o.q) || 0) + 1, level, f.pens); newOrders = true; }
     }
     let dCoins = 0, dCry = 0, dXp = 0;
     const gained = { coins: 0, crystals: 0, xp: 0, items: [] };
@@ -46,7 +49,7 @@ export default async function (input, ctx) {
     if (op === 'state') changed = newOrders;
     else if (op === 'plant') {
       const c = cropOf(input.crop);
-      if (!c) err('Unknown seed', 'NO_CROP');
+      if (!c || c.good) err('Unknown seed', 'NO_CROP');
       if (level < c.lvl) err(`Reach level ${c.lvl} to grow ${c.name}`, 'LEVEL');
       let n = 0;
       for (const i of plotsOf()) {
@@ -79,11 +82,11 @@ export default async function (input, ctx) {
         }
         p.c = ''; p.t = 0;
       }
-      if (!n) err(full ? 'Warehouse full — sell crops or upgrade it' : 'Nothing ready yet', full ? 'FULL' : 'NOT_READY');
+      if (!n) err(full ? 'Barn full — sell crops or upgrade it' : 'Nothing ready yet', full ? 'FULL' : 'NOT_READY');
       gained.harvested = n; gained.full = full;
     } else if (op === 'buy') {
       const c = cropOf(input.crop);
-      if (!c) err('Unknown seed', 'NO_CROP');
+      if (!c || c.good) err('Unknown seed', 'NO_CROP');
       if (level < c.lvl) err(`Reach level ${c.lvl} first`, 'LEVEL');
       const n = int(input.n, 1, 50, 1);
       const left = (stockFor(id, win).find((s) => s[0] === c.id)[1]) - (f.stock.b[c.id] || 0);
@@ -138,6 +141,36 @@ export default async function (input, ctx) {
       const k = int(input.slot, 0, ORDER_SLOTS - 1, -1), o = f.orders[k];
       if (!o || !o.it) err('That order is gone', 'NO_ORDER');
       f.orders[k] = { at: now + ORDER_SKIP_MS, q: o.q };
+    } else if (op === 'tend') {
+      const a = animalOf(input.animal), pen = a && f.pens[a.id];
+      if (!pen || !pen.length) err('No animals there', 'NO_ANIMAL');
+      let room = whCap(f.wh) - barnUsed(f), got = 0, fed = 0, full = false;
+      for (let k = 0; k < pen.length; k++) { // collect
+        if (!pen[k] || now < pen[k] + a.min * 60000) continue;
+        if (room < 1) { full = true; break; }
+        f.barn[a.prod] = (f.barn[a.prod] || 0) + 1; room--; got++; dXp += a.xp; pen[k] = 0;
+      }
+      for (let k = 0; k < pen.length; k++) { // feed: plain crops first, lucky ones only if that's all there is
+        if (pen[k]) continue;
+        let need = a.fn;
+        const have = (f.barn[a.feed] || 0) + (f.barn[a.feed + ':g'] || 0) + (f.barn[a.feed + ':r'] || 0);
+        if (have < need) break;
+        for (const key of [a.feed, a.feed + ':g', a.feed + ':r']) { const use = Math.min(need, f.barn[key] || 0); if (use) { f.barn[key] -= use; need -= use; if (!f.barn[key]) delete f.barn[key]; } }
+        pen[k] = now; fed++;
+      }
+      if (!got && !fed) err(full ? 'Barn full — sell something first' : pen.some((t) => t) ? 'Still busy eating' : `Needs ${a.fn} ${cropOf(a.feed).name} each — grow some`, full ? 'FULL' : 'NOTHING');
+      gained.collected = got; gained.fed = fed; gained.full = full; gained.animal = a.id;
+      if (got) gained.items = Array(got).fill(a.prod);
+    } else if (op === 'adopt') {
+      const a = animalOf(input.animal);
+      if (!a) err('Unknown animal', 'NO_ANIMAL');
+      if (level < a.lvl) err(`Reach level ${a.lvl} first`, 'LEVEL');
+      const pen = f.pens[a.id] || (f.pens[a.id] = []);
+      if (pen.length >= a.max) err('This pen is full', 'MAX');
+      dCoins -= a.cost[0]; dCry -= a.cost[1];
+      if (crystals + dCry < 0) err('Not enough Crystals', 'NO_CRYSTALS');
+      pen.push(0);
+      gained.adopted = a.id;
     } else if (op === 'expand') {
       if (f.plots.length >= MAX_PLOTS) err('Your land is as big as it gets', 'MAX');
       const [cc, cx] = PLOT_COSTS[f.plots.length - START_PLOTS];
@@ -168,7 +201,7 @@ export default async function (input, ctx) {
       await addXp(id, dXp);
       gained.coins = dCoins; gained.crystals = dCry; gained.xp = dXp;
     }
-    return view(id, f, crystals + (changed ? dCry : 0), xp + (changed ? dXp : 0), now, win, hour, op === 'state' ? { crops: CROPS.map(cropInfo) } : {}, gained);
+    return view(id, f, crystals + (changed ? dCry : 0), xp + (changed ? dXp : 0), now, win, hour, op === 'state' ? { crops: [...CROPS.map(cropInfo), ...GOODS], animalDefs: ANIMALS } : {}, gained);
   }
   err('Busy, try again', 'BUSY');
 }
@@ -186,7 +219,8 @@ async function view(id, f, crystals, xp, now, win, hour, extra, gained) {
     wh: f.wh, cap: whCap(f.wh), used: barnUsed(f), whNext: f.wh < WH_MAX ? whCost(f.wh) : null,
     plotNext: n < MAX_PLOTS ? PLOT_COSTS[n - START_PLOTS] : null, maxPlots: MAX_PLOTS,
     stock, restockAt: (win + 1) * RESTOCK_MS,
-    prices: CROPS.map((c) => [c.id, Math.round(c.p * marketMul(c.id, hour) * 10) / 10, f.sold.n[c.id] || 0]),
+    prices: [...CROPS, ...GOODS].map((c) => [c.id, Math.round(c.p * marketMul(c.id, hour) * 10) / 10, f.sold.n[c.id] || 0]),
+    pens: ANIMALS.map((a) => [a.id, (f.pens[a.id] || []).slice()]),
     hourEnds: (hour + 1) * 3600000,
     coins: await coinsOf(id), crystals, xp, level: levelOf(xp), crystalsToday: f.cday.n, crystalCap: CRYSTAL_DAY_CAP,
     gold: [GOLD.mul, RAINBOW.mul],

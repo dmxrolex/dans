@@ -110,6 +110,10 @@ const SOUNDS = {
   sell(t) { [988, 1319, 1760].forEach((f, i) => tone(t + i * 0.05, 'square', f, f, 0.1, 0.06)); noise(t + 0.1, 0.2, 0.08, 'highpass', 6500); },
   crystal(t) { [1568, 2093, 2637, 3136, 4186].forEach((f, i) => tone(t + i * 0.06, 'sine', f, f, 0.4, 0.06)); noise(t, 0.4, 0.05, 'highpass', 8000); },
   levelUp(t) { [523, 659, 784, 1047, 1319].forEach((f, i) => tone(t + i * 0.08, 'triangle', f, f, 0.22, 0.12)); [1047, 1568].forEach((f) => tone(t + 0.45, 'sine', f, f, 0.8, 0.08)); },
+  cluck(t) { const p = rnd(0.08); tone(t, 'square', 950 * p, 620 * p, 0.05, 0.06); tone(t + 0.09, 'square', 1150 * p, 700 * p, 0.06, 0.06); noise(t, 0.05, 0.12, 'bandpass', 2200, 1600, 2); tone(t + 0.2, 'triangle', 800 * p, 1300 * p, 0.12, 0.08); },
+  moo(t) { const p = rnd(0.06); tone(t, 'sawtooth', 170 * p, 135 * p, 0.7, 0.07, 0.09); tone(t, 'sine', 170 * p, 130 * p, 0.75, 0.2, 0.09); tone(t + 0.05, 'triangle', 340 * p, 260 * p, 0.6, 0.05, 0.1); },
+  baa(t) { const p = rnd(0.07); for (let i = 0; i < 7; i++) tone(t + i * 0.055, 'triangle', (i % 2 ? 430 : 470) * p, (i % 2 ? 410 : 450) * p, 0.06, 0.12); tone(t, 'sawtooth', 450 * p, 400 * p, 0.4, 0.03, 0.05); },
+  oink(t) { const p = rnd(0.08); [0, 0.14].forEach((d) => { tone(t + d, 'square', 320 * p, 190 * p, 0.09, 0.06); noise(t + d, 0.08, 0.18, 'bandpass', 700, 400, 3); }); },
   teleport(t) { tone(t, 'sine', 220, 1760, 0.55, 0.16); tone(t + 0.05, 'triangle', 330, 2640, 0.5, 0.08); noise(t, 0.6, 0.12, 'bandpass', 400, 6000, 1.5); [2093, 2637, 3136].forEach((f, i) => tone(t + 0.4 + i * 0.05, 'sine', f, f, 0.3, 0.05)); },
   error(t) { tone(t, 'sawtooth', 180, 140, 0.18, 0.12); tone(t + 0.09, 'sawtooth', 150, 110, 0.18, 0.1); },
 };
