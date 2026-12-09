@@ -2027,3 +2027,28 @@ body.sl-on #actions, body.sl-on .joy, body.sl-on .joy-hint { display: none !impo
 body.sl-on #vignette { display: none; }
 /* rarity badges sit above the tile edge: leave room so they aren't cut off */
 .inv-tiles { padding-top: 12px; }
+/* Stars / Coins flying into the wallet (ui.coinShower) */
+.fly-coin { position: fixed; left: -14px; top: -14px; width: 28px; height: 28px; z-index: 90; pointer-events: none; filter: drop-shadow(0 0 8px rgba(255, 210, 80, 0.8)); }
+/* shop showcase: the character dances on the podium (shop.js dance) */
+.sx-big .sx-dancer { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+.sx-big.character:has(.sx-dancer) { animation: none; }
+/* character unlock reveal (shop.js reveal) */
+.rv { position: fixed; inset: 0; z-index: 95; display: grid; place-items: center; overflow: hidden; cursor: pointer;
+  background: radial-gradient(circle at 50% 50%, rgba(60, 38, 140, 0.92), rgba(8, 4, 20, 0.97) 70%); animation: rvIn 0.35s ease both; font-family: var(--ios); color: #fff; }
+.rv.out { animation: rvOut 0.3s ease forwards; }
+@keyframes rvIn { from { opacity: 0; } } @keyframes rvOut { to { opacity: 0; transform: scale(1.04); } }
+.rv-rays { position: absolute; left: 50%; top: 50%; width: 220vmax; height: 220vmax; margin: -110vmax 0 0 -110vmax; pointer-events: none;
+  background: repeating-conic-gradient(rgba(185, 173, 255, 0.16) 0 7deg, transparent 7deg 18deg); animation: rvSpin 14s linear infinite;
+  -webkit-mask: radial-gradient(circle, #000 0, transparent 45%); mask: radial-gradient(circle, #000 0, transparent 45%); }
+@keyframes rvSpin { to { transform: rotate(360deg); } }
+.rv-glow { position: absolute; width: 60vmin; height: 60vmin; border-radius: 50%; background: radial-gradient(circle, rgba(255, 220, 120, 0.35), transparent 65%); animation: rvPulse 2s ease-in-out infinite; }
+@keyframes rvPulse { 50% { transform: scale(1.12); opacity: 0.7; } }
+.rv-body { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
+.rv-body small { font: 800 12px/1 var(--ios); letter-spacing: 0.22em; text-transform: uppercase; color: #ffd23a; animation: enUp 0.5s var(--ease) 0.1s both; }
+.rv-fig { width: min(46vh, 300px); height: min(46vh, 300px); display: grid; place-items: center; animation: rvPop 0.7s cubic-bezier(.2, 1.5, .4, 1) 0.15s both; }
+@keyframes rvPop { from { opacity: 0; transform: scale(0.3) rotate(-12deg); } }
+.rv-dancer { width: 100%; height: 100%; image-rendering: pixelated; }
+.rv-img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 10px 30px rgba(0, 0, 0, 0.5)); }
+.rv-body h2 { margin: 0; font: 400 clamp(30px, 9vh, 52px)/1 var(--game); letter-spacing: 0.02em; text-shadow: 0 4px 0 #3b2a86, 0 0 24px rgba(185, 173, 255, 0.7); animation: enUp 0.5s var(--ease) 0.3s both; }
+.rv-body p { margin: 4px 0 0; font: 500 13px var(--ios); color: rgba(255, 255, 255, 0.6); animation: enUp 0.5s var(--ease) 0.45s both; }
+@media (prefers-reduced-motion: reduce) { .rv-rays, .rv-glow { animation: none; } }

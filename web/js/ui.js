@@ -234,6 +234,35 @@ export class UI {
 
   renderShop() { if (this.shop.isOpen) this.shop.render(); }
 
+  // Stars or Coins fly in an arc from the middle of the screen into the wallet
+  // (polish pass 2026-12-09). Purely visual; the numbers come from setWallet.
+  coinShower(kind = 'stars', n = 14) {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const shopOpen = this.shop && this.shop.isOpen;
+    const pill = shopOpen ? document.querySelector('.sx-bal' + (kind === 'coins' ? '.coin' : ':not(.coin)')) || $('walletPill') : $('walletPill');
+    const dst = pill.querySelector('img') || pill;
+    const r = dst.getBoundingClientRect(), tx = r.left + r.width / 2, ty = r.top + r.height / 2;
+    const cx = innerWidth / 2, cy = innerHeight * 0.55;
+    for (let i = 0; i < n; i++) {
+      const img = document.createElement('img');
+      img.src = kind === 'coins' ? 'assets/coin.svg' : 'assets/star.svg'; img.alt = '';
+      img.className = 'fly-coin';
+      document.body.appendChild(img);
+      const sx = cx + (Math.random() - 0.5) * 160, sy = cy + (Math.random() - 0.5) * 60;
+      const mx = (sx + tx) / 2 + (Math.random() - 0.5) * 120, my = Math.min(sy, ty) - 60 - Math.random() * 80;
+      const delay = i * 55;
+      img.animate([
+        { transform: `translate(${sx}px, ${sy}px) scale(0.2) rotate(0deg)`, opacity: 0 },
+        { transform: `translate(${sx}px, ${sy - 30}px) scale(1.15) rotate(-20deg)`, opacity: 1, offset: 0.25 },
+        { transform: `translate(${mx}px, ${my}px) scale(1) rotate(90deg)`, opacity: 1, offset: 0.6 },
+        { transform: `translate(${tx}px, ${ty}px) scale(0.5) rotate(200deg)`, opacity: 0.9 },
+      ], { duration: 950, delay, easing: 'cubic-bezier(.45,.05,.55,.95)', fill: 'both' }).onfinish = () => {
+        img.remove();
+        pill.classList.remove('bump'); void pill.offsetWidth; pill.classList.add('bump');
+      };
+    }
+  }
+
   setWallet(stars, coins) {
     const short = (n) => (n >= 100000 ? Math.floor(n / 1000) + 'k' : Number(n).toLocaleString('en-US'));
     $('pillStars').textContent = short(stars);

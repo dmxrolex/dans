@@ -3,6 +3,7 @@
 import { tg, inTelegram, Clock, timedCall, call } from './net.js';
 import { DJEngine, timeline, DJ_NAME, loadPlaylist } from './music.js';
 import { Stage3D, FLOOR } from './stage3d.js';
+import { FIRST_PIXEL_SPECIES } from './avatar.js';
 import { UI } from './ui.js';
 import { lookToString, randomLook, loadPacks, parseLook } from './sprites.js';
 import { makeBots, botMove, autoMove, botChatAt, BOT_CHAT_SLOT_MS } from './bots.js';
@@ -75,6 +76,7 @@ const state = {
   me: null, // avatar object for this player
   avatars: new Map(),
   bots: [],
+  extras: [], extraSlot: -1,
   move: 0,
   chatSince: -1,
   firstSync: true,
@@ -432,7 +434,8 @@ const ui = new UI({
       ui.setWallet(r.stars || 0, r.coins || 0);
       haptic('heavy');
       scene.burst(120);
-      ui.toast(`${item.name} unlocked! 🎉`);
+      if (item.cat === 'character') ui.shop.reveal(item); else ui.toast(`${item.name} unlocked! 🎉`);
+      if (state.me) scene.fxAt(state.me.id, 'pop');
       if (item.part != null) this.onEquip(item);
       return true;
     } catch (e) {
@@ -463,7 +466,7 @@ const ui = new UI({
         // Telegram confirms the payment to the bot; wait until the server credits it.
         for (let i = 0; i < 10; i++) {
           const s2 = await refreshShop();
-          if ((s2.stars || 0) >= before + pack.amount) { play('coin'); ui.toast(`+${pack.amount} Stars ⭐`); scene.burst(160); return; }
+          if ((s2.stars || 0) >= before + pack.amount) { play('coin'); ui.toast(`+${pack.amount} Stars ⭐`); scene.burst(160); ui.coinShower('stars', 16); return; }
           await new Promise((r) => setTimeout(r, 1500));
         }
         ui.toast('Paid. Your Stars will appear in a moment.');
@@ -486,7 +489,8 @@ const ui = new UI({
         for (let i = 0; i < 10; i++) {
           const s2 = await refreshShop();
           if ((s2.owned || []).includes(item.id)) {
-            ui.toast(`✨ ${item.name} is yours!`);
+            if (item.cat === 'character') ui.shop.reveal(item); else ui.toast(`✨ ${item.name} is yours!`);
+            if (state.me) scene.fxAt(state.me.id, 'pop');
             scene.burst(200);
             if (item.part != null) this.onEquip(item);
             return;
@@ -582,7 +586,7 @@ function setMode(mode, quiet) {
     controls.setEnabled(false);
     state.zoom = 1;
     ui.setShowButton('exit');
-    if (!quiet) { play('open'); haptic('medium'); ui.toast("You're in the show! Pick a move →"); }
+    if (!quiet) { play('open'); haptic('medium'); ui.toast("You're in the show! Pick a move →"); setTimeout(() => scene.fxAt(me.id, 'pop'), 120); }
   } else {
     me.x += me.ox || 0; me.y += me.oy || 0; me.ox = 0; me.oy = 0;
     me.tx = me.x; me.ty = me.y; me.show = false;
@@ -698,6 +702,34 @@ for (const b of makeBots()) {
   const a = makeAvatar(b.id, b.name, b.look, b.x, b.y, 0, { isBot: true, seed: b.seed, show: true });
   state.bots.push(a);
   state.avatars.set(a.id, a);
+}
+
+// ---------- extras (polish pass 2026-12-09): a few bots hanging out off the floor ----------
+// They stand at the bar's high tables and in the café, tagged BOT like every bot (and
+// hidden with them in settings), never take a sofa seat, and now and then cheer.
+{
+  const spots = [[-9.5, 35.5, -0.8, 0], [-9.5, 35.5, 0.8, 0.1], [-3.6, 33.8, 0, 0.85], [3.6, 33.8, -0.85, 0], [3.6, 33.8, 0.85, 0],
+    [9.5, 35.5, 0, 0.85], [18.5, 15, 0, -1.1], [24, 20.8, 1.1, 0], [21.2, 26.2, 0, 1.1]];
+  const names = ['Nova', 'Kai', 'Eli', 'Mona', 'Tess', 'Ravi', 'Juno', 'Ilya', 'Pia'];
+  if (state.bots.length) spots.forEach(([tx, tz, dx, dz], i) => {
+    const r = (k) => ((Math.sin((i + 1) * 12.9898 + k * 78.233) * 43758.5453) % 1 + 1) % 1;
+    const L = parseLook(state.bots[i % state.bots.length].look); L[0] = FIRST_PIXEL_SPECIES + Math.floor(r(1) * 17); L[1] = Math.floor(r(2) * 4);
+    const wx = tx + dx, wz = tz + dz;
+    const a = makeAvatar(-(100 + i), names[i], lookToString(L), (wx - FLOOR.x0) / SX, (wz - FLOOR.z0) / SY, 0, { isBot: true, show: false, extra: true, seed: 100 + i });
+    a.dirX = -dx; a.dirZ = -dz;
+    state.avatars.set(a.id, a);
+    state.extras.push(a);
+  });
+}
+function tickExtras(tl) {
+  if (!state.extras.length) return;
+  const slot = Math.floor(clock.now() / 3500);
+  if (slot === state.extraSlot) return;
+  state.extraSlot = slot;
+  const a = state.extras[slot % state.extras.length];
+  if (!settings.bots) return;
+  const k = slot % 5;
+  scene.emote(a.id, k === 0 && tl.isDrop ? 'jump' : k % 2 ? 'fire' : 'love');
 }
 
 // ---------- jump (Space on a computer) ----------
@@ -879,9 +911,12 @@ function frame() {
       : `♫ ${tl.track.title} · ${DJ_NAME}`);
   }
   const secKey = tl.track.id + tl.section.start;
+  // during a drop: a smaller volley of fireworks every 4 bars
+  if (tl.isDrop && tl.bar % 4 === 0 && tl.bar !== state.fxBar && state.lastSection === secKey) { state.fxBar = tl.bar; scene.dropFx(true); }
   if (secKey !== state.lastSection) {
     if (state.lastSection !== null && tl.isDrop) {
       scene.burst(160);
+      scene.dropFx();
       state.flash = 0.65;
       if (state.me) haptic('medium');
     }
@@ -890,6 +925,7 @@ function frame() {
 
   // Bots: move changes every 8 bars; a line every few seconds (same on every phone).
   for (const b of state.bots) b.move = botMove(b, tl);
+  tickExtras(tl);
   // Auto-dance: my move follows the music (sent to the server so others see it).
   if (state.autoDance && state.me && state.mode === 'show') {
     const m = autoMove(state.me.id % 100000, tl);
@@ -971,5 +1007,5 @@ requestAnimationFrame(frame);
 
 if (!inTelegram) {
   console.info('Zuvo dev mode: using local /api endpoints');
-  window.__club = { dj, state, snakes, controls, setMode, stage: scene, circles, rooms, track: () => timeline(clock.now()).track.title }; // dev/test hook
+  window.__club = { dj, state, snakes, controls, setMode, stage: scene, circles, rooms, ui, track: () => timeline(clock.now()).track.title }; // dev/test hook
 }

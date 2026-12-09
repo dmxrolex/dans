@@ -10,7 +10,7 @@ import { parseLook } from './sprites.js';
 import { CHARACTERS } from './characters.js';
 import { glyph } from './glyphs.js';
 import { play } from './sfx.js';
-import { drawPixel, PIX_TOP } from './pixelchars.js';
+import { drawPixel, PIX_TOP, frameOf, PIXEL_CHARS } from './pixelchars.js';
 
 // A pixel character as an image (drawn once per character, crisp pixels).
 const pixCache = new Map();
@@ -46,6 +46,29 @@ const HEARTS = `<svg class="sx-hearts" viewBox="0 0 120 110" aria-hidden="true">
 <path transform="translate(6 6) scale(.36)" d="M60 98 C20 70 10 48 22 32 C34 17 52 22 60 36 C68 22 86 17 98 32 C110 48 100 70 60 98 Z"/>
 <path transform="translate(80 2) scale(.3)" d="M60 98 C20 70 10 48 22 32 C34 17 52 22 60 36 C68 22 86 17 98 32 C110 48 100 70 60 98 Z"/></g>
 <path d="M34 38 C40 30 48 31 52 37" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".8"/></svg>`;
+
+// A pixel character dancing in a canvas: a new move every 2 bars at 120 BPM, the
+// colourways cycling slowly. Runs until alive() is false or the canvas is removed.
+function danceOn(cv, ci, alive) {
+  const MOVES = [8, 1, 5, 14, 6, 16, 9, 3];
+  const dpr = Math.min(window.devicePixelRatio || 1, 2), t0 = performance.now();
+  const loop = () => {
+    if (!alive() || !cv.isConnected) return;
+    const r = cv.getBoundingClientRect();
+    const W = Math.round(r.width * dpr), H = Math.round(r.height * dpr);
+    if (W && (cv.width !== W || cv.height !== H)) { cv.width = W; cv.height = H; }
+    const beatF = (performance.now() - t0) / 500;
+    const move = MOVES[Math.floor(beatF / 8) % MOVES.length];
+    const vi = Math.floor(beatF / 32) % (PIXEL_CHARS[ci].variants.length || 1);
+    const fr = frameOf({ move, beatF, show: true });
+    const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height);
+    g.imageSmoothingEnabled = false;
+    const sc = Math.max(1, Math.floor((cv.height * 0.86) / (PIX_TOP + 4) * 2) / 2);
+    drawPixel(g, ci, vi, fr.anim, fr.i, cv.width / 2, cv.height * 0.97, sc);
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+}
 
 export class ShopUI {
   constructor(ui, h) {
@@ -206,7 +229,9 @@ export class ShopUI {
     if (it.cat === 'character' && it.part === 0) {
       const av = avatarOf([it.value, 0, 0, 0, 0, 0, 0, 0]);
       if (av.kind === '3d') return `<img class="sx-portrait" src="assets/characters/${CHARACTERS[av.index].id}.webp" alt="">`;
-      return `<img class="sx-portrait pix" src="${pixPortrait(av.ci)}" alt="">`;
+      return where === 'big'
+        ? `<canvas class="sx-dancer" data-ci="${av.ci}"></canvas>` // dances on the podium (polish pass 2026-12-09)
+        : `<img class="sx-portrait pix" src="${pixPortrait(av.ci)}" alt="">`;
     }
     if (it.cat === 'emote') {
       const art = ART[it.id] ? `<img class="sx-orb-art" src="assets/shop/${ART[it.id]}.webp" alt="">` : '';
@@ -269,7 +294,34 @@ export class ShopUI {
       </div>`;
     const b = box.querySelector('[data-act]');
     if (b) b.addEventListener('click', () => this.act(b));
+    this.dance(box.querySelector('.sx-dancer'));
   }
+
+  // The showcase character dances on the podium (see danceOn).
+  dance(cv) { if (cv) danceOn(cv, +cv.dataset.ci, () => this.isOpen); }
+
+  // Unlock moment (polish pass 2026-12-09): full screen rays, the new character
+  // dancing, its name; tap anywhere to close. Called after a character is bought.
+  reveal(it) {
+    if (!it || it.cat !== 'character') return;
+    const av = avatarOf([it.value, 0, 0, 0, 0, 0, 0, 0]);
+    const el = document.createElement('div');
+    el.className = 'rv'; el.setAttribute('role', 'dialog');
+    const fig = av.kind === '3d'
+      ? `<img class="rv-img" src="assets/characters/${CHARACTERS[av.index].id}.webp" alt="">`
+      : `<canvas class="rv-dancer"></canvas>`;
+    el.innerHTML = `<div class="rv-rays"></div><div class="rv-glow"></div>
+      <div class="rv-body"><small>New character</small><div class="rv-fig">${fig}</div><h2>${esc(it.name)}</h2><p>Yours forever · tap to continue</p></div>`;
+    document.body.appendChild(el);
+    play('buy');
+    const cv = el.querySelector('.rv-dancer');
+    let alive = true;
+    if (cv) danceOn(cv, av.ci, () => alive);
+    const close = () => { if (!alive) return; alive = false; el.classList.add('out'); setTimeout(() => el.remove(), 300); };
+    setTimeout(() => el.addEventListener('click', close), 400);
+    setTimeout(close, 6000);
+  }
+
 
   async act(b) {
     const sel = this.sel;

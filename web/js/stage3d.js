@@ -20,6 +20,7 @@ import { makePost } from './bloom.js';
 import { Venue, canvasTex, DANCE, groundAt } from './venue.js';
 import { skyTexture, NIGHT } from './island.js';
 import { DiscoBall } from './discoball.js';
+import { Sparks } from './sparks.js';
 import { PaperPlanes } from './paperplane.js';
 import { PlaneTargets } from './targets.js';
 import { giftRenderer, tickGifts, rarityOf } from './giftanim.js';
@@ -464,6 +465,8 @@ export class Stage3D {
     this.conf = [];
     this.confDummy = new THREE.Object3D();
     S.add(this.confetti);
+    this.sparks = new Sparks(S, this.camera);
+    this.impact = 0;
   }
 
   hiddenFromAbove() {
@@ -846,6 +849,31 @@ export class Stage3D {
     }
   }
 
+  // effects at one dancer: 'pop' (joined the show, unlocked something)
+  fxAt(id, kind = 'pop') {
+    const v = this.views.get(id); if (!v) return;
+    const p = v.group.position;
+    if (kind === 'pop') this.sparks.pop(p.x, p.y, p.z);
+  }
+
+  // the drop hits: fireworks over the island (seen from the show cameras), spark
+  // fountains at the four dance-floor corners, confetti cannons at both stage edges,
+  // one sharp camera kick. Called once per drop (main.js); 'more' fires a smaller
+  // follow-up volley every few bars during the drop.
+  dropFx(more = false) {
+    const n = more ? 2 : 5;
+    for (let i = 0; i < n; i++) {
+      const side = Math.random() < 0.5 ? -1 : 1;
+      setTimeout(() => this.sparks.firework(side * (6 + Math.random() * 20), -14 + Math.random() * 10), i * 260 + Math.random() * 200);
+    }
+    if (!more) {
+      const cols = ['#ff5fa8', '#ffd23a', '#3fd8ff', '#8dff6b', '#b98bff', '#ffffff'];
+      for (const sx of [-1, 1]) for (let k = 0; k < 3; k++) setTimeout(() => this.sparks.cannon(sx * 7.6, 1.2, 0.6, -sx * 0.6, 0.5, cols), k * 140);
+      for (const [fx, fz] of [[-7.2, 0.7], [7.2, 0.7], [-7.2, 9.2], [7.2, 9.2]]) this.sparks.fountain(fx, fz, 2.4);
+      this.impact = 1;
+    }
+  }
+
   updateConfetti(dt) {
     const d = this.confDummy, list = this.conf;
     let w = 0;
@@ -956,6 +984,11 @@ export class Stage3D {
     // Camera first: the character cards turn to face it.
     this.updateCamera(S, tl, t, dt);
     const cam = this.camera;
+    // drop impact: a short sharp shake that dies out (only when screen shake is on)
+    if (this.impact > 0.001) {
+      if (S.shake !== false) { const k = this.impact * this.impact; cam.position.x += (Math.random() - 0.5) * 0.5 * k; cam.position.y += (Math.random() - 0.5) * 0.4 * k; }
+      this.impact = Math.max(0, this.impact - dt * 2.2);
+    }
     // Cards stand upright and turn to the camera's heading (parallel to the screen),
     // not towards the camera itself: turning each one to the camera widens the cards
     // near the screen edges. Upright cards seen from above look squashed by a different
@@ -1099,7 +1132,8 @@ export class Stage3D {
       if (v.jump) { // jump (Space on a computer): a quick hop, everyone sees it
         v.jump += dt;
         const p = v.jump / 0.6;
-        if (p >= 1) v.jump = 0; else gy += 3.6 * p * (1 - p);
+        if (p >= 1) { v.jump = 0; if (this.camera.position.distanceTo(v.group.position) < 30) this.sparks.land(wx, gy, wz, a.isMe ? '#d9d1ff' : '#a89cd8'); }
+        else gy += 3.6 * p * (1 - p);
       }
       v.group.position.set(wx, gy, wz);
       faceCam(v.sprite);
@@ -1143,6 +1177,7 @@ export class Stage3D {
 
     // confetti + emotes
     this.updateConfetti(dt);
+    this.sparks.update(dt);
     if (this.targets) this.targets.update(dt, S.tl);
     if (this.planes && this.planes.list.length) {
       // dancers are obstacles for planes
