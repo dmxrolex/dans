@@ -7,9 +7,12 @@
 //   expand                      one more plot
 //   upgrade                     bigger warehouse
 //   speed   { plot }              finish now for Crystals
+//   sellall                     sell everything in the warehouse
+//   deliver { slot }              fill an order from the board (warehouse crops)
+//   skip    { slot }              throw an order away (the next one takes longer)
 import { EndpointError } from 'sdk';
 import {
-  CROPS, RARITY, cropOf, MAX_PLOTS, PLOT_COSTS, START_PLOTS, whCap, whCost, WH_MAX, RESTOCK_MS, GOLD, RAINBOW, CRYSTAL_DAY_CAP,
+  CROPS, RARITY, cropOf, ORDER_SLOTS, ORDER_NEXT_MS, ORDER_SKIP_MS, makeOrder, MAX_PLOTS, PLOT_COSTS, START_PLOTS, whCap, whCost, WH_MAX, RESTOCK_MS, GOLD, RAINBOW, CRYSTAL_DAY_CAP,
   levelOf, stockFor, hourOf, marketMul, saleValue, load, save, coinsOf, addCoins, xpOf, addXp, barnUsed, ready,
 } from '../lib/farm.js';
 
@@ -28,13 +31,19 @@ export default async function (input, ctx) {
     if (f.stock.w !== win) f.stock = { w: win, b: {} };
     if (f.sold.h !== hour) f.sold = { h: hour, n: {} };
     if (!f.cday || f.cday.d !== day) f.cday = { d: day, n: 0 };
+    if (!Array.isArray(f.orders)) f.orders = [];
+    let newOrders = false;
+    for (let k = 0; k < ORDER_SLOTS; k++) {
+      const o = f.orders[k];
+      if (!o || (!o.it && now >= o.at)) { f.orders[k] = makeOrder(id, k, ((o && o.q) || 0) + 1, level); newOrders = true; }
+    }
     let dCoins = 0, dCry = 0, dXp = 0;
     const gained = { coins: 0, crystals: 0, xp: 0, items: [] };
     let changed = true;
 
     const plotsOf = () => (input.all ? f.plots.map((_, i) => i) : [int(input.plot, 0, f.plots.length - 1, -1)].filter((i) => i >= 0));
 
-    if (op === 'state') changed = false;
+    if (op === 'state') changed = newOrders;
     else if (op === 'plant') {
       const c = cropOf(input.crop);
       if (!c) err('Unknown seed', 'NO_CROP');
@@ -94,6 +103,41 @@ export default async function (input, ctx) {
       f.sold.n[c.id] = sold + n;
       f.barn[item] = have - n;
       if (!f.barn[item]) delete f.barn[item];
+    } else if (op === 'sellall') {
+      const keys = Object.keys(f.barn).filter((k) => f.barn[k] > 0);
+      if (!keys.length) err('Nothing to sell', 'EMPTY');
+      for (const item of keys) {
+        const [cid, mut] = item.split(':'), c = cropOf(cid);
+        if (!c) continue;
+        const n = f.barn[item], unit = c.p * marketMul(c.id, hour) * (mut === 'r' ? RAINBOW.mul : mut === 'g' ? GOLD.mul : 1);
+        const sold = f.sold.n[c.id] || 0;
+        dCoins += saleValue(c, unit, sold, n);
+        f.sold.n[c.id] = sold + n;
+        delete f.barn[item];
+      }
+      gained.sold = keys.length;
+    } else if (op === 'deliver') {
+      const k = int(input.slot, 0, ORDER_SLOTS - 1, -1), o = f.orders[k];
+      if (!o || !o.it) err('That order is gone', 'NO_ORDER');
+      for (const [cid, n] of o.it) {
+        const have = (f.barn[cid] || 0) + (f.barn[cid + ':g'] || 0) + (f.barn[cid + ':r'] || 0);
+        if (have < n) err(`Need ${n - have} more ${cropOf(cid).name}`, 'NO_ITEM');
+      }
+      for (const [cid, n] of o.it) {
+        let need = n;
+        for (const key of [cid, cid + ':g', cid + ':r']) { // plain ones first: keep the lucky ones for selling
+          const use = Math.min(need, f.barn[key] || 0);
+          if (use) { f.barn[key] -= use; need -= use; if (!f.barn[key]) delete f.barn[key]; }
+        }
+      }
+      dCoins += o.c; dXp += o.xp;
+      if (o.x && f.cday.n < CRYSTAL_DAY_CAP) { dCry += o.x; f.cday.n += o.x; }
+      f.orders[k] = { at: now + ORDER_NEXT_MS, q: o.q };
+      gained.order = k;
+    } else if (op === 'skip') {
+      const k = int(input.slot, 0, ORDER_SLOTS - 1, -1), o = f.orders[k];
+      if (!o || !o.it) err('That order is gone', 'NO_ORDER');
+      f.orders[k] = { at: now + ORDER_SKIP_MS, q: o.q };
     } else if (op === 'expand') {
       if (f.plots.length >= MAX_PLOTS) err('Your land is as big as it gets', 'MAX');
       const [cc, cx] = PLOT_COSTS[f.plots.length - START_PLOTS];
@@ -146,6 +190,7 @@ async function view(id, f, crystals, xp, now, win, hour, extra, gained) {
     hourEnds: (hour + 1) * 3600000,
     coins: await coinsOf(id), crystals, xp, level: levelOf(xp), crystalsToday: f.cday.n, crystalCap: CRYSTAL_DAY_CAP,
     gold: [GOLD.mul, RAINBOW.mul],
+    orders: f.orders.map((o) => (o && o.it ? [o.it, o.c, o.xp, o.x, 0] : [[], 0, 0, 0, (o && o.at) || 0])),
     gained, ...extra,
   };
 }

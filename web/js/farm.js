@@ -1,19 +1,36 @@
-// Farm mode (owner 2026-12-09): your own land, reached with the teleport button.
-// Walk to a plot: the big action button plants / harvests / shows the timer / buys
-// the plot. Walk into the warehouse door or the market stall: its sheet opens.
+// Farm mode (owner 2026-12-09, v2 polish the same day): your own land, reached with
+// the teleport button. Everything is icon-first and happens where you stand:
+//   empty bed    a tray of seed packets pops up: tap one to plant it here
+//   growing      the big button shows a ring + timer; tap it for "finish now" (Crystals)
+//   ripe         the big button harvests; crops fly into the barn chip up top
+//   barn / market / order board: walk in and its sheet opens
+// A goal chip + a bouncing arrow walk new players through the loop once.
 // Every change is asked from the server (tgcloud/endpoints/farm.js), which owns the
-// economy; this file shows it and makes it feel good (sounds, sparks, showers).
+// economy; this file shows it and makes it feel good (flying loot, rolling numbers,
+// banners, sounds, sparks).
 
+import * as THREE from '../vendor/three.module.min.js';
 import { FarmWorld, FARM, SPAWN, WALK_R, fmtLeft } from './farmworld.js';
 import { call } from './net.js';
 import { glyph } from './glyphs.js';
 import { hideSoft } from './ios.js';
 
-const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const nf = (n) => Number(n).toLocaleString('en-US');
-const RAR = { common: ['Common', '#8e8e93'], uncommon: ['Uncommon', '#34c759'], rare: ['Rare', '#0a84ff'], epic: ['Epic', '#bf5af2'], legendary: ['Legendary', '#ff9f0a'], mythic: ['Mythic', '#ff375f'] };
-const COIN = '<img class="fm-ic" src="assets/coin.svg" alt="Coins">';
-const CRY = '<img class="fm-ic" src="assets/crystal.svg" alt="Crystals">';
+const short = (n) => (n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + 'M' : n >= 1e4 ? (n / 1e3).toFixed(n >= 1e5 ? 0 : 1) + 'k' : nf(n));
+const RAR = { common: '#9aa0a6', uncommon: '#34c759', rare: '#0a84ff', epic: '#bf5af2', legendary: '#ff9f0a', mythic: '#ff375f' };
+const COIN = '<img class="fm-ic" src="assets/coin.svg" alt="">';
+const CRY = '<img class="fm-ic" src="assets/crystal.svg" alt="">';
+const mins = (m) => (m >= 60 ? m / 60 + 'h' : m + 'm');
+const GUIDE = [
+  ['plant', 'Plant seeds in your field'],
+  ['harvest', 'Harvest when it’s ripe'],
+  ['sell', 'Sell your crops at the Market'],
+  ['order', 'Fill an order on the Board'],
+  ['buy', 'Buy new seeds at the Market'],
+];
+const store = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } } };
+const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const V = new THREE.Vector3();
 
 export class Farm {
   constructor({ state, scene, ui, play, haptic, pill, FLOOR }) {
@@ -21,6 +38,7 @@ export class Farm {
     this.SX = FLOOR.x1 - FLOOR.x0; this.SY = FLOOR.z1 - FLOOR.z0;
     this.world = new FarmWorld();
     this.world.serverNow = () => this.now();
+    this.world.mePos = () => this.mePos();
     this.active = false;
     this.st = null;
     this.crops = {};
@@ -28,11 +46,15 @@ export class Farm {
     this.busy = Promise.resolve();
     this.zoneIn = null;
     this.plot = -1;
+    this.pick = store.get('fm.pick', 'wheat');
+    this.guide = store.get('fm.guide', []);
+    this.shown = { c: null, x: null };
     this.buildHud();
   }
 
   now() { return Date.now() + this.skew; }
   crop(id) { return this.crops[id]; }
+  mePos() { const me = this.state.me; return me ? [this.FLOOR.x0 + me.x * this.SX, this.FLOOR.z0 + me.y * this.SY] : [FARM.x, FARM.z]; }
 
   // ---------- going there and back ----------
   async enter() {
@@ -43,17 +65,22 @@ export class Farm {
     this.place(SPAWN.x, SPAWN.z);
     document.body.classList.add('farming');
     this.hud.classList.remove('hidden');
-    this.zoneIn = null;
-    await this.ask({ op: 'state' });
+    this.zoneIn = null; this.plot = -1;
+    const r = await this.ask({ op: 'state' });
+    if (r && this.active && !store.get('fm.hello', 0)) {
+      store.set('fm.hello', 1);
+      this.banner({ icon: '🏡', title: 'Your farm!', sub: 'Grow crops, sell them, fill orders, level up', tone: 'green' });
+    }
+    this.paintGoal();
   }
   exit() {
     this.active = false;
     this.scene.leaveWorld();
     document.body.classList.remove('farming');
-    this.hud.classList.add('hidden');
-    this.act.classList.add('hidden'); this.all.classList.add('hidden');
+    for (const el of [this.hud, this.act, this.all, this.tray, this.pop, this.goal]) el.classList.add('hidden');
     this.closePanel(true);
     this.world.highlight(-1);
+    if (this.world.arrow) this.world.pointAt(null);
   }
   place(lx, lz) {
     const me = this.state.me;
@@ -62,7 +89,6 @@ export class Farm {
     me.dirX = 0; me.dirZ = -1; me.walking = false;
     this.scene.look.yaw = 0; this.scene.roamSnap = true;
   }
-  // keep inside the island
   clamp(wx, wz) {
     const dx = wx - FARM.x, dz = wz - FARM.z, d = Math.hypot(dx, dz);
     if (d <= WALK_R) return [wx, wz];
@@ -91,38 +117,47 @@ export class Farm {
     if (!r) return;
     this.skew = r.now - Date.now();
     if (r.crops) for (const c of r.crops) this.crops[c.id] = c;
-    const oldLevel = this.st ? this.st.level : r.level;
+    const old = this.st;
     this.st = r;
     this.world.setState(r, this.crops);
     this.state.xp = r.xp;
     this.pill && this.pill.set({ xp: r.xp });
-    this.paintHud();
-    const g = r.gained || {};
-    if (g.coins > 0) { this.ui.coinShower('coins', Math.min(16, 4 + Math.round(g.coins / 40))); this.play('coin'); }
-    if (g.crystals > 0) { this.ui.toast(`💎 +${g.crystals} Crystal${g.crystals > 1 ? 's' : ''}!`, 2200); this.play('crystal'); this.haptic('heavy'); }
-    if (g.xp > 0) this.floatText(`+${g.xp} XP`);
-    for (const k of g.items || []) {
-      if (k.endsWith(':g')) this.ui.toast(`✨ Golden ${this.crop(k.split(':')[0]).name}!`, 2400);
-      if (k.endsWith(':r')) this.ui.toast(`🌈 RAINBOW ${this.crop(k.split(':')[0]).name}!!`, 3000);
+    const g = r.gained || {}, op = input.op;
+    // numbers roll up when the flying loot lands
+    this.paintHud(g.coins > 0 || g.crystals > 0 ? 650 : 0);
+    if (g.crystals > 0) {
+      this.play('crystal'); this.haptic('heavy');
+      this.banner({ icon: `<img src="assets/crystal.svg" alt="">`, title: `+${g.crystals} Crystal${g.crystals > 1 ? 's' : ''}`, sub: 'A rare find!', tone: 'blue' });
     }
-    if (g.full) this.ui.toast('Warehouse full — some crops stayed in the field', 2400);
-    if (r.level > oldLevel) {
-      this.ui.toast(`🎉 Level ${r.level}! New seeds at the market`, 3200);
+    const lucky = (g.items || []).filter((k) => k.endsWith(':g') || k.endsWith(':r'));
+    if (lucky.length) {
+      const rainbow = lucky.find((k) => k.endsWith(':r')), k = rainbow || lucky[0], c = this.crop(k.split(':')[0]);
+      this.banner({ icon: c.e, title: rainbow ? 'RAINBOW!' : 'GOLDEN!', sub: `${c.name} sells for ×${rainbow ? r.gold[1] : r.gold[0]}`, tone: rainbow ? 'rainbow' : 'gold' });
+      this.play('levelUp');
+    }
+    if (g.xp > 0) this.xpFx(g.xp);
+    if (g.full) this.ui.toast('📦 Barn full: sell crops or upgrade it', 2400);
+    if (old && r.level > old.level) {
+      const fresh = Object.values(this.crops).filter((c) => c.lvl === r.level);
+      this.banner({ icon: '⭐', title: `Level ${r.level}`, sub: fresh.length ? 'New seeds unlocked' : 'Keep growing!', chips: fresh.map((c) => c.e + ' ' + c.name), tone: 'violet' });
       this.play('levelUp'); this.haptic('heavy');
       this.state.me && this.scene.fxAt(this.state.me.id, 'pop');
     }
-    if (this.panel && !this.panel.classList.contains('hidden') && this.panelKind) this.renderPanel();
+    // the guide
+    const did = { plant: 'plant', harvest: 'harvest', sell: 'sell', sellall: 'sell', deliver: 'order', buy: 'buy' }[op];
+    if (did) this.done(did);
+    this.world.setOrders(this.orderState());
+    if (this.panelKind) this.renderPanel();
     this.refreshAct(true);
-    void input;
+    this.paintGoal();
   }
 
   // ---------- every frame while walking here ----------
   onMove(wx, wz) {
     const i = this.world.nearPlot(wx, wz);
-    if (i !== this.plot) { this.plot = i; this.world.highlight(i); }
+    if (i !== this.plot) { this.plot = i; this.world.highlight(i); this.closePop(); }
     this.refreshAct();
-    // walk-in spots: warehouse door, market stall
-    const W = this.world, zones = [['barn', W.barnZone], ['market', W.marketZone]];
+    const W = this.world, zones = [['barn', W.barnZone], ['market', W.marketZone], ['orders', W.boardZone]];
     const hit = zones.find(([, z]) => z && Math.hypot(wx - z.x, wz - z.z) < z.r);
     if (!hit) { if (this.zoneIn && Math.hypot(wx - this.zoneIn[1].x, wz - this.zoneIn[1].z) > this.zoneIn[1].r + 0.7) this.zoneIn = null; return; }
     if (this.zoneIn && this.zoneIn[0] === hit[0]) return;
@@ -130,224 +165,383 @@ export class Farm {
     this.openPanel(hit[0]);
   }
 
+  seedsOwned() { return (this.st ? this.st.seeds : []).filter(([, n]) => n > 0); }
+  pickSeed() { const own = this.seedsOwned(); return own.find(([id]) => id === this.pick) || own[0] || null; }
+
   // what the big button does here
   context() {
     const st = this.st, i = this.plot;
-    if (!st || i < 0) {
-      if (this.zoneIn) return { kind: this.zoneIn[0], label: this.zoneIn[0] === 'barn' ? 'Warehouse' : 'Market', icon: this.zoneIn[0] === 'barn' ? '📦' : '🧺' };
-      return null;
-    }
+    if (!st || i < 0) return null;
     if (i >= st.plots.length) return st.plotNext ? { kind: 'expand', label: 'Buy land', icon: '🪧' } : null;
     const s = this.world.stageOf(i, this.now());
-    if (!s.c) return { kind: 'plant', label: 'Plant', icon: '🌱' };
+    if (!s.c) { const p = this.pickSeed(); return p ? { kind: 'plant', label: 'Plant', icon: this.crop(p[0]).e, seed: p[0] } : { kind: 'shop', label: 'Get seeds', icon: '🛒' }; }
     if (s.stage === 3) return { kind: 'harvest', label: 'Harvest', icon: s.c.e };
-    return { kind: 'grow', label: fmtLeft(s.left), icon: s.c.e };
+    return { kind: 'grow', label: fmtLeft(s.left), icon: s.c.e, u: s.u, col: s.c.col };
   }
 
   refreshAct(force) {
     if (!this.active) return;
     const c = this.context();
-    const key = c ? c.kind + c.label + c.icon : '';
+    const key = c ? c.kind + c.label + c.icon + (c.u != null ? Math.round(c.u * 60) : '') : '';
     if (key !== this.actKey || force) {
       this.actKey = key;
       this.act.classList.toggle('hidden', !c);
       if (c) {
         this.act.dataset.kind = c.kind;
-        this.act.innerHTML = `<span class="fa-c"><i>${c.icon}</i></span><small>${esc(c.label)}</small>`;
+        const ring = c.kind === 'grow' ? `<svg class="fa-ring" viewBox="0 0 80 80"><circle cx="40" cy="40" r="36"/><circle cx="40" cy="40" r="36" style="stroke:${c.col};stroke-dashoffset:${(226.2 * (1 - c.u)).toFixed(1)}"/></svg>` : '';
+        this.act.innerHTML = `<span class="fa-c">${ring}<i>${c.icon}</i></span><small>${c.label}</small>`;
       }
     }
-    const readyN = this.st ? this.st.plots.filter((_, k) => this.world.stageOf(k, this.now()).stage === 3).length : 0;
-    const showAll = readyN > 1;
-    if (showAll !== !this.all.classList.contains('hidden') || this.allN !== readyN) {
-      this.allN = readyN;
-      this.all.classList.toggle('hidden', !showAll);
-      this.all.innerHTML = `<span class="fa-c"><i>🧺</i><b>${readyN}</b></span><small>Harvest all</small>`;
+    // the seed tray shows on an empty bed
+    const trayOn = !!c && c.kind === 'plant';
+    const trayKey = trayOn ? this.seedsOwned().map((s) => s.join()).join() + '|' + this.pick : '';
+    if (trayKey !== this.trayKey || force) { this.trayKey = trayKey; this.paintTray(trayOn); }
+    // second button: harvest every ripe bed, or plant the picked seed on every empty one
+    const st = this.st;
+    let all = null;
+    if (st) {
+      const now = this.now();
+      const readyN = st.plots.filter((_, k) => this.world.stageOf(k, now).stage === 3).length;
+      const emptyN = st.plots.filter(([cid]) => !cid).length, p = this.pickSeed();
+      if (readyN > 1) all = { kind: 'harvest', icon: '🧺', n: readyN, label: 'Harvest all' };
+      else if (this.plot >= 0 && emptyN > 1 && p) all = { kind: 'plant', icon: this.crop(p[0]).e, n: Math.min(emptyN, p[1]), label: 'Plant all', seed: p[0] };
     }
+    const allKey = all ? all.kind + all.n + all.icon : '';
+    if (allKey !== this.allKey || force) {
+      this.allKey = allKey; this.allCtx = all;
+      this.all.classList.toggle('hidden', !all);
+      if (all) { this.all.dataset.kind = all.kind; this.all.innerHTML = `<span class="fa-c"><i>${all.icon}</i><b>${all.n}</b></span><small>${all.label}</small>`; }
+    }
+    if (this.pop && !this.pop.classList.contains('hidden')) this.tickPop();
+  }
+
+  paintTray(on) {
+    const T = this.tray;
+    T.classList.toggle('hidden', !on);
+    if (!on) return;
+    const own = this.seedsOwned().sort((a, b) => (this.crop(a[0]) || {}).lvl - (this.crop(b[0]) || {}).lvl);
+    T.innerHTML = own.map(([id, n]) => {
+      const c = this.crop(id); if (!c) return '';
+      return `<button class="pk${id === this.pick ? ' on' : ''}" data-seed="${id}" style="--c:${c.col}" aria-label="${c.name}"><span>${c.e}</span><b>${n}</b><small>${mins(c.min)}</small></button>`;
+    }).join('') + '<button class="pk shop" data-shop aria-label="Buy seeds"><span>🛒</span></button>';
   }
 
   press() {
     const c = this.context();
     if (!c) return;
     this.haptic('light');
-    if (c.kind === 'harvest') this.harvest(this.plot);
-    else if (c.kind === 'plant') this.openPanel('seeds');
-    else if (c.kind === 'grow') this.openPanel('plot');
-    else if (c.kind === 'expand') this.openPanel('expand');
-    else this.openPanel(c.kind);
+    if (c.kind === 'harvest') this.harvest([this.plot]);
+    else if (c.kind === 'plant') this.plant(c.seed, [this.plot], this.act);
+    else if (c.kind === 'shop') { this.tab = 'seeds'; this.openPanel('market'); }
+    else if (c.kind === 'grow' || c.kind === 'expand') this.togglePop(c.kind);
+  }
+  pressAll() {
+    const a = this.allCtx; if (!a || !this.st) return;
+    this.haptic('medium');
+    const now = this.now();
+    if (a.kind === 'harvest') this.harvest(this.st.plots.map((_, k) => k).filter((k) => this.world.stageOf(k, now).stage === 3), true);
+    else this.plant(a.seed, this.st.plots.map((p, k) => (p[0] ? -1 : k)).filter((k) => k >= 0), this.all, true);
   }
 
-  async harvest(plot, all) {
-    const before = this.st;
-    const idx = all ? before.plots.map((_, k) => k).filter((k) => this.world.stageOf(k, this.now()).stage === 3) : [plot];
-    for (const k of idx) this.burst(k, this.world.stageOf(k, this.now()).c);
-    this.play('harvest');
-    await this.ask(all ? { op: 'harvest', all: true } : { op: 'harvest', plot });
+  async harvest(idx, all) {
+    const now = this.now();
+    let flown = 0;
+    for (const k of idx) {
+      const s = this.world.stageOf(k, now); if (s.stage !== 3) continue;
+      this.world.reap(k);
+      this.burst(k, s.c);
+      if (flown < 14) { const n = Math.min(s.c.y, 3, 14 - flown); flown += n; this.flyFromWorld(k, s.c.e, this.chip('barn'), n); }
+    }
+    this.play('harvest'); this.haptic('medium');
+    await this.ask(all ? { op: 'harvest', all: true } : { op: 'harvest', plot: idx[0] });
   }
 
-  async plant(cropId, all) {
-    const i = this.plot;
-    const r = await this.ask(all ? { op: 'plant', all: true, crop: cropId } : { op: 'plant', plot: i, crop: cropId });
-    if (!r) return;
+  async plant(cropId, idx, fromEl, all) {
+    if (!cropId) return;
+    this.pick = cropId; store.set('fm.pick', cropId);
+    const c = this.crop(cropId), have = (this.st.seeds.find(([id]) => id === cropId) || [0, 0])[1];
+    const targets = idx.filter((k) => this.st.plots[k] && !this.st.plots[k][0]).slice(0, have);
+    if (!targets.length) return;
+    const src = fromEl && fromEl.getBoundingClientRect();
+    targets.slice(0, 8).forEach((k, j) => {
+      const p = this.world.plotWorld(k), to = this.screen(p.x, 0.3, p.z);
+      if (src) this.fly({ from: { x: src.left + src.width / 2, y: src.top + src.height / 2 }, to, html: `<span class="fm-fly-seed">${c.e}</span>`, delay: j * 70, dur: 520, onEnd: () => this.puff(k) });
+      else this.puff(k);
+    });
     this.play('plant'); this.haptic('medium');
-    const c = this.crop(cropId);
-    (all ? r.plots.map((p, k) => (p[0] === cropId && p[1] >= r.now - 2000 ? k : -1)).filter((k) => k >= 0) : [i]).forEach((k) => this.puff(k, '#8a5a32'));
-    if (!all || !this.st.seeds.find(([id]) => id === cropId)) this.closePanel();
-    void c;
+    await this.ask(all ? { op: 'plant', all: true, crop: cropId } : { op: 'plant', plot: targets[0], crop: cropId });
   }
 
   // dirt / crop bursts on a plot
   burst(k, c) {
     const p = this.world.plotWorld(k), sp = this.scene.sparks;
-    sp.emit(p.x, 0.6, p.z, { n: 26, color: [c ? c.col : '#fff', '#ffffff', '#ffe27a'], speed: 3, up: 3, size: 0.2, life: 0.8, grav: -8 });
-    sp.emit(p.x, 0.3, p.z, { n: 14, color: '#8a5a32', speed: 2, up: 1, size: 0.16, life: 0.5, grav: -6, flat: true });
+    sp.emit(p.x, 0.7, p.z, { n: 30, color: [c ? c.col : '#fff', '#ffffff', '#ffe27a'], speed: 3.2, up: 3.4, size: 0.2, life: 0.8, grav: -8 });
+    sp.emit(p.x, 0.35, p.z, { n: 18, color: ['#8a5a32', '#6fdc5c'], speed: 2.2, up: 1.2, size: 0.16, life: 0.55, grav: -6, flat: true });
   }
-  puff(k, col) { const p = this.world.plotWorld(k); this.scene.sparks.emit(p.x, 0.3, p.z, { n: 16, color: [col, '#5fd35a'], speed: 1.6, up: 1.6, size: 0.15, life: 0.6, grav: -6, flat: true }); }
+  puff(k) {
+    const p = this.world.plotWorld(k);
+    this.scene.sparks.emit(p.x, 0.35, p.z, { n: 18, color: ['#8a5a32', '#6b4526', '#5fd35a'], speed: 1.8, up: 1.8, size: 0.15, life: 0.6, grav: -6, flat: true });
+    this.scene.sparks.emit(p.x, 0.5, p.z, { n: 6, color: '#bdf5ff', speed: 0.6, up: 1.4, size: 0.1, life: 0.5, grav: -3 });
+  }
 
-  floatText(text) {
+  // ---------- fx helpers ----------
+  screen(x, y, z) {
+    V.set(x, y, z).project(this.scene.camera);
+    return { x: (V.x + 1) / 2 * innerWidth, y: (1 - V.y) / 2 * innerHeight };
+  }
+  chip(name) { return this.hud.querySelector('.' + name) || this.hud; }
+  // something flies along an arc from a screen point into an element (or a point)
+  fly({ from, to, html, delay = 0, dur = 800, onEnd, big }) {
+    if (reduced()) { onEnd && onEnd(); return; }
     const el = document.createElement('div');
-    el.className = 'fm-float'; el.textContent = text;
+    el.className = 'fm-fly' + (big ? ' big' : ''); el.innerHTML = html;
     document.body.appendChild(el);
-    setTimeout(() => el.remove(), 1300);
+    let tx, ty;
+    if (to instanceof Element) { const r = to.getBoundingClientRect(); tx = r.left + Math.min(r.width / 2, 22); ty = r.top + r.height / 2; } else { tx = to.x; ty = to.y; }
+    const sx = from.x, sy = from.y, mx = (sx + tx) / 2 + (Math.random() - 0.5) * 90, my = Math.min(sy, ty) - 50 - Math.random() * 70;
+    el.animate([
+      { transform: `translate(${sx}px, ${sy}px) scale(0.3)`, opacity: 0 },
+      { transform: `translate(${sx + (Math.random() - 0.5) * 50}px, ${sy - 36}px) scale(1.2)`, opacity: 1, offset: 0.22 },
+      { transform: `translate(${mx}px, ${my}px) scale(1)`, opacity: 1, offset: 0.6 },
+      { transform: `translate(${tx}px, ${ty}px) scale(0.55)`, opacity: 0.85 },
+    ], { duration: dur, delay, easing: 'cubic-bezier(.45,.05,.55,.95)', fill: 'both' }).onfinish = () => {
+      el.remove();
+      if (to instanceof Element) { to.classList.remove('bump'); void to.offsetWidth; to.classList.add('bump'); }
+      onEnd && onEnd();
+    };
+  }
+  flyFromWorld(k, emoji, toEl, n) {
+    const p = this.world.plotWorld(k), s = this.screen(p.x, 0.9, p.z);
+    for (let j = 0; j < n; j++) this.fly({ from: { x: s.x + (Math.random() - 0.5) * 40, y: s.y }, to: toEl, html: `<span class="fm-fly-em">${emoji}</span>`, delay: 120 + j * 90, dur: 900 });
+  }
+  coinsFrom(el, amount) {
+    const r = el.getBoundingClientRect(), n = Math.max(3, Math.min(12, Math.round(3 + amount / 40)));
+    for (let j = 0; j < n; j++) this.fly({ from: { x: r.left + r.width / 2 + (Math.random() - 0.5) * 50, y: r.top + r.height / 2 }, to: this.chip('coins'), html: '<img src="assets/coin.svg" alt="">', delay: j * 50, dur: 760 });
+    this.play('coin');
+  }
+  xpFx(xp) {
+    const me = this.mePos(), s = this.screen(me[0], 2.4, me[1]);
+    const el = document.createElement('div');
+    el.className = 'fm-xp'; el.textContent = `+${xp} XP`; el.style.left = s.x + 'px'; el.style.top = s.y + 'px';
+    document.body.appendChild(el); setTimeout(() => el.remove(), 1400);
+    const pill = document.getElementById('profilePill');
+    if (pill) for (let j = 0; j < 3; j++) this.fly({ from: s, to: pill, html: '<span class="fm-fly-star">⭐</span>', delay: 250 + j * 110, dur: 850 });
+  }
+  // numbers roll from what's shown to the new value
+  roll(el, from, to, delay) {
+    if (from == null || from === to || reduced()) { el.textContent = short(to); return; }
+    const t0 = performance.now() + delay, D = 600;
+    const step = (t) => {
+      const u = Math.max(0, Math.min(1, (t - t0) / D)), e = 1 - Math.pow(1 - u, 3);
+      el.textContent = short(Math.round(from + (to - from) * e));
+      if (u < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+  banner({ icon, title, sub, chips = [], tone = 'green' }) {
+    this.bq = (this.bq || Promise.resolve()).then(() => new Promise((res) => {
+      if (!this.active) { res(); return; }
+      const b = document.createElement('div');
+      b.className = 'fm-banner t-' + tone;
+      b.innerHTML = `<div class="fb-rays"></div><div class="fb-ic">${icon}</div><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}${chips.length ? `<div class="fb-chips">${chips.map((c) => `<span>${c}</span>`).join('')}</div>` : ''}`;
+      document.body.appendChild(b);
+      const end = () => { if (!b.isConnected) return; b.classList.add('out'); setTimeout(() => { b.remove(); res(); }, 260); };
+      b.addEventListener('click', end);
+      setTimeout(end, chips.length ? 2600 : 1900);
+    }));
+  }
+
+  // ---------- the guide ----------
+  done(id) {
+    if (this.guide.includes(id)) return;
+    this.guide.push(id); store.set('fm.guide', this.guide);
+    if (GUIDE.every(([g]) => this.guide.includes(g))) this.banner({ icon: '🏆', title: 'Farmer!', sub: 'You know the basics. Grow rarer crops to earn more.', tone: 'gold' });
+  }
+  goalNow() { return GUIDE.find(([g]) => !this.guide.includes(g)); }
+  paintGoal() {
+    if (!this.active || !this.st) return;
+    const g = this.goalNow(), W = this.world;
+    this.goal.classList.toggle('hidden', !g);
+    if (!g) { W.pointAt(null); return; }
+    const k = GUIDE.indexOf(g);
+    this.goal.innerHTML = `<span class="g-ic">🎯</span><div><small>Goal ${k + 1}/${GUIDE.length}</small><b>${g[1]}</b></div>`;
+    const now = this.now(), st = this.st;
+    let at = null;
+    if (g[0] === 'plant') { const k2 = st.plots.findIndex(([c]) => !c); if (k2 >= 0) { const p = W.plotWorld(k2); at = { x: p.x, z: p.z, y: 0.3 }; } }
+    else if (g[0] === 'harvest') {
+      let k2 = st.plots.findIndex((_, j) => W.stageOf(j, now).stage === 3);
+      if (k2 < 0) k2 = st.plots.findIndex(([c]) => c);
+      if (k2 >= 0) { const p = W.plotWorld(k2); at = { x: p.x, z: p.z, y: 1.6, noRing: true }; } else { const k3 = st.plots.findIndex(([c]) => !c); if (k3 >= 0) { const p = W.plotWorld(k3); at = { x: p.x, z: p.z, y: 0.3 }; } }
+    } else if (g[0] === 'sell' || g[0] === 'buy') at = { x: W.marketZone.x, z: W.marketZone.z, y: 0 };
+    else if (g[0] === 'order') at = { x: W.boardZone.x, z: W.boardZone.z, y: 0 };
+    W.pointAt(at);
   }
 
   // ---------- HUD ----------
   buildHud() {
     const h = this.hud = document.createElement('div');
     h.id = 'farmHud'; h.className = 'hidden';
-    h.innerHTML = `<span class="fh coins">${COIN}<b data-c>0</b></span><span class="fh cry">${CRY}<b data-x>0</b></span>
-      <span class="fh barn"><i>📦</i><b data-b>0/0</b><em><u data-bar></u></em></span>`;
+    h.innerHTML = `<button class="fh coins" type="button" aria-label="Coins">${COIN}<b data-c>0</b></button>
+      <button class="fh cry" type="button" aria-label="Crystals">${CRY}<b data-x>0</b></button>
+      <button class="fh barn" type="button" aria-label="Barn"><i>📦</i><b data-b>0/0</b><em><u data-bar></u></em></button>
+      <button class="fh ord" type="button" aria-label="Orders"><i>📋</i><b class="dot hidden" data-o></b></button>`;
     document.body.appendChild(h);
-    h.querySelector('.barn').addEventListener('click', () => this.openPanel('barn', true));
-    const mk = (id, cls) => { const b = document.createElement('button'); b.id = id; b.type = 'button'; b.className = 'fm-act hidden ' + cls; b.dataset.sfx = 'none'; document.body.appendChild(b); return b; };
-    this.act = mk('fmAct', 'big');
-    this.all = mk('fmAll', '');
+    h.querySelector('.barn').addEventListener('click', () => this.openPanel('barn'));
+    h.querySelector('.ord').addEventListener('click', () => this.openPanel('orders'));
+    h.querySelector('.coins').addEventListener('click', () => { this.tab = 'sell'; this.openPanel('market'); });
+    h.querySelector('.cry').addEventListener('click', () => this.ui.toast(`💎 Crystals: rare finds from crops and orders. Today ${this.st ? this.st.crystalsToday : 0}/${this.st ? this.st.crystalCap : 20}`, 2600));
+    const mk = (id, cls, tag = 'button') => { const b = document.createElement(tag); b.id = id; if (tag === 'button') b.type = 'button'; b.className = cls + ' hidden'; b.dataset.sfx = 'none'; document.body.appendChild(b); return b; };
+    this.act = mk('fmAct', 'fm-act big');
+    this.all = mk('fmAll', 'fm-act');
+    this.tray = mk('fmTray', '', 'div');
+    this.pop = mk('fmPop', '', 'div');
+    this.goal = mk('fmGoal', '', 'div');
     this.act.addEventListener('click', (e) => { e.stopPropagation(); this.press(); });
-    this.all.addEventListener('click', (e) => { e.stopPropagation(); this.harvest(-1, true); });
+    this.all.addEventListener('click', (e) => { e.stopPropagation(); this.pressAll(); });
+    this.tray.addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      e.stopPropagation();
+      if (b.dataset.shop != null) { this.tab = 'seeds'; this.openPanel('market'); return; }
+      this.haptic('light');
+      this.plant(b.dataset.seed, [this.plot], b);
+    });
+    this.pop.addEventListener('click', async (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      e.stopPropagation();
+      if (b.dataset.speedup != null) {
+        const k = this.plot, r = await this.ask({ op: 'speed', plot: k });
+        if (r) { this.play('crystal'); this.puff(k); this.scene.sparks.emit(this.world.plotWorld(k).x, 1, this.world.plotWorld(k).z, { n: 30, color: ['#7ad7ff', '#ffffff', '#b9a8ff'], speed: 2.5, up: 3, size: 0.18, life: 0.8, grav: -4 }); }
+        this.closePop();
+      } else if (b.dataset.expand != null) {
+        const k = this.st.plots.length, r = await this.ask({ op: 'expand' });
+        if (r) { this.play('buy'); this.burst(k, null); this.banner({ icon: '🌱', title: 'New plot!', sub: `${r.plots.length} beds to grow on`, tone: 'green' }); }
+        this.closePop();
+      }
+    });
     const P = this.panel = document.createElement('div');
     P.id = 'farmPanel'; P.className = 'settings ios-modal fm-modal hidden'; P.setAttribute('role', 'dialog');
     P.addEventListener('click', (e) => { if (e.target === P) this.closePanel(); });
     document.body.appendChild(P);
-    // timers in an open sheet tick
-    setInterval(() => { if (this.active && this.panelKind && !P.classList.contains('hidden') && ['plot', 'market', 'seeds'].includes(this.panelKind)) this.renderPanel(true); }, 1000);
+    setInterval(() => {
+      if (!this.active) return;
+      if (this.panelKind && !P.classList.contains('hidden')) this.tickPanel();
+      if (this.goalNow() && this.goalNow()[0] === 'harvest') this.paintGoal();
+    }, 1000);
   }
 
-  paintHud() {
+  paintHud(delay = 0) {
     const st = this.st, h = this.hud;
-    h.querySelector('[data-c]').textContent = nf(st.coins);
-    h.querySelector('[data-x]').textContent = nf(st.crystals);
+    this.roll(h.querySelector('[data-c]'), this.shown.c, st.coins, delay);
+    this.roll(h.querySelector('[data-x]'), this.shown.x, st.crystals, delay);
+    this.shown = { c: st.coins, x: st.crystals };
     h.querySelector('[data-b]').textContent = `${st.used}/${st.cap}`;
-    const k = st.used / st.cap;
-    const bar = h.querySelector('[data-bar]');
-    bar.style.width = (k * 100).toFixed(1) + '%';
+    const k = st.used / st.cap, bar = h.querySelector('[data-bar]');
+    bar.style.width = (Math.min(1, k) * 100).toFixed(1) + '%';
     bar.style.background = k >= 1 ? '#ff453a' : k > 0.8 ? '#ff9f0a' : '#34c759';
+    h.querySelector('.barn').classList.toggle('full', k >= 1);
+    const ready = this.orderState().filter((v) => v === 1).length, dot = h.querySelector('[data-o]');
+    dot.textContent = ready; dot.classList.toggle('hidden', !ready);
     if (this.ui.stars != null) this.ui.setWallet(this.ui.stars, st.coins);
   }
 
-  // ---------- sheets ----------
-  openPanel(kind, fromHud) {
+  // ---------- the popover over the big button ----------
+  togglePop(kind) {
+    if (!this.pop.classList.contains('hidden') && this.popKind === kind) { this.closePop(); return; }
+    this.popKind = kind; this.popPlot = this.plot;
+    this.pop.classList.remove('hidden');
+    this.paintPop();
+    this.play('open');
+  }
+  closePop() { if (this.pop.classList.contains('hidden')) return; this.pop.classList.add('hidden'); this.popKind = null; }
+  paintPop() {
+    const st = this.st;
+    if (this.popKind === 'grow') {
+      const s = this.world.stageOf(this.plot, this.now()); if (!s.c || s.stage === 3) { this.closePop(); return; }
+      const cost = Math.max(1, Math.ceil(s.left / 60000 / 15));
+      this.pop.innerHTML = `<div class="pp-h"><span>${s.c.e}</span><div><b>${s.c.name}</b><small>⏱ <span data-t>${fmtLeft(s.left)}</span></small></div></div>
+        <div class="fm-prog"><u data-prog style="width:${(s.u * 100).toFixed(1)}%;background:${s.c.col}"></u></div>
+        <button class="fm-btn cry" data-speedup ${st.crystals >= cost ? '' : 'disabled'}>⚡ Finish now <span class="pr">${CRY}<span data-speed>${cost}</span></span></button>`;
+    } else if (this.popKind === 'expand') {
+      const n = st.plotNext; if (!n) { this.closePop(); return; }
+      const ok = st.coins >= n[0] && st.crystals >= n[1];
+      this.pop.innerHTML = `<div class="pp-h"><span>🌱</span><div><b>New plot</b><small>${st.plots.length + 1} / ${st.maxPlots}</small></div></div>
+        <button class="fm-btn" data-expand ${ok ? '' : 'disabled'}>Buy <span class="pr">${COIN}${nf(n[0])}${n[1] ? ` ${CRY}${n[1]}` : ''}</span></button>`;
+    }
+  }
+  tickPop() {
+    if (this.popKind !== 'grow') return;
+    if (this.plot !== this.popPlot) { this.closePop(); return; }
+    const s = this.world.stageOf(this.plot, this.now());
+    if (!s.c || s.stage === 3) { this.closePop(); return; }
+    const t = this.pop.querySelector('[data-t]'); if (t) t.textContent = fmtLeft(s.left);
+    const bar = this.pop.querySelector('[data-prog]'); if (bar) bar.style.width = (s.u * 100).toFixed(1) + '%';
+    const sc = this.pop.querySelector('[data-speed]'); if (sc) sc.textContent = String(Math.max(1, Math.ceil(s.left / 60000 / 15)));
+  }
+
+  // ---------- sheets: barn, market, orders ----------
+  openPanel(kind) {
     if (!this.st) return;
+    this.closePop();
     this.panelKind = kind;
-    this.tab = kind === 'market' ? this.tab || 'sell' : this.tab;
-    this.allPlots = false;
+    if (kind === 'market') this.tab = this.tab || 'sell';
     this.panel.classList.remove('hidden', 'closing');
     this.panel.classList.add('opening');
+    document.body.classList.add('fm-sheet');
     setTimeout(() => this.panel.classList.remove('opening'), 400);
     this.state.me && (this.state.me.walking = false);
     this.renderPanel();
     this.play('open');
-    void fromHud;
   }
   closePanel(quiet) {
     if (this.panel.classList.contains('hidden')) return;
     this.panelKind = null;
+    document.body.classList.remove('fm-sheet');
     if (quiet) this.panel.classList.add('hidden'); else { hideSoft(this.panel); this.play('close'); }
   }
 
-  nav(title, sub = '') {
-    return `<div class="fm-nav"><div><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}</div><button class="fm-x" data-x aria-label="Close">${glyph('close')}</button></div>`;
+  head(icon, title, color, timer) {
+    return `<div class="fm-head" style="--h:${color}"><span class="fm-hic">${icon}</span><b>${title}</b>${timer || ''}<button class="fm-x" data-x aria-label="Close">${glyph('close')}</button></div>`;
   }
+  timer(at, label) { return `<span class="fm-timer" title="${label}">⏱ <span data-left="${at}">${fmtLeft(at - this.now())}</span></span>`; }
 
-  renderPanel(tick) {
-    const st = this.st, k = this.panelKind;
-    if (!st || !k) return;
-    // timer ticks only touch the numbers that move, so taps don't get lost
-    if (tick) { this.tickPanel(); return; }
-    let html = '';
-    if (k === 'seeds') html = this.seedsHtml();
-    else if (k === 'plot') html = this.plotHtml();
-    else if (k === 'expand') html = this.expandHtml();
-    else if (k === 'barn') html = this.barnHtml();
-    else if (k === 'market') html = this.marketHtml();
+  renderPanel() {
+    const k = this.panelKind; if (!this.st || !k) return;
+    const scroll = this.panel.querySelector('.fm-body');
+    const top = scroll ? scroll.scrollTop : 0;
+    const html = k === 'barn' ? this.barnHtml() : k === 'market' ? this.marketHtml() : this.ordersHtml();
     this.panel.innerHTML = `<div class="fm-card fk-${k}">${html}</div>`;
+    const b2 = this.panel.querySelector('.fm-body'); if (b2 && this.lastKind === k) b2.scrollTop = top;
+    this.lastKind = k;
     this.wire();
   }
-
   tickPanel() {
     const P = this.panel, st = this.st;
     P.querySelectorAll('[data-left]').forEach((el) => { el.textContent = fmtLeft(Number(el.dataset.left) - this.now()); });
-    if (this.panelKind === 'plot') {
-      const s = this.world.stageOf(this.plot, this.now());
-      if (!s.c || s.stage === 3) { this.closePanel(); return; }
-      const bar = P.querySelector('[data-prog]'); if (bar) bar.style.width = (Math.min(1, s.u) * 100).toFixed(1) + '%';
-      const t = P.querySelector('[data-t]'); if (t) t.textContent = fmtLeft(s.left);
-      const sc = P.querySelector('[data-speed]'); if (sc) sc.textContent = String(Math.max(1, Math.ceil(s.left / 60000 / 15)));
-    }
     if (this.panelKind === 'market' && this.now() > st.restockAt + 500) this.ask({ op: 'state' });
+    if (this.panelKind === 'orders' && st.orders.some((o) => o[4] && this.now() > o[4] + 500)) this.ask({ op: 'state' });
   }
 
-  seedsHtml() {
-    const st = this.st, mine = st.seeds.filter(([, n]) => n > 0);
-    const empty = st.plots.filter(([c]) => !c).length;
-    const tiles = mine.map(([id, n]) => {
-      const c = this.crop(id); if (!c) return '';
-      return `<button class="fm-seed" data-plant="${id}" style="--c:${c.col}"><span class="fm-em">${c.e}</span><b>${esc(c.name)}</b>
-        <small>⏱ ${c.min >= 60 ? c.min / 60 + 'h' : c.min + 'm'} · ×${c.y}</small><i class="fm-n">×${n}</i></button>`;
-    }).join('');
-    return `${this.nav('Plant seeds', 'Pick what to grow here')}
-      ${mine.length ? `<label class="fm-all"><input type="checkbox" data-allplots ${this.allPlots ? 'checked' : ''}><span>Plant on every empty plot (${empty})</span></label>
-      <div class="fm-seeds">${tiles}</div>` : `<div class="fm-empty"><span>🌱</span><p>No seeds in your bag.<br>Buy some at the <b>Market</b> stall (right side of your farm).</p></div>`}`;
-  }
-
-  plotHtml() {
-    const s = this.world.stageOf(this.plot, this.now());
-    if (!s.c) return this.nav('Plot');
-    const cost = Math.max(1, Math.ceil(s.left / 60000 / 15));
-    return `${this.nav(`${s.c.e} ${esc(s.c.name)}`, 'Growing…')}
-      <div class="fm-grow"><div class="fm-big">${s.c.e}</div>
-        <div class="fm-prog"><u data-prog style="width:${(s.u * 100).toFixed(1)}%;background:${s.c.col}"></u></div>
-        <p>Ready in <b data-t>${fmtLeft(s.left)}</b></p>
-        <p class="fm-sub">Yields ${s.c.y} · ${s.c.xp} XP${s.c.cr ? ' · may drop 💎' : ''}</p>
-        <button class="fm-btn cry" data-speedup>Finish now · <span data-speed>${cost}</span> ${CRY}</button>
-        <p class="fm-sub">You have ${nf(this.st.crystals)} Crystals</p></div>`;
-  }
-
-  expandHtml() {
-    const st = this.st, n = st.plotNext;
-    if (!n) return `${this.nav('Your land')}<div class="fm-empty"><span>🏡</span><p>Your land is as big as it gets.</p></div>`;
-    const ok = st.coins >= n[0] && st.crystals >= n[1];
-    return `${this.nav('Buy more land', `Plot ${st.plots.length + 1} of ${st.maxPlots}`)}
-      <div class="fm-grow"><div class="fm-big">🪧</div>
-      <p>One more plot to grow on.<br>Every next plot costs more.</p>
-      <button class="fm-btn" data-expand ${ok ? '' : 'disabled'}>Buy · ${COIN} ${nf(n[0])}${n[1] ? ` + ${CRY} ${n[1]}` : ''}</button>
-      ${ok ? '' : '<p class="fm-sub">Not enough yet: sell crops at the Market.</p>'}</div>`;
-  }
+  have(id) { const b = Object.fromEntries(this.st.barn); return (b[id] || 0) + (b[id + ':g'] || 0) + (b[id + ':r'] || 0); }
+  // per order slot: 1 can deliver, 0 not yet, -1 waiting for a new one
+  orderState() { return this.st && this.st.orders ? this.st.orders.map(([it]) => (!it.length ? -1 : it.every(([id, n]) => this.have(id) >= n) ? 1 : 0)) : []; }
 
   barnHtml() {
-    const st = this.st, items = st.barn.filter(([, n]) => n > 0);
+    const st = this.st, items = st.barn.filter(([, n]) => n > 0), seeds = this.seedsOwned();
     const k = st.used / st.cap, up = st.whNext;
-    const rows = items.map(([key, n]) => {
+    const tiles = items.map(([key, n]) => {
       const [id, m] = key.split(':'), c = this.crop(id); if (!c) return '';
-      return `<div class="fm-item${m ? ' m-' + m : ''}"><span class="fm-em sm">${c.e}</span><b>${m === 'g' ? 'Golden ' : m === 'r' ? 'Rainbow ' : ''}${esc(c.name)}</b><i>×${n}</i></div>`;
+      return `<div class="tile sm${m ? ' m-' + m : ''}" style="--c:${c.col}"><i class="cnt">×${n}</i><span class="em">${c.e}</span>${m ? `<i class="mut">${m === 'g' ? '✨' : '🌈'}</i>` : ''}</div>`;
     }).join('');
-    const seeds = st.seeds.filter(([, n]) => n > 0).map(([id, n]) => { const c = this.crop(id); return c ? `<span class="fm-chip">${c.e} ${n}</span>` : ''; }).join('');
-    return `${this.nav('📦 Warehouse', `Level ${st.wh + 1}`)}
-      <div class="fm-cap"><div><b>${st.used}</b> / ${st.cap} crops</div><div class="fm-prog"><u style="width:${(k * 100).toFixed(1)}%;background:${k >= 1 ? '#ff453a' : k > 0.8 ? '#ff9f0a' : '#34c759'}"></u></div>
-      ${k >= 1 ? '<p class="fm-warn">Full! Harvests stop until you sell or upgrade.</p>' : ''}</div>
-      <div class="fm-sec">Crops</div>
-      <div class="fm-items">${rows || '<p class="fm-sub">Empty. Harvest your field to fill it.</p>'}</div>
-      <div class="fm-sec">Seed bag</div><div class="fm-chips">${seeds || '<span class="fm-sub">No seeds</span>'}</div>
-      ${up ? `<button class="fm-btn" data-upgrade ${st.coins >= up[0] && st.crystals >= up[1] ? '' : 'disabled'}>Upgrade to ${st.cap + 30} · ${COIN} ${nf(up[0])}${up[1] ? ` + ${CRY} ${up[1]}` : ''}</button>` : '<p class="fm-sub">Fully upgraded</p>'}
-      <p class="fm-sub center">Sell crops at the Market stall.</p>`;
+    const sTiles = seeds.map(([id, n]) => { const c = this.crop(id); return c ? `<div class="tile sm seedt" style="--c:${c.col}"><i class="cnt">×${n}</i><span class="em">${c.e}</span><i class="pkt">SEED</i></div>` : ''; }).join('');
+    return `${this.head('📦', 'Barn', '#d9493a', `<span class="fm-timer">Lv ${st.wh + 1}</span>`)}
+      <div class="fm-body">
+        <div class="fm-cap ${k >= 1 ? 'full' : ''}"><b>${st.used}</b><span>/ ${st.cap}</span>
+          <div class="fm-prog big"><u style="width:${(Math.min(1, k) * 100).toFixed(1)}%;background:${k >= 1 ? '#ff453a' : k > 0.8 ? '#ff9f0a' : '#34c759'}"></u></div></div>
+        <div class="fm-grid">${tiles || '<div class="fm-none">🌾 Harvest to fill your barn</div>'}</div>
+        ${sTiles ? `<div class="fm-sec">Seeds</div><div class="fm-grid">${sTiles}</div>` : ''}
+      </div>
+      <div class="fm-foot">${up ? `<button class="fm-btn" data-upgrade ${st.coins >= up[0] && st.crystals >= up[1] ? '' : 'disabled'}>⬆ +30 space <span class="pr">${COIN}${short(up[0])}${up[1] ? ` ${CRY}${up[1]}` : ''}</span></button>` : '<div class="fm-none">Max level</div>'}
+        ${items.length ? '<button class="fm-btn ghost" data-gosell>🧺 Sell</button>' : ''}</div>`;
   }
 
   // what selling n more of a crop would pay now (the server does the same sum)
@@ -356,63 +550,104 @@ export class Farm {
     for (let i = 0; i < n; i++) s += unit / (1 + (sold + i) / Q);
     return Math.floor(s);
   }
-
+  sellList() {
+    const st = this.st, price = Object.fromEntries(st.prices.map(([id, p, sold]) => [id, { p, sold }]));
+    const soldNow = {};
+    return st.barn.filter(([, n]) => n > 0).map(([key, n]) => {
+      const [id, m] = key.split(':'), c = this.crop(id); if (!c) return null;
+      const P = price[id], mul = m === 'r' ? st.gold[1] : m === 'g' ? st.gold[0] : 1;
+      const sold = P.sold + (soldNow[id] || 0);
+      const v = this.saleValue(c, P.p * mul, sold, n);
+      soldNow[id] = (soldNow[id] || 0) + n;
+      return { key, id, m, n, c, v, trend: P.p >= c.p * 1.08 ? 1 : P.p <= c.p * 0.92 ? -1 : 0, tired: P.sold > c.y * 40 };
+    }).filter(Boolean);
+  }
   marketHtml() {
     const st = this.st, tab = this.tab || 'sell';
-    const head = `${this.nav('🧺 Market', tab === 'sell' ? `Prices change in <span data-left="${st.hourEnds}">${fmtLeft(st.hourEnds - this.now())}</span>` : `Restock in <span data-left="${st.restockAt}">${fmtLeft(st.restockAt - this.now())}</span>`)}
-      <div class="fm-tabs"><button data-tab="sell" class="${tab === 'sell' ? 'on' : ''}">Sell crops</button><button data-tab="seeds" class="${tab === 'seeds' ? 'on' : ''}">Buy seeds</button></div>`;
-    const price = Object.fromEntries(st.prices.map(([id, p, sold]) => [id, { p, sold }]));
+    const head = this.head('🧺', 'Market', '#ff5a5f', tab === 'sell' ? this.timer(st.hourEnds, 'New prices in') : this.timer(st.restockAt, 'Restock in'))
+      + `<div class="fm-tabs"><button data-tab="sell" class="${tab === 'sell' ? 'on' : ''}">💰 Sell</button><button data-tab="seeds" class="${tab === 'seeds' ? 'on' : ''}">🌱 Seeds</button></div>`;
     if (tab === 'sell') {
-      const items = st.barn.filter(([, n]) => n > 0);
-      if (!items.length) return head + '<div class="fm-empty"><span>🧺</span><p>Nothing to sell yet.<br>Harvest crops and they go to your warehouse.</p></div>';
-      return head + `<div class="fm-sells">${items.map(([key, n]) => {
-        const [id, m] = key.split(':'), c = this.crop(id); if (!c) return '';
-        const P = price[id], mul = m === 'r' ? st.gold[1] : m === 'g' ? st.gold[0] : 1, unit = P.p * mul;
-        const trend = P.p >= c.p * 1.08 ? '<i class="up">▲</i>' : P.p <= c.p * 0.92 ? '<i class="dn">▼</i>' : '';
-        const all = this.saleValue(c, unit, P.sold, n), one = this.saleValue(c, unit, P.sold, 1);
-        const tired = P.sold > c.y * 40 ? '<em>Lots sold this hour: lower price</em>' : '';
-        return `<div class="fm-sell${m ? ' m-' + m : ''}"><span class="fm-em sm">${c.e}</span>
-          <div class="fm-si"><b>${m === 'g' ? 'Golden ' : m === 'r' ? 'Rainbow ' : ''}${esc(c.name)} <i class="fm-n">×${n}</i></b><small>${COIN} ${nf(one)} each ${trend}</small>${tired}</div>
-          <button class="fm-mini" data-sell="${key}" data-n="1">Sell 1</button>
-          <button class="fm-mini go" data-sell="${key}" data-n="${n}">All · ${nf(all)}</button></div>`;
-      }).join('')}</div>`;
+      const list = this.sellList();
+      if (!list.length) return head + '<div class="fm-body"><div class="fm-none big">🧺<br>Nothing to sell yet</div></div>';
+      const total = list.reduce((a, s) => a + s.v, 0);
+      return head + `<div class="fm-body"><div class="fm-grid">${list.map((s) => `
+        <button class="tile${s.m ? ' m-' + s.m : ''}${s.tired ? ' tired' : ''}" data-sell="${s.key}" data-n="${s.n}" data-v="${s.v}" style="--c:${s.c.col}">
+          <i class="cnt">×${s.n}</i>${s.trend ? `<i class="tr ${s.trend > 0 ? 'up' : 'dn'}">${s.trend > 0 ? '▲' : '▼'}</i>` : ''}
+          <span class="em">${s.c.e}</span>${s.m ? `<i class="mut">${s.m === 'g' ? '✨' : '🌈'}</i>` : ''}
+          <b class="val">${COIN}${short(s.v)}</b></button>`).join('')}</div></div>
+        <div class="fm-foot"><button class="fm-btn big" data-sellall data-v="${total}">Sell all <span class="pr">${COIN}${nf(total)}</span></button></div>`;
     }
-    const lvl = st.level;
-    return head + `<div class="fm-shop">${st.stock.map(([id, left]) => {
+    return head + `<div class="fm-body"><div class="fm-grid seeds">${st.stock.map(([id, left]) => {
       const c = this.crop(id); if (!c) return '';
-      const R = RAR[c.rar] || RAR.common, locked = lvl < c.lvl, out = left <= 0;
-      const cost = c.x ? `${CRY} ${c.x}` : `${COIN} ${nf(c.c)}`;
-      const afford = c.x ? st.crystals >= c.x : st.coins >= c.c;
-      return `<div class="fm-st${locked ? ' locked' : ''}${out ? ' out' : ''}" style="--r:${R[1]};--c:${c.col}">
-        <span class="fm-rar">${R[0]}</span><span class="fm-em">${c.e}</span><b>${esc(c.name)}</b>
-        <small>⏱ ${c.min >= 60 ? c.min / 60 + 'h' : c.min + 'm'} · sells ~${nf(Math.round(c.p * c.y))}</small>
-        ${locked ? `<button class="fm-mini" disabled>🔒 Level ${c.lvl}</button>` : out ? '<button class="fm-mini" disabled>Sold out</button>'
-          : `<button class="fm-mini go" data-buy="${id}" ${afford ? '' : 'disabled'}>${cost}</button><i class="fm-left">${left} left</i>`}
+      const locked = st.level < c.lvl, out = left <= 0, afford = c.x ? st.crystals >= c.x : st.coins >= c.c;
+      const price = c.x ? `${CRY}${c.x}` : `${COIN}${short(c.c)}`;
+      return `<div class="tile seed${locked ? ' locked' : ''}${out ? ' out' : ''}" style="--c:${c.col};--r:${RAR[c.rar] || RAR.common}">
+        <i class="rar">${c.rar}</i>${!locked && !out ? `<i class="cnt">×${left}</i>` : ''}
+        <span class="em">${c.e}</span><b class="nm">${c.name}</b>
+        <div class="stats"><span>⏱${mins(c.min)}</span><span>${COIN}${short(Math.round(c.p * c.y))}</span></div>
+        ${locked ? `<div class="lk">🔒<b>Lv ${c.lvl}</b></div>` : out ? '<button class="buy" disabled>Sold out</button>'
+          : `<button class="buy" data-buy="${id}" ${afford ? '' : 'disabled'}>${price}</button>`}
       </div>`;
-    }).join('')}</div><p class="fm-sub center">Rare seeds show up less often. New stock every 5 minutes.</p>`;
+    }).join('')}</div></div>`;
+  }
+  ordersHtml() {
+    const st = this.st, ok = this.orderState();
+    return `${this.head('📋', 'Orders', '#2f8de4')}
+      <div class="fm-body"><div class="fm-orders">${st.orders.map(([it, coins, xp, x, at], k) => {
+        if (!it.length) return `<div class="ord wait"><span class="hg">⏳</span><b data-left="${at}">${fmtLeft(at - this.now())}</b><small>New order soon</small></div>`;
+        return `<div class="ord${ok[k] === 1 ? ' ok' : ''}">
+          <button class="skip" data-skip="${k}" aria-label="Skip">✕</button>
+          <div class="need">${it.map(([id, n]) => { const c = this.crop(id), h = this.have(id); return `<div class="nd${h >= n ? ' got' : ''}"><span>${c.e}</span><b>${Math.min(h, n)}/${n}</b></div>`; }).join('')}</div>
+          <div class="rew"><span>${COIN}${nf(coins)}</span><span>⭐${xp}</span>${x ? `<span>${CRY}${x}</span>` : ''}</div>
+          <button class="fm-btn${ok[k] === 1 ? '' : ' off'}" data-deliver="${k}" ${ok[k] === 1 ? '' : 'disabled'}>${ok[k] === 1 ? '🚚 Deliver' : 'Need more'}</button>
+        </div>`;
+      }).join('')}</div></div>`;
   }
 
   wire() {
     const P = this.panel;
     P.querySelectorAll('[data-x]').forEach((b) => b.addEventListener('click', () => this.closePanel()));
     P.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { this.tab = b.dataset.tab; this.play('tab'); this.renderPanel(); }));
-    const all = P.querySelector('[data-allplots]');
-    if (all) all.addEventListener('change', () => { this.allPlots = all.checked; });
-    P.querySelectorAll('[data-plant]').forEach((b) => b.addEventListener('click', () => this.plant(b.dataset.plant, this.allPlots)));
     P.querySelectorAll('[data-sell]').forEach((b) => b.addEventListener('click', async () => {
-      b.disabled = true;
+      if (b.disabled) return; b.disabled = true;
+      this.coinsFrom(b, Number(b.dataset.v));
       const r = await this.ask({ op: 'sell', item: b.dataset.sell, n: Number(b.dataset.n) });
       if (r) { this.play('sell'); this.haptic('medium'); }
     }));
+    const sa = P.querySelector('[data-sellall]');
+    if (sa) sa.addEventListener('click', async () => {
+      sa.disabled = true;
+      P.querySelectorAll('[data-sell]').forEach((t, j) => setTimeout(() => this.coinsFrom(t, Number(t.dataset.v) / 3), j * 60));
+      const r = await this.ask({ op: 'sellall' });
+      if (r) { this.play('sell'); this.haptic('heavy'); }
+    });
     P.querySelectorAll('[data-buy]').forEach((b) => b.addEventListener('click', async () => {
-      const r = await this.ask({ op: 'buy', crop: b.dataset.buy, n: 1 });
-      if (r) { this.play('buy'); this.haptic('light'); }
+      const id = b.dataset.buy, c = this.crop(id), rect = b.getBoundingClientRect();
+      const r = await this.ask({ op: 'buy', crop: id, n: 1 });
+      if (r) {
+        this.play('buy'); this.haptic('light'); this.pick = id; store.set('fm.pick', id);
+        this.fly({ from: { x: rect.left + rect.width / 2, y: rect.top }, to: { x: rect.left + rect.width / 2, y: rect.top - 60 }, html: `<span class="fm-plus">+1 ${c.e}</span>`, dur: 700 });
+      }
     }));
-    const sp = P.querySelector('[data-speedup]');
-    if (sp) sp.addEventListener('click', async () => { const r = await this.ask({ op: 'speed', plot: this.plot }); if (r) { this.play('crystal'); this.puff(this.plot, '#5ac8fa'); this.closePanel(); } });
-    const ex = P.querySelector('[data-expand]');
-    if (ex) ex.addEventListener('click', async () => { const k = this.st.plots.length; const r = await this.ask({ op: 'expand' }); if (r) { this.play('buy'); this.burst(k, null); this.closePanel(); } });
+    P.querySelectorAll('[data-deliver]').forEach((b) => b.addEventListener('click', async () => {
+      const k = Number(b.dataset.deliver), card = b.closest('.ord'), o = this.st.orders[k];
+      b.disabled = true;
+      const r = await this.ask({ op: 'deliver', slot: k });
+      if (r) {
+        this.play('sell'); this.haptic('heavy');
+        const nc = this.panel.querySelectorAll('.ord')[k] || card;
+        nc.classList.add('stamp');
+        this.coinsFrom(nc, o[1]);
+        this.banner({ icon: '🚚', title: 'Delivered!', sub: `+${nf(o[1])} Coins · +${o[2]} XP`, tone: 'blue' });
+      }
+    }));
+    P.querySelectorAll('[data-skip]').forEach((b) => b.addEventListener('click', async () => {
+      if (!b.classList.contains('sure')) { b.classList.add('sure'); b.textContent = 'Skip?'; setTimeout(() => { if (b.isConnected) { b.classList.remove('sure'); b.textContent = '✕'; } }, 2200); return; }
+      await this.ask({ op: 'skip', slot: Number(b.dataset.skip) });
+    }));
     const up = P.querySelector('[data-upgrade]');
-    if (up) up.addEventListener('click', async () => { const r = await this.ask({ op: 'upgrade' }); if (r) { this.play('buy'); this.ui.toast('📦 Warehouse upgraded!'); } });
+    if (up) up.addEventListener('click', async () => { const r = await this.ask({ op: 'upgrade' }); if (r) { this.play('buy'); this.banner({ icon: '📦', title: 'Bigger barn!', sub: `Room for ${r.cap} crops`, tone: 'green' }); } });
+    const gs = P.querySelector('[data-gosell]');
+    if (gs) gs.addEventListener('click', () => { this.tab = 'sell'; this.panelKind = 'market'; this.renderPanel(); this.play('tab'); });
   }
 }

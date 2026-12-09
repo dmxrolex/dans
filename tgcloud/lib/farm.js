@@ -43,6 +43,23 @@ export const RESTOCK_MS = 5 * 60 * 1000;
 export const GOLD = { chance: 0.03, mul: 4 }, RAINBOW = { chance: 0.004, mul: 12 };
 export const CRYSTAL_DAY_CAP = 20;
 const SPEED_MIN_PER_CRYSTAL = 15;
+// order board: 3 delivery orders. They pay better than the market and never lose value
+// from selling a lot, so they are where surplus crops go. A filled slot waits a few
+// minutes for the next order; skipping one waits longer.
+export const ORDER_SLOTS = 3, ORDER_NEXT_MS = 3 * 60 * 1000, ORDER_SKIP_MS = 10 * 60 * 1000;
+export function makeOrder(tgId, slot, seq, level) {
+  const pool = CROPS.filter((c) => !c.x && c.lvl <= level);
+  const h = (k) => hash01('or', tgId, slot, seq, k);
+  const kinds = Math.min(pool.length, 1 + Math.floor(h('k') * Math.min(3, pool.length)));
+  const picked = [], left = pool.slice();
+  for (let i = 0; i < kinds; i++) picked.push(left.splice(Math.floor(h('p' + i) * left.length), 1)[0]);
+  const it = picked.map((c, i) => [c.id, c.min >= 60 ? 1 + Math.floor(h('q' + i) * c.y) : c.y * (1 + Math.floor(h('q' + i) * 3))]);
+  let value = 0, xp = 5;
+  for (const [id, n] of it) { const c = cropOf(id); value += c.p * n; xp += Math.round(c.xp * n / c.y * 0.5); }
+  const coins = Math.round(value * (1.3 + h('c') * 0.3));
+  const x = h('x') < Math.min(0.2, 0.06 + level * 0.015) ? 1 : 0;
+  return { it, c: coins, xp, x, at: 0, q: seq };
+}
 
 // deterministic 0..1 from numbers (same answer on every call)
 function hash01(...n) {
@@ -79,7 +96,7 @@ export function saleValue(c, unitPrice, sold, n) {
 }
 
 export function fresh() {
-  return { plots: Array.from({ length: START_PLOTS }, () => ({ c: '', t: 0 })), seeds: { wheat: 8, carrot: 4 }, barn: {}, wh: 0, stock: { w: -1, b: {} }, sold: { h: -1, n: {} }, cday: { d: '', n: 0 } };
+  return { plots: Array.from({ length: START_PLOTS }, () => ({ c: '', t: 0 })), seeds: { wheat: 8, carrot: 4 }, barn: {}, wh: 0, stock: { w: -1, b: {} }, sold: { h: -1, n: {} }, cday: { d: '', n: 0 }, orders: [] };
 }
 
 export async function load(tgId) {
