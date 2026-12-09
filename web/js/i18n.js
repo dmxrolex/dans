@@ -151,6 +151,7 @@ const RU = {
   'wants to play Snakes & Ladders': 'хочет сыграть в «Змеи и лестницы»',
   'Play Snakes & Ladders': 'Играть в «Змеи и лестницы»',
   'Free seat': 'Свободно',
+  'Join game': 'Играть', 'Start game': 'Начать', 'Roll': 'Бросить', 'Wait for your turn': 'Ждите хода', 'Watching': 'Смотрите', 'Game over': 'Игра окончена', 'Table is full': 'Стол занят',
   'Join the next game': 'Присоединяйтесь к следующей игре',
   'Waiting for players…': 'Ждём игроков…',
   'Starts in': 'Старт через',
