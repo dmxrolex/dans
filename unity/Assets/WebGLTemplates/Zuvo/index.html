@@ -25,7 +25,7 @@
     // Same rules as the old web client: ?dev=Name forces a name; each browser gets its own id.
     // images the canvas proxy can draw by name (Canvas.Img / IconText)
     window.__zvImgs = {};
-    ['coin'].forEach(function (n) { var im = new Image(); im.onload = function () { window.__zvImgs[n] = im; }; im.src = n + '.svg'; });
+    ['coin', 'crystal'].forEach(function (n) { var im = new Image(); im.onload = function () { window.__zvImgs[n] = im; }; im.src = n + '.svg'; });
     window.__zvDevUser = function () {
       var u = null;
       try { u = JSON.parse(localStorage.getItem('club.devUser') || 'null'); } catch (e) {}
