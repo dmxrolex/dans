@@ -152,6 +152,7 @@ const RU = {
   'wants to play Snakes & Ladders': 'хочет сыграть в «Змеи и лестницы»',
   'Play Snakes & Ladders': 'Играть в «Змеи и лестницы»',
   'Free seat': 'Свободно',
+  'Tap to join': 'Нажми, чтобы сесть', 'Waiting…': 'Ждём…', 'for a rival': 'соперника', 'Square': 'Клетка', 'Start': 'Старт', 'Grab a seat': 'Займи место', 'Tap the free seat to play': 'Нажми на свободное место', 'Watch, or try again after it': 'Смотри или попробуй позже', 'Waiting for a rival': 'Ждём соперника', 'Anyone in the club can join': 'Любой в клубе может сесть', 'Get ready!': 'Приготовься!', 'Tap the dice!': 'Бросай кубик!', 'Your turn': 'Твой ход', 'You win!': 'Ты победил!', 'wins!': 'победил!', 'Rematch in': 'Реванш через',
   'Join game': 'Играть', 'Start game': 'Начать', 'Roll': 'Бросить', 'Wait for your turn': 'Ждите хода', 'Watching': 'Смотрите', 'Game over': 'Игра окончена', 'Table is full': 'Стол занят',
   'Join the next game': 'Присоединяйтесь к следующей игре',
   'Waiting for players…': 'Ждём игроков…',

@@ -1,8 +1,8 @@
 // Snakes & Ladders in the games corner (owner 2026-12-09; replaced table tennis).
 // Turn-based, 2-4 players, the server rolls (tgcloud/endpoints/sl.js) and every phone
 // replays the same events: dice tumble, hop square by square, climb or slide. A slow
-// network only delays the show, never the rules. Look (owner 2026-12-09 redo): one calm
-// navy palette with four accent colours, dark checker board, pressable button, chip-tune sounds.
+// network only delays the show, never the rules. Look (owner 2026-12-09, 3rd take): bright
+// glossy board, 1v1 versus cards (tap the free seat to join), tap the big die to roll, chip-tune sounds.
 //
 // In the club the live board lies on the game table (a canvas texture) so anyone walking
 // by sees the tokens move; walking up shows the Play button which opens the cabinet.
@@ -18,14 +18,14 @@ import { pixelFace } from './pixelchars.js';
 // rules: keep in sync with tgcloud/lib/snakes.js
 const LADDERS = { 4: 25, 13: 46, 33: 49, 42: 63, 50: 69, 62: 81, 74: 92 };
 const SNAKES = { 27: 5, 40: 3, 43: 18, 54: 31, 66: 45, 76: 58, 89: 53, 99: 41 };
-const TURN_MS = 15000, OVER_MS = 12000, AUTO_START_MS = 20000, MAX_PLAYERS = 4;
+const TURN_MS = 15000, OVER_MS = 12000, AUTO_START_MS = 4000, MAX_PLAYERS = 2; // 1v1 (owner 2026-12-09)
 
 const SX = FLOOR.x1 - FLOOR.x0, SY = FLOOR.z1 - FLOOR.z0;
-// one palette for everything (owner 2026-12-09: calmer, consistent colours)
-const COLORS = ['#ff5a6e', '#39c6ff', '#4ee3a8', '#ffb547'];
-const INK = '#0b0e1f';
-const SQ_A = '#1b2145', SQ_B = '#232a56';
-const SNAKE_SKIN = [['#4ee3a8', '#178a63'], ['#ff5a6e', '#a8243b'], ['#9b7bff', '#4c35b0'], ['#ffb547', '#a9620e']];
+// owner 2026-12-09: bright glossy board (the first look), 1v1 colours pink vs blue
+const COLORS = ['#ff4f8b', '#2f9bff', '#3ddc6a', '#ffc21a'];
+const INK = '#1a1033';
+const SQUARE = ['#ff5fa8', '#ffd23a', '#3fd8ff', '#8dff6b', '#b98bff'];
+const SNAKE_SKIN = [['#3ddc6a', '#0f7a3a'], ['#ff6a3d', '#9c1f12'], ['#b06bff', '#4b1d8f'], ['#ffd23a', '#a8650a'], ['#2fa8ff', '#0b4a8c']];
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ease = (u) => (u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2);
 
@@ -49,22 +49,20 @@ function bez(P, u) {
 function drawStatic(S) {
   const cv = document.createElement('canvas'); cv.width = cv.height = S;
   const g = cv.getContext('2d'), C = S / 10;
-  g.fillStyle = '#12162f'; g.fillRect(0, 0, S, S);
-  const up = new Set(Object.keys(LADDERS).map(Number)), down = new Set(Object.keys(SNAKES).map(Number));
+  g.fillStyle = INK; g.fillRect(0, 0, S, S);
   for (let n = 1; n <= 100; n++) {
     const [cx, cy] = cell(n), x = cx * S - C / 2, y = cy * S - C / 2;
-    const row = Math.floor((n - 1) / 10), col = (n - 1) % 10;
-    let base = (row + col) % 2 ? SQ_A : SQ_B;
-    if (up.has(n)) base = '#1d4a4a'; else if (down.has(n)) base = '#4a2340';
-    if (n === 100) base = '#ffb547';
-    g.fillStyle = base; rr(g, x + C * 0.03, y + C * 0.03, C * 0.94, C * 0.94, C * 0.14); g.fill();
-    g.fillStyle = 'rgba(255,255,255,0.045)'; rr(g, x + C * 0.03, y + C * 0.03, C * 0.94, C * 0.4, C * 0.14); g.fill(); // soft top light
-    g.font = `700 ${Math.round(C * 0.24)}px Rubik, sans-serif`;
+    const base = n === 100 ? '#ffd23a' : SQUARE[(n * 3 + Math.floor((n - 1) / 10)) % SQUARE.length];
+    const gr = g.createLinearGradient(0, y, 0, y + C);
+    gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.1, base); gr.addColorStop(0.55, base); gr.addColorStop(1, shade(base, -0.28));
+    g.fillStyle = gr; rr(g, x + C * 0.04, y + C * 0.04, C * 0.92, C * 0.92, C * 0.16); g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.35)'; rr(g, x + C * 0.12, y + C * 0.09, C * 0.76, C * 0.22, C * 0.1); g.fill(); // gloss
+    g.font = `italic ${Math.round(C * (n === 100 ? 0.3 : 0.34))}px 'Lilita One', Rubik, sans-serif`;
     g.textAlign = 'left'; g.textBaseline = 'top';
-    g.fillStyle = n === 100 ? INK : 'rgba(255,255,255,0.42)';
-    if (n !== 100) g.fillText(String(n), x + C * 0.12, y + C * 0.1);
-    if (n === 1) { g.font = `800 ${Math.round(C * 0.17)}px Rubik, sans-serif`; g.textAlign = 'center'; g.fillStyle = '#39c6ff'; g.fillText('START', cx * S, cy * S + C * 0.12); }
-    if (n === 100) star(g, cx * S, cy * S, C * 0.27, INK);
+    g.lineWidth = C * 0.08; g.strokeStyle = 'rgba(26,16,51,0.85)'; g.lineJoin = 'round';
+    const label = n === 100 ? 'WIN' : String(n);
+    g.strokeText(label, x + C * 0.12, y + C * 0.08); g.fillStyle = '#fff'; g.fillText(label, x + C * 0.12, y + C * 0.08);
+    if (n === 100) star(g, cx * S, cy * S + C * 0.12, C * 0.22, '#fff');
   }
   // ladders: gold rails + rungs with a drop shadow
   for (const [a, b] of Object.entries(LADDERS)) {
@@ -79,8 +77,8 @@ function drawStatic(S) {
         const m = Math.max(3, Math.round(L / 0.035));
         for (let i = 1; i < m; i++) { const u = i / m, x = A[0] + dx * u, y = A[1] + dy * u; g.beginPath(); g.moveTo((x - px) * S, (y - py) * S); g.lineTo((x + px) * S, (y + py) * S); g.stroke(); }
       };
-      g.strokeStyle = pass ? INK : '#000'; g.lineWidth = C * 0.15; rails(); g.lineWidth = C * 0.1; rungs();
-      if (pass) { g.strokeStyle = '#e8b04a'; g.lineWidth = C * 0.08; rails(); g.lineWidth = C * 0.05; rungs(); g.strokeStyle = 'rgba(255,240,200,0.55)'; g.lineWidth = C * 0.02; rails(); }
+      g.strokeStyle = pass ? '#5a2a00' : '#000'; g.lineWidth = C * 0.17; rails(); g.lineWidth = C * 0.11; rungs();
+      if (pass) { g.strokeStyle = '#ffcf3a'; g.lineWidth = C * 0.1; rails(); g.lineWidth = C * 0.06; rungs(); g.strokeStyle = 'rgba(255,255,255,0.65)'; g.lineWidth = C * 0.025; rails(); }
       g.restore();
     }
   }
@@ -92,17 +90,16 @@ function drawStatic(S) {
     g.save(); g.translate(C * 0.06, C * 0.08); g.fillStyle = 'rgba(0,0,0,0.35)';
     pts.forEach(([x, y], i) => { g.beginPath(); g.arc(x * S, y * S, w(i) / 2, 0, 7); g.fill(); });
     g.restore();
-    g.fillStyle = INK; pts.forEach(([x, y], i) => { g.beginPath(); g.arc(x * S, y * S, w(i) / 2 + C * 0.03, 0, 7); g.fill(); });
-    g.fillStyle = skin; pts.forEach(([x, y], i) => { g.beginPath(); g.arc(x * S, y * S, w(i) / 2, 0, 7); g.fill(); });
-    g.fillStyle = dark; pts.forEach(([x, y], i) => { if (i < 4 || i % 6) return; g.beginPath(); g.arc(x * S, y * S, w(i) * 0.2, 0, 7); g.fill(); });
-    pts.forEach(([x, y], i) => { if (i % 2 || i % 6 === 0) return; g.fillStyle = 'rgba(255,255,255,0.16)'; g.beginPath(); g.arc(x * S - w(i) * 0.12, y * S - w(i) * 0.14, w(i) / 5, 0, 7); g.fill(); });
+    g.fillStyle = INK; pts.forEach(([x, y], i) => { g.beginPath(); g.arc(x * S, y * S, w(i) / 2 + C * 0.035, 0, 7); g.fill(); });
+    pts.forEach(([x, y], i) => { g.fillStyle = Math.floor(i / 4) % 2 ? skin : dark; g.beginPath(); g.arc(x * S, y * S, w(i) / 2, 0, 7); g.fill(); });
+    pts.forEach(([x, y], i) => { if (i % 2) return; g.fillStyle = 'rgba(255,255,255,0.28)'; g.beginPath(); g.arc(x * S - w(i) * 0.12, y * S - w(i) * 0.14, w(i) / 5, 0, 7); g.fill(); });
     const [hx, hy] = pts[0], [nx, ny] = pts[3], ang = Math.atan2(hy - ny, hx - nx);
     g.save(); g.translate(hx * S, hy * S); g.rotate(ang);
-    g.lineWidth = C * 0.03; g.strokeStyle = '#ff5a6e';
+    g.lineWidth = C * 0.03; g.strokeStyle = '#ff2b4a';
     g.beginPath(); g.moveTo(C * 0.2, 0); g.lineTo(C * 0.36, 0); g.lineTo(C * 0.42, -C * 0.05); g.moveTo(C * 0.36, 0); g.lineTo(C * 0.42, C * 0.05); g.stroke();
     g.fillStyle = INK; g.beginPath(); g.ellipse(0, 0, C * 0.26, C * 0.21, 0, 0, 7); g.fill();
     g.fillStyle = skin; g.beginPath(); g.ellipse(0, 0, C * 0.22, C * 0.175, 0, 0, 7); g.fill();
-    g.fillStyle = 'rgba(255,255,255,0.22)'; g.beginPath(); g.ellipse(-C * 0.04, -C * 0.07, C * 0.1, C * 0.05, 0, 0, 7); g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.35)'; g.beginPath(); g.ellipse(-C * 0.04, -C * 0.07, C * 0.1, C * 0.05, 0, 0, 7); g.fill();
     for (const s of [-1, 1]) {
       g.fillStyle = '#fff'; g.beginPath(); g.arc(C * 0.07, s * C * 0.085, C * 0.06, 0, 7); g.fill();
       g.fillStyle = INK; g.beginPath(); g.arc(C * 0.09, s * C * 0.085, C * 0.032, 0, 7); g.fill();
@@ -178,14 +175,20 @@ export class Snakes {
         <div class="sl-side">
           <div class="sl-head"><div class="sl-logo">Snakes <i>&amp;</i> Ladders</div>
             <button class="sl-x" data-x aria-label="Leave">${glyph('close')}</button></div>
-          <div class="sl-players"></div>
-          <div class="sl-diebox"><canvas class="sl-die" width="160" height="160"></canvas><div class="sl-status"></div></div>
-          <button class="sl-go" data-go><span class="sl-go-ic">${glyph('dice')}</span><span class="sl-go-t"></span><kbd>Space</kbd></button>
+          <div class="sl-vs">
+            <div class="sl-card" data-seat="0"></div>
+            <div class="sl-vsb" aria-hidden="true"><span>VS</span></div>
+            <div class="sl-card" data-seat="1"></div>
+          </div>
+          <button class="sl-tray" data-go type="button"><canvas class="sl-die" width="160" height="160"></canvas>
+            <span class="sl-cap"><b></b><small></small></span><kbd>Space</kbd></button>
         </div>
       </div>`;
     document.body.appendChild(el);
     this.cv = el.querySelector('.sl-board'); this.die = el.querySelector('.sl-die');
-    this.pop = el.querySelector('.sl-pop'); this.goBtn = el.querySelector('[data-go]'); this.goT = el.querySelector('.sl-go-t');
+    this.pop = el.querySelector('.sl-pop'); this.goBtn = el.querySelector('[data-go]');
+    this.capB = el.querySelector('.sl-cap b'); this.capS = el.querySelector('.sl-cap small');
+    el.querySelector('.sl-vs').addEventListener('click', (e) => { const c = e.target.closest('.sl-card.free'); if (c) this.join(); });
     this.goBtn.addEventListener('click', () => this.press());
     el.querySelector('[data-x]').addEventListener('click', () => this.exit());
     window.addEventListener('keydown', (e) => {
@@ -209,7 +212,7 @@ export class Snakes {
     document.body.classList.add('sl-on');
     this.play('slStart'); this.haptic('light');
     this.fit();
-    if (!this.seated && (!this.info || this.info.phase === 'lobby')) this.join();
+    if (!this.seated && (!this.info || (this.info.phase === 'lobby' && this.info.seats.length < MAX_PLAYERS))) this.join();
     else this.poll();
   }
 
@@ -240,11 +243,8 @@ export class Snakes {
 
   async press() {
     const I = this.info; if (!I) return;
-    if (!this.seated) { if (I.phase === 'lobby') this.join(); return; }
-    if (I.phase === 'lobby') {
-      if (I.seats.length < 2) { this.ui.toast(this.t('Waiting for one more player')); return; }
-      return this.send({ action: 'start' });
-    }
+    if (!this.seated) { if (I.phase === 'lobby' && I.seats.length < MAX_PLAYERS) this.join(); return; }
+    if (I.phase === 'lobby') { if (I.seats.length >= 2) this.send({ action: 'start' }); return; }
     if (this.myTurn() && !this.rolling) {
       this.rolling = true; this.dieSpin = 1; this.play('slDice'); this.haptic('light');
       await this.send({ action: 'roll' });
@@ -317,36 +317,48 @@ export class Snakes {
   render() {
     const I = this.info; if (!I || !this.isOpen) return;
     const me = this.state.me, busy = !!(this.cur || this.queue.length);
-    const slots = [];
+    const now = this.clock.now(), left = (ms) => Math.max(0, Math.ceil(ms / 1000));
+    const canJoin = !this.seated && I.phase === 'lobby' && I.seats.length < MAX_PLAYERS;
+    const cards = this.el.querySelectorAll('.sl-card');
     for (let i = 0; i < MAX_PLAYERS; i++) {
-      const p = I.seats[i];
-      if (!p) { slots.push(`<div class="sl-p empty"><span class="sl-face"></span><b>${esc(this.t('Free seat'))}</b></div>`); continue; }
-      const turn = I.phase === 'play' && I.turn === i;
-      slots.push(`<div class="sl-p ${turn ? 'turn' : ''} ${me && p.id === me.id ? 'me' : ''}" style="--pc:${COLORS[p.c] || COLORS[0]}">
-        <span class="sl-face"><img src="${esc(faceImg(p.look).src)}" alt=""></span><b>${esc(me && p.id === me.id ? this.t('You') : p.name)}</b><i>${this.disp.get(p.id) || 0}</i>
-        ${turn ? '<span class="sl-timer"><span></span></span>' : ''}</div>`);
+      const p = I.seats[i], el = cards[i];
+      let key, html, cls;
+      if (!p) {
+        cls = 'sl-card ' + (canJoin ? 'free' : 'empty');
+        key = cls;
+        html = canJoin
+          ? `<span class="sl-av sl-plus">${glyph('plus')}</span><b>${esc(this.t('Tap to join'))}</b><small>${esc(this.t('Free seat'))}</small>`
+          : `<span class="sl-av sl-wait"><i></i><i></i><i></i></span><b>${esc(this.t('Waiting…'))}</b><small>${esc(this.t('for a rival'))}</small>`;
+      } else {
+        const mine = me && p.id === me.id, turn = I.phase === 'play' && I.turn === i, win = I.phase === 'over' && I.winner === p.id;
+        cls = `sl-card on${turn ? ' turn' : ''}${win ? ' win' : ''}${mine ? ' me' : ''}`;
+        const sq = this.disp.get(p.id) || 0;
+        key = cls + '|' + p.id + '|' + sq;
+        html = `<span class="sl-av"><img src="${esc(faceImg(p.look).src)}" alt="">${win ? `<em class="sl-crown">${glyph('crown')}</em>` : ''}</span>
+          <b>${esc(mine ? this.t('You') : p.name)}</b><small>${sq ? `${esc(this.t('Square'))} <span>${sq}</span>` : esc(this.t('Start'))}</small>`;
+      }
+      el.style.setProperty('--pc', COLORS[p ? p.c : i] || COLORS[i]);
+      if (el._sig !== key) { el._sig = key; el.className = cls; el.innerHTML = html; }
     }
-    this.el.querySelector('.sl-players').innerHTML = slots.join('');
-    let status = '', btn = '', on = false;
-    const left = (ms) => Math.max(0, Math.ceil(ms / 1000));
-    const now = this.clock.now();
+    let b = '', sm = '', hot = false, can = false;
+    const cur = I.seats[I.turn];
     if (I.phase === 'lobby') {
-      if (!this.seated) { btn = I.seats.length >= MAX_PLAYERS ? 'Table is full' : 'Join game'; on = I.seats.length < MAX_PLAYERS; status = this.t('Join the next game'); }
-      else if (I.seats.length < 2) { btn = 'Start game'; status = this.t('Waiting for players…'); }
-      else { btn = 'Start game'; on = true; status = `${this.t('Starts in')} ${left(I.since + AUTO_START_MS - now)}s`; }
+      if (!this.seated) { b = canJoin ? this.t('Grab a seat') : this.t('Table is full'); sm = canJoin ? this.t('Tap the free seat to play') : this.t('Watch, or try again after it'); }
+      else if (I.seats.length < 2) { b = this.t('Waiting for a rival'); sm = this.t('Anyone in the club can join'); }
+      else { b = this.t('Get ready!'); sm = `${this.t('Starts in')} ${left(I.since + AUTO_START_MS - now)}s`; can = true; }
     } else if (I.phase === 'play') {
-      const cur = I.seats[I.turn];
-      if (this.myTurn()) { btn = 'Roll'; on = !busy && !this.rolling; status = busy ? '…' : this.t('Your turn!'); }
-      else { btn = this.seated ? 'Wait for your turn' : 'Watching'; status = cur ? `${cur.name} ${this.t('is rolling')}` : ''; }
+      const secs = left(I.turnAt + TURN_MS - now);
+      if (this.myTurn()) { b = busy ? '…' : this.t('Tap the dice!'); sm = `${this.t('Your turn')} · ${secs}s`; hot = can = !busy && !this.rolling; }
+      else { b = cur ? `${cur.name}` : ''; sm = `${this.seated ? this.t('is rolling') : this.t('is rolling')} · ${secs}s`; }
     } else if (I.phase === 'over') {
-      btn = 'Game over'; status = `${this.t('New game in')} ${left(I.turnAt + OVER_MS - now)}s`;
+      const w = I.seats.find((p) => p.id === I.winner);
+      b = w ? (me && w.id === me.id ? this.t('You win!') : `${w.name} ${this.t('wins!')}`) : this.t('Game over');
+      sm = `${this.seated ? this.t('Rematch in') : this.t('New game in')} ${left(I.turnAt + OVER_MS - now)}s`;
     }
-    this.goT.textContent = this.t(btn); this.goBtn.disabled = !on;
-    const rollNow = on && btn === 'Roll', mine = me && I.seats.find((p) => p.id === me.id);
-    this.goBtn.classList.toggle('hot', rollNow);
-    this.goBtn.style.setProperty('--bc', mine ? COLORS[mine.c] || COLORS[1] : COLORS[1]);
-    this.el.querySelector('.sl-status').textContent = status;
-    // your turn: ping once
+    this.capB.textContent = b; this.capS.textContent = sm;
+    this.goBtn.classList.toggle('hot', hot); this.goBtn.disabled = !can;
+    const pc = cur && I.phase === 'play' ? COLORS[cur.c] : '#b98bff';
+    this.goBtn.style.setProperty('--pc', pc); this.diePc = pc;
     const mt = this.myTurn() && !busy;
     if (mt && !this.wasMyTurn) { this.play('slTurn'); this.haptic('medium'); }
     this.wasMyTurn = mt;
@@ -489,24 +501,25 @@ export class Snakes {
   }
 
   drawDie(now) {
-    const g = this.die.getContext('2d'), W = 160;
+    const g = this.die.getContext('2d'), W = 160, pc = this.diePc || '#b98bff';
     g.clearRect(0, 0, W, W);
     const spin = this.dieSpin ? (now / 60) % (Math.PI * 2) : 0;
     const bump = this.dieBump ? Math.max(0, 1 - (now - this.dieBump) / 300) : 0;
-    const hot = this.goBtn && this.goBtn.classList.contains('hot');
-    const glow = hot ? 0.35 + 0.2 * Math.sin(now / 220) : 0.12;
-    const halo = g.createRadialGradient(W / 2, W / 2, 20, W / 2, W / 2, 78);
-    halo.addColorStop(0, `rgba(57,198,255,${glow})`); halo.addColorStop(1, 'rgba(57,198,255,0)');
-    g.fillStyle = halo; g.fillRect(0, 0, W, W);
-    g.save(); g.translate(W / 2, W / 2); g.rotate(this.dieSpin ? Math.sin(spin) * 0.5 : 0); g.scale(1 + bump * 0.16, 1 + bump * 0.16);
-    const s = 40;
-    g.fillStyle = 'rgba(0,0,0,0.45)'; rr(g, -s + 2, -s + 8, 2 * s, 2 * s, 18); g.fill(); // shadow
-    g.fillStyle = '#c9cfe6'; rr(g, -s, -s + 5, 2 * s, 2 * s, 18); g.fill();               // side
-    const gr = g.createLinearGradient(0, -s, 0, s); gr.addColorStop(0, '#ffffff'); gr.addColorStop(1, '#eef1fb');
-    g.fillStyle = gr; rr(g, -s, -s, 2 * s, 2 * s - 2, 18); g.fill();
+    const hot = this.goBtn.classList.contains('hot');
+    const hop = hot ? Math.abs(Math.sin(now / 260)) * 7 : 0;
+    // floor shadow
+    g.fillStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.ellipse(W / 2, W / 2 + 50, 40 - hop, 9 - hop * 0.4, 0, 0, 7); g.fill();
+    g.save(); g.translate(W / 2, W / 2 - hop); g.rotate(this.dieSpin ? Math.sin(spin) * 0.6 : -0.08); g.scale(1 + bump * 0.16, 1 + bump * 0.16);
+    const s = 42;
+    g.fillStyle = shade(pc, -0.45); rr(g, -s, -s + 8, 2 * s, 2 * s, 20); g.fill();          // coloured base
+    const gr = g.createLinearGradient(0, -s, 0, s); gr.addColorStop(0, '#ffffff'); gr.addColorStop(1, '#ece8ff');
+    g.fillStyle = gr; rr(g, -s, -s, 2 * s, 2 * s, 20); g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.9)'; rr(g, -s + 10, -s + 6, 2 * s - 20, 12, 6); g.fill();   // gloss
     const P = { 1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, -1], [-1, 1], [1, 1]], 5: [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]], 6: [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]] }[this.dieFace] || [[0, 0]];
-    g.fillStyle = this.dieFace === 6 ? '#ff5a6e' : '#1b2145';
-    for (const [x, y] of P) { g.beginPath(); g.arc(x * 19, y * 19 - 1, 7.5, 0, 7); g.fill(); }
+    for (const [x, y] of P) {
+      g.fillStyle = shade(pc, -0.35); g.beginPath(); g.arc(x * 20, y * 20 + 1.5, 8, 0, 7); g.fill();
+      g.fillStyle = pc; g.beginPath(); g.arc(x * 20, y * 20, 8, 0, 7); g.fill();
+    }
     g.restore();
   }
 
@@ -535,7 +548,7 @@ export class Snakes {
       const I = this.info;
       if (I && I.phase === 'play') {
         const u = Math.max(0, 1 - (this.clock.now() - I.turnAt) / TURN_MS);
-        const bar = this.el.querySelector('.sl-timer span'); if (bar) bar.style.width = (u * 100).toFixed(1) + '%';
+        const c = this.el.querySelector('.sl-card.turn'); if (c) c.style.setProperty('--u', u.toFixed(3));
       }
       if (now - (this.lastR || 0) > 500) { this.lastR = now; this.render(); }
     }
