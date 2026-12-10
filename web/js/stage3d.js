@@ -811,6 +811,16 @@ export class Stage3D {
     this.particles.push({ m: sp, emote: true, small: true, group: v.group, vx: (Math.random() - 0.5) * 0.5, vy: 0.9 + Math.random() * 0.6, vz: 0, life: 1.4 + Math.random() * 0.5, t0: 0 });
   }
 
+  // A canvas laid flat on a table top (snakes.js board): V = { x, z, size, top }.
+  tableSurface(canvas, V) {
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(V.size, V.size), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+    m.rotation.x = -Math.PI / 2; m.position.set(V.x, V.top + 0.004, V.z);
+    this.scene.add(m);
+    return { update: () => { tex.needsUpdate = true; } };
+  }
+
   // Room activities (rooms.js): show/hide the plane target grid.
   setActivities(acts = []) {
     const want = acts.includes('targets');

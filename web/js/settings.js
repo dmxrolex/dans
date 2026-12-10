@@ -8,7 +8,7 @@ import { LANGS, getLang, setLang } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'club.settings';
-export const DEFAULTS = { music: 0.85, sfx: 0.7, shake: true, names: true, bots: true, gfx: 'high', sens: 0.5 };
+export const DEFAULTS = { music: 0.85, sfx: 0.7, shake: true, names: true, bots: true, gfx: 'high', sens: 0.5, pixi: false };
 const GFX = [['low', 'Low'], ['medium', 'Medium'], ['high', 'High']];
 // look sensitivity slider (0..1) -> camera turn multiplier, 0.5 = 1×, 0 = 0.25×, 1 = 4×
 export const sensMul = (v) => Math.pow(2, (v - 0.5) * 4);
@@ -42,6 +42,7 @@ export class SettingsUI {
         ${row('shake', 'shake', 'Screen shake', toggle('shake'))}
         ${row('names', 'tag', 'Names', toggle('names'))}
         ${row('bots', 'bot', 'Bot dancers', toggle('bots'))}
+        ${row('pixi', 'gfx', 'New 2.5D club (beta)', toggle('pixi'))}
         </section>
         <section class="cx-box"><div class="cx-h">Controls &amp; graphics</div>
         ${row('sens', 'camera', 'Look sensitivity', slider('sens'))}
@@ -62,7 +63,7 @@ export class SettingsUI {
       el.addEventListener('change', () => play('select'));
     }
     for (const b of this.el.querySelectorAll('[data-gfx]')) b.addEventListener('click', () => { this.s.gfxSet = true; this.set('gfx', b.dataset.gfx); });
-    for (const k of ['shake', 'names', 'bots']) {
+    for (const k of ['shake', 'names', 'bots', 'pixi']) {
       $('st-' + k).addEventListener('click', () => this.set(k, !this.s[k]));
     }
     for (const b of this.el.querySelectorAll('[data-lang]')) b.addEventListener('click', () => { play('select'); setLang(b.dataset.lang); });
@@ -75,12 +76,13 @@ export class SettingsUI {
     try { localStorage.setItem(KEY, JSON.stringify(this.s)); } catch { /* storage blocked */ }
     if (k === 'sfx') setSfxVolume(v);
     this.paint();
+    if (k === 'pixi') { setTimeout(() => location.reload(), 250); return; } // the renderer is picked at start
     this.onChange(k, v, this.s);
   }
 
   paint() {
     for (const b of this.el.querySelectorAll('[data-gfx]')) b.classList.toggle('on', b.dataset.gfx === this.s.gfx);
-    for (const k of ['shake', 'names', 'bots']) {
+    for (const k of ['shake', 'names', 'bots', 'pixi']) {
       const b = $('st-' + k);
       b.classList.toggle('on', !!this.s[k]);
       b.setAttribute('aria-checked', String(!!this.s[k]));
