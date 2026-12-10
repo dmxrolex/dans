@@ -37,6 +37,7 @@ namespace Zuvo.Club
             Scenery(tl, hue, t);
             Venue(tl, hue, t, dt, beat, drop);
             UpdateIsland(t);
+            UpdateProps(tl, t);
         }
 
         void PaintBackdrop(float hue, float e, float kick, bool brk)

@@ -100,6 +100,7 @@ namespace Zuvo.Club
             BuildBar();
             BuildLights();
             BuildIsland();
+            BuildProps();
 
             Put(B.ToMesh("club"), Mat.Lit(), name: "club");
             Put(N.ToMesh("neon"), neon, name: "neon");

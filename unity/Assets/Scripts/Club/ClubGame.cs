@@ -204,6 +204,7 @@ namespace Zuvo.Club
             focus = firstCam ? goal : Vector3.Lerp(focus, goal, 1 - Mathf.Exp(-dt * 8)); firstCam = false;
             float back = Mathf.Cos(orbit) * dist; var t = Cam.transform;
             t.position = Conv.P(focus.x - fx * back, focus.y + Mathf.Sin(orbit) * dist, focus.z - fz * back);
+            world.CamFocus = focus;
             t.LookAt(Conv.P(focus.x, focus.y, focus.z));
             if (up > 0) t.Rotate(-up * Mathf.Rad2Deg, 0, 0, Space.Self);
         }
