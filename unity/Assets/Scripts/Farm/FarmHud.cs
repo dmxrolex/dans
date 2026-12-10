@@ -88,6 +88,7 @@ namespace Zuvo.Farm
             sheet = UI.El("fm-sheet hidden", R, true);
             sheet.RegisterCallback<ClickEvent>(e => { if (e.target == sheet) ClosePanel(); });
             banners = UI.El("fm-banners", R);
+            Boot.TeleportButton("🎧", "Club", () => Boot.Go(Boot.Mode.Club));
         }
 
         // ================================================================== top chips

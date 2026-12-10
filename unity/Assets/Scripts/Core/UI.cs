@@ -40,6 +40,13 @@ namespace Zuvo
             return ui;
         }
 
+        /// Clears the HUD of the mode we are leaving (club <-> farm); the toast stays.
+        public void Reset()
+        {
+            Root.Clear(); flyers.Clear(); rolls.Clear();
+            Root.Add(toast);
+        }
+
         int lastW, lastH;
         void Rescale()
         {

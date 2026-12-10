@@ -292,7 +292,15 @@ namespace Zuvo
         {
             if (float.IsNaN(sy)) sy = sx;
             if (float.IsNaN(sz)) sz = sx;
-            Matrix4x4 M = Base * Shapes.Compose(x, y, z, rx, ry, rz, sx, sy, sz);
+            return Add(g, col, Shapes.Compose(x, y, z, rx, ry, rz, sx, sy, sz), jit);
+        }
+
+        public int Count => p.Count;
+
+        /// Adds a shape with any transform (three.js coordinates), after Base.
+        public MeshBuild Add(Geo g, Color col, Matrix4x4 local, float jit = 0)
+        {
+            Matrix4x4 M = Base * local;
             Matrix4x4 NM = M.inverse.transpose;
             if (jit > 0) col = Col.Lighten(col, ((float)Rng.NextDouble() - 0.5f) * jit);
             Color lin = col.linear;
@@ -350,6 +358,22 @@ namespace Zuvo
             if (!ColorUtility.TryParseHtmlString(s, out c)) c = Color.magenta;
             cache[s] = c;
             return c;
+        }
+        /// Like THREE.Color.setHSL with h in degrees (wraps), s and l 0..1. sRGB.
+        public static Color Hsl(float h, float s, float l)
+        {
+            h = ((h % 360) + 360) % 360 / 360f;
+            if (s <= 0) return new Color(l, l, l);
+            float q = l < 0.5f ? l * (1 + s) : l + s - l * s, p = 2 * l - q;
+            return new Color(Hue(p, q, h + 1 / 3f), Hue(p, q, h), Hue(p, q, h - 1 / 3f));
+        }
+        static float Hue(float p, float q, float t)
+        {
+            if (t < 0) t += 1; if (t > 1) t -= 1;
+            if (t < 1 / 6f) return p + (q - p) * 6 * t;
+            if (t < 0.5f) return q;
+            if (t < 2 / 3f) return p + (q - p) * (2 / 3f - t) * 6;
+            return p;
         }
         /// Like THREE.Color.offsetHSL(0, 0, d).
         public static Color Lighten(Color c, float d)

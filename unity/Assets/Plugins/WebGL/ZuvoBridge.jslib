@@ -136,4 +136,45 @@ mergeInto(LibraryManager.library, {
     for (var y = 0; y < size; y++) HEAPU8.set(d.subarray((size - 1 - y) * row, (size - y) * row), bufPtr + y * row);
     return 1;
   },
+
+  // Club music: one <audio> element that follows the shared set (C# tells it the file and
+  // where in it we should be). Browsers only start audio after a tap, so the first
+  // pointerdown anywhere starts it. An analyser feeds the EQ wall and the VU meters.
+  ZV_Music: function (urlPtr, pos, muted) {
+    var M = window.__zvMusic;
+    if (!M) {
+      M = window.__zvMusic = { a: new Audio(), url: '', muted: false };
+      M.a.preload = 'auto'; M.a.crossOrigin = 'anonymous';
+      var unlock = function () {
+        try {
+          if (!M.ctx) {
+            var AC = window.AudioContext || window.webkitAudioContext;
+            M.ctx = new AC(); var src = M.ctx.createMediaElementSource(M.a);
+            M.an = M.ctx.createAnalyser(); M.an.fftSize = 256; M.an.smoothingTimeConstant = 0.6;
+            src.connect(M.an); M.an.connect(M.ctx.destination); M.bins = new Uint8Array(M.an.frequencyBinCount);
+          }
+          if (M.ctx.state !== 'running') M.ctx.resume();
+          if (M.url && !M.muted && M.a.paused) M.a.play().catch(function () {});
+        } catch (e) {}
+      };
+      window.addEventListener('pointerdown', unlock, true);
+      window.addEventListener('keydown', unlock, true);
+      M.unlock = unlock;
+    }
+    var url = UTF8ToString(urlPtr);
+    M.muted = !!muted;
+    if (!url || M.muted) { if (!M.a.paused) M.a.pause(); M.url = url; return; }
+    if (url !== M.url) { M.url = url; M.a.src = url; try { M.a.currentTime = pos; } catch (e) {} }
+    else if (M.a.readyState > 0 && Math.abs(M.a.currentTime - pos) > 0.35) { try { M.a.currentTime = pos; } catch (e) {} }
+    if (M.a.paused && M.ctx && M.ctx.state === 'running') M.a.play().catch(function () {});
+  },
+
+  // Copies n spectrum bins (0..255) into buf; returns 1 when the music is playing.
+  ZV_Spectrum: function (bufPtr, n) {
+    var M = window.__zvMusic;
+    if (!M || !M.an || M.a.paused) return 0;
+    M.an.getByteFrequencyData(M.bins);
+    HEAPU8.set(M.bins.subarray(0, Math.min(n, M.bins.length)), bufPtr);
+    return 1;
+  },
 });

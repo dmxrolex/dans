@@ -211,3 +211,18 @@ Label { padding: 0; margin: 0; }
 .ord .rew .pr { margin-left: 0; margin-right: 6px; background-color: rgba(0, 0, 0, 0.06); }
 .ord .rew .pr Label, .ord .rew .rt { font-size: 12px; }
 .ord .fm-btn { height: 36px; }
+
+/* ---- shared: teleport button (club <-> farm), bottom centre */
+.zv-tp { position: absolute; left: 50%; bottom: 14px; translate: -32px 0; width: 64px; align-items: center; transition-property: scale; transition-duration: 0.12s; }
+.zv-tp .c { width: 56px; height: 56px; border-radius: 28px; background-color: #8f7cff; align-items: center; justify-content: center;
+    border-bottom-width: 3px; border-color: #6a57e0; }
+.zv-tp .c .ic { width: 30px; height: 30px; }
+.zv-tp .lb { margin-top: 3px; font-size: 12px; color: #ffffff; -unity-text-outline-width: 1px; -unity-text-outline-color: rgba(0, 0, 0, 0.55); }
+
+/* ---- club HUD */
+.cl-now { position: absolute; left: 14px; top: 12px; padding: 6px 14px; border-radius: 16px; background-color: rgba(20, 16, 40, 0.72); max-width: 300px; }
+.cl-now .t { font-size: 14px; color: #ffffff; }
+.cl-now .c { font-size: 9px; color: rgba(255, 255, 255, 0.6); margin-top: 1px; }
+.cl-mute { position: absolute; right: 14px; top: 12px; width: 40px; height: 40px; border-radius: 20px; background-color: rgba(20, 16, 40, 0.72);
+    align-items: center; justify-content: center; transition-property: scale; transition-duration: 0.12s; }
+.cl-mute .ic { width: 22px; height: 22px; }
