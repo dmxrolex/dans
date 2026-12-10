@@ -143,7 +143,7 @@ namespace Zuvo
         {
             string key = text + "@" + size;
             if (emojiCache.TryGetValue(key, out var t) && t) return t;
-            t = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = "emoji " + text };
+            t = new Texture2D(size, size, TextureFormat.RGBA32, false, false) { wrapMode = TextureWrapMode.Clamp, name = "emoji " + text };
 #if UNITY_WEBGL && !UNITY_EDITOR
             var buf = new byte[size * size * 4];
             var h = GCHandle.Alloc(buf, GCHandleType.Pinned);

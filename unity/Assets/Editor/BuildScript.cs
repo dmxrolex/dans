@@ -52,6 +52,28 @@ namespace Zuvo.EditorTools
             PlayerSettings.WebGL.dataCaching = true;
             PlayerSettings.WebGL.exceptionSupport = WebGLExceptionSupport.ExplicitlyThrownExceptionsOnly;
             PlayerSettings.WebGL.template = "PROJECT:Zuvo";
+            KeepShaderVariants();
+        }
+
+        // The scene is empty at build time, so Unity would strip the shader variants the
+        // code-built world needs: instancing (grass tufts, flowers) and linear fog.
+        static void KeepShaderVariants()
+        {
+            var assets = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/GraphicsSettings.asset");
+            if (assets == null || assets.Length == 0) { Debug.LogWarning("[Zuvo] GraphicsSettings not found"); return; }
+            var so = new SerializedObject(assets[0]);
+            void Set(string name, int v)
+            {
+                var p = so.FindProperty(name);
+                if (p == null) Debug.LogWarning("[Zuvo] no " + name);
+                else if (p.propertyType == SerializedPropertyType.Boolean) p.boolValue = v != 0;
+                else p.intValue = v;
+            }
+            Set("m_InstancingStripping", 2); // keep all
+            Set("m_FogStripping", 1);        // custom
+            Set("m_FogKeepLinear", 1);
+            so.ApplyModifiedPropertiesWithoutUndo();
+            AssetDatabase.SaveAssets();
         }
 
         static void EnsureScene()

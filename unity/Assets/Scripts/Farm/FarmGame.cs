@@ -37,7 +37,7 @@ namespace Zuvo.Farm
         // ---- me
         float px, pz, ry, walkT;
         Transform me, meBody;
-        float yaw, pitch = 0.42f;
+        float yaw, pitch = 0.42f; // TOPDOWN.pitch
 
         public static FarmGame Create(Camera cam)
         {
@@ -291,6 +291,7 @@ namespace Zuvo.Farm
         {
             var a = allCtx;
             if (a == null || st.IsNull) return;
+            if (a.kind != "adopt") ClosePop();
             Bridge.Haptic("medium");
             double now = Now();
             int n = st["plots"].Count;
@@ -473,19 +474,25 @@ namespace Zuvo.Farm
         }
 
         // ================================================================== camera + controls
-        const float CAM_D = 8.2f, LOOK_Y = 1.1f;
+        // Same walking camera as the three.js game (stage3d.js topDown): FOV 44, 10.5 m back,
+        // aimed 2.2 m ahead of you at 1.5 m; dragging below the lowest orbit tilts it to look up.
+        const float CAM_FOV = 44, CAM_D = 10.5f, AHEAD = 2.2f, LOOK_Y = 1.5f, MIN_PITCH = -0.55f, MAX_PITCH = 1.0f, LOW_ORBIT = 0.1f;
+        Vector3 focus; bool firstCam = true;
         void CameraFollow(float dt)
         {
-            float cp = Mathf.Cos(pitch), sp = Mathf.Sin(pitch);
-            var target = new Vector3(px, LOOK_Y, pz);
-            var off = new Vector3(Mathf.Sin(yaw) * cp, sp, Mathf.Cos(yaw) * cp) * CAM_D;
-            var want = Conv.P(target.x + off.x, target.y + off.y, target.z + off.z);
-            var t = Cam.transform;
-            t.position = Vector3.Lerp(t.position, want, firstCam ? 1 : 1 - Mathf.Exp(-10 * dt));
+            if (Cam.fieldOfView != CAM_FOV) Cam.fieldOfView = CAM_FOV;
+            float orbit = Mathf.Max(pitch, LOW_ORBIT), up = Mathf.Max(0, LOW_ORBIT - pitch);
+            float dist = CAM_D * (1 - 0.4f * Mathf.Min(1, up / 0.5f));
+            float fx = -Mathf.Sin(yaw), fz = -Mathf.Cos(yaw);
+            var goal = new Vector3(px + fx * AHEAD, LOOK_Y, pz + fz * AHEAD);
+            focus = firstCam ? goal : Vector3.Lerp(focus, goal, 1 - Mathf.Exp(-dt * 8));
             firstCam = false;
-            t.LookAt(Conv.P(target.x, target.y, target.z));
+            float back = Mathf.Cos(orbit) * dist;
+            var t = Cam.transform;
+            t.position = Conv.P(focus.x - fx * back, focus.y + Mathf.Sin(orbit) * dist, focus.z - fz * back);
+            t.LookAt(Conv.P(focus.x, focus.y, focus.z));
+            if (up > 0) t.Rotate(-up * Mathf.Rad2Deg, 0, 0, Space.Self);
         }
-        bool firstCam = true;
 
         bool keysOk = true;
         Vector2 MoveInput()
@@ -510,8 +517,8 @@ namespace Zuvo.Farm
         /// Called by the HUD's touch layer: drag on the right side turns the camera.
         void Look(Vector2 delta)
         {
-            yaw -= delta.x * 0.0065f;
-            pitch = Mathf.Clamp(pitch + delta.y * 0.004f, 0.12f, 1.15f);
+            yaw -= delta.x * 0.0062f;
+            pitch = Mathf.Clamp(pitch + delta.y * 0.0045f, MIN_PITCH, MAX_PITCH);
         }
     }
 }

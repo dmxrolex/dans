@@ -25,7 +25,7 @@ namespace Zuvo.Farm
             go.transform.SetParent(parent, false);
             go.transform.localPosition = Conv.P(x, y, z);
             go.AddComponent<MeshFilter>().sharedMesh = Obj.Quad;
-            tex = new Texture2D(256, 256, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            tex = new Texture2D(256, 256, TextureFormat.RGBA32, true, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
             mat = Mat.Unlit("#ffffff", tex, zwrite: false, fog: false, twoSided: true);
             var r = go.AddComponent<MeshRenderer>();
             r.sharedMaterial = mat;
