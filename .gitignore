@@ -2,15 +2,4 @@
 node_modules/
 dev/*.db
 dev/screens/
-# Unity (generated)
-unity/[Ll]ibrary/
-unity/[Tt]emp/
-unity/[Ll]ogs/
-unity/[Oo]bj/
-unity/[Bb]uild/
-unity/[Bb]uilds/
-unity/[Uu]ser[Ss]ettings/
-unity/*.csproj
-unity/*.sln
 build/
-web/u/
