@@ -74,7 +74,7 @@ namespace Zuvo.Farm
             barnChip = UI.Btn("fh barn", hud, () => OpenPanel("barn"));
             UI.Icon("📦", "ic", barnChip); barnL = UI.Txt("0/0", null, barnChip);
             barnBar = UI.El("bar", UI.El("track", barnChip));
-            var ord = UI.Btn("fh ord", hud, () => OpenPanel("orders"));
+            var ord = UI.Btn("fh orders", hud, () => OpenPanel("orders"));
             UI.Icon("📋", "ic", ord); ordDot = UI.Txt("", "dot hidden", ord);
             lvChip = UI.El("fm-lv", R); lvL = UI.Txt("Lv 1", null, lvChip);
 

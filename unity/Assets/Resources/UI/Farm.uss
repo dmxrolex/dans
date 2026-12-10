@@ -46,7 +46,7 @@ Label { padding: 0; margin: 0; }
 .fh .track { position: absolute; left: 36px; right: 12px; bottom: 5px; height: 4px; border-radius: 2px; background-color: rgba(0, 0, 0, 0.1); }
 .fh .bar { height: 4px; border-radius: 2px; background-color: #34c759; }
 .fh.full { background-color: #ffe5e3; }
-.fh.ord { padding: 0 8px; }
+.fh.orders { padding: 0 8px; }
 .fh .dot { position: absolute; right: -4px; top: -4px; min-width: 18px; height: 18px; border-radius: 9px; background-color: #ff3b30;
     color: #ffffff; font-size: 11px; -unity-text-align: middle-center; padding: 0 4px; }
 .fm-lv { position: absolute; right: 14px; top: 12px; height: 36px; padding: 0 14px; border-radius: 18px; justify-content: center;
