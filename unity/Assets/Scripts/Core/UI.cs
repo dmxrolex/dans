@@ -26,6 +26,7 @@ namespace Zuvo
             ui.ps = ScriptableObject.CreateInstance<PanelSettings>();
             ui.ps.scaleMode = PanelScaleMode.ConstantPixelSize;
             ui.ps.sortingOrder = 10;
+            ui.ps.themeStyleSheet = ScriptableObject.CreateInstance<ThemeStyleSheet>(); // all styling comes from our USS
             var doc = go.AddComponent<UIDocument>();
             doc.panelSettings = ui.ps;
             ui.Root = doc.rootVisualElement;

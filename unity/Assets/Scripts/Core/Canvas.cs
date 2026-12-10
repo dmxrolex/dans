@@ -133,7 +133,7 @@ namespace Zuvo
         public Texture2D ToTexture(bool repeat = false, bool mips = true)
         {
             var t = new Texture2D(W, H, TextureFormat.RGBA32, mips) { wrapMode = repeat ? TextureWrapMode.Repeat : TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, anisoLevel = 4 };
-            t.LoadRawTextureData(Pixels());
+            t.SetPixelData(Pixels(), 0); // level 0 only; Apply builds the smaller mip levels
             t.Apply(mips, false);
             return t;
         }
@@ -141,7 +141,7 @@ namespace Zuvo
         /// Redraws into an existing texture of the same size.
         public void Into(Texture2D t)
         {
-            t.LoadRawTextureData(Pixels());
+            t.SetPixelData(Pixels(), 0);
             t.Apply(t.mipmapCount > 1, false);
         }
     }

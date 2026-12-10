@@ -13,3 +13,4 @@ unity/[Uu]ser[Ss]ettings/
 unity/*.csproj
 unity/*.sln
 build/
+web/u/
