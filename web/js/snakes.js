@@ -6,6 +6,7 @@
 //
 // In the club the live board lies on the game table (a canvas texture) so anyone walking
 // by sees the tokens move; walking up shows the Play button which opens the cabinet.
+import * as THREE from '../vendor/three.module.min.js';
 import { FLOOR } from './stage3d.js';
 import { glyph } from './glyphs.js';
 import { t as tr } from './i18n.js';
@@ -147,16 +148,21 @@ export class Snakes {
 
   // ---------------------------------------------------------------- 3D board on the table
   build3D() {
+    const V = this.V;
     this.tex3d = document.createElement('canvas'); this.tex3d.width = this.tex3d.height = 512;
-    this.paint(this.tex3d.getContext('2d'), 512, false);
-    this.surface = this.stage.tableSurface(this.tex3d, this.V); // the renderer lays it on the table
+    this.tex = new THREE.CanvasTexture(this.tex3d);
+    this.tex.colorSpace = THREE.SRGBColorSpace; this.tex.anisotropy = 4;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(V.size, V.size), new THREE.MeshBasicMaterial({ map: this.tex, toneMapped: false }));
+    m.rotation.x = -Math.PI / 2; m.position.set(V.x, V.top + 0.004, V.z);
+    this.stage.scene.add(m);
+    this.draw3D(true);
   }
   draw3D(force) {
     const now = performance.now();
     if (!force && now - (this.last3d || 0) < 120) return;
     this.last3d = now;
     this.paint(this.tex3d.getContext('2d'), 512, false);
-    this.surface.update();
+    this.tex.needsUpdate = true;
   }
 
   // ---------------------------------------------------------------- cabinet UI

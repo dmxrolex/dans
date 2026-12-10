@@ -3,7 +3,6 @@
 import { tg, inTelegram, Clock, timedCall, call } from './net.js';
 import { DJEngine, timeline, DJ_NAME, loadPlaylist } from './music.js';
 import { Stage3D, FLOOR } from './stage3d.js';
-import { PixiStage } from './pixi/stage.js';
 import { UI } from './ui.js';
 import { lookToString, randomLook, loadPacks, parseLook } from './sprites.js';
 import { makeBots, botMove, autoMove, botChatAt, BOT_CHAT_SLOT_MS } from './bots.js';
@@ -65,8 +64,7 @@ const clock = new Clock();
 const dj = new DJEngine(clock);
 const stageEl = document.getElementById('stage');
 const flashEl = document.getElementById('flash');
-// The new 2.5D PixiJS club (beta while it's being built; Settings → Club, or ?pixi). See PROJECT.md Roadmap.
-const scene = settings.pixi || new URLSearchParams(location.search).has('pixi') ? new PixiStage(stageEl) : new Stage3D(stageEl);
+const scene = new Stage3D(stageEl);
 const controls = new Controls(stageEl);
 dj.volume = settings.music;
 scene.setGraphics(settings.gfx);
@@ -591,7 +589,6 @@ function setMode(mode, quiet) {
     farm.exit();
     me.x = me.tx = state.clubPos.x; me.y = me.ty = state.clubPos.y;
   }
-  if (mode === 'farm' && !scene.enterWorld) { ui.toast('The farm is not in the 2.5D club beta yet (Settings → Club)'); return; }
   if (mode === 'farm') {
     if (state.mode === 'show') setMode('roam', true);
     if (me.seat) { me.seat = null; me.sit = false; }
