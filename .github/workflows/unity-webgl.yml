@@ -3,7 +3,8 @@
 #   UNITY_LICENSE   contents of your Unity_lic.ulf (Unity Personal is fine)
 #   UNITY_EMAIL     your Unity account e-mail
 #   UNITY_PASSWORD  your Unity account password
-# The finished web build is uploaded as the "zuvo-webgl" artifact.
+# The finished web build is uploaded as the "zuvo-webgl" artifact and also force-pushed
+# to the "unity-build" branch (one commit, no history), so it can be fetched with git and deployed.
 name: Unity WebGL
 
 on:
@@ -15,6 +16,9 @@ on:
 concurrency:
   group: unity-webgl
   cancel-in-progress: true
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -69,3 +73,18 @@ jobs:
           path: build/WebGL
           if-no-files-found: error
           retention-days: 14
+
+      - name: Publish to the unity-build branch
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          OUT=build/WebGL
+          [ -d build/WebGL/WebGL ] && OUT=build/WebGL/WebGL
+          rm -rf /tmp/pub && mkdir -p /tmp/pub && sudo cp -r "$OUT"/. /tmp/pub/ && sudo chown -R "$(id -u)" /tmp/pub
+          cd /tmp/pub
+          git init -q -b unity-build
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -qm "Unity WebGL build of ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" unity-build
